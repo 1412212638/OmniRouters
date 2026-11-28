@@ -439,10 +439,16 @@ function getDynamicFormattedPricesByTier(
   )
 }
 
-function GroupPricingHeader(props: { group: string }) {
+function GroupPricingHeader(props: { group: string; effectiveRatio?: number }) {
+  const { t } = useTranslation()
   return (
-    <div className='bg-muted/20 border-b px-3 py-2'>
+    <div className='bg-muted/20 flex items-center justify-between gap-2 border-b px-3 py-2'>
       <GroupBadge group={props.group} size='sm' />
+      {props.effectiveRatio !== undefined && (
+        <span className='text-muted-foreground text-xs'>
+          {t('Effective ratio')} {Number(props.effectiveRatio.toPrecision(12))}×
+        </span>
+      )}
     </div>
   )
 }
@@ -642,7 +648,7 @@ function DynamicGroupPricingCard(props: {
   model: PricingModel
   group: string
   groupRatio: number
-  ruleInfo: { multiplier: number; expiry?: number }
+  ruleInfo: { multiplier: number; baseMultiplier: number; modelMultiplier?: number; expiry?: number }
   dynamicTiers: DynamicPricingTier[]
   priceFields: ReturnType<typeof getDynamicPriceFields>
   tokenUnit: TokenUnit
@@ -684,7 +690,7 @@ function DynamicGroupPricingCard(props: {
 
   return (
     <div className='overflow-hidden rounded-lg border'>
-      <GroupPricingHeader group={props.group} />
+      <GroupPricingHeader group={props.group} effectiveRatio={props.ruleInfo.multiplier} />
       <StaticDataTable
         className='rounded-none border-0'
         tableClassName='text-sm'
@@ -709,12 +715,21 @@ function DynamicGroupPricingCard(props: {
               ),
           },
           {
-            id: 'ratio',
-            header: t('Ratio'),
+            id: 'groupRatio',
+            header: t('Group ratio'),
             className:
               'text-muted-foreground py-2 text-right text-[10px] font-medium tracking-wider uppercase',
             cellClassName: 'text-muted-foreground py-2.5 text-right font-mono',
-            cell: () => `${props.ruleInfo.multiplier}x`,
+            cell: () => `${props.ruleInfo.baseMultiplier}×`,
+          },
+          {
+            id: 'modelRatio',
+            header: t('Model ratio'),
+            className: 'text-muted-foreground py-2 text-right text-[10px] font-medium tracking-wider uppercase',
+            cellClassName: 'text-muted-foreground py-2.5 text-right font-mono',
+            cell: () => props.ruleInfo.modelMultiplier === undefined
+              ? <span title={t('No model rule; calculated at 1×')}>—</span>
+              : `${props.ruleInfo.modelMultiplier}×`,
           },
           {
             id: 'expiresAt',
@@ -823,7 +838,7 @@ function GroupPricingSection(props: {
   const getRuleInfo = (group: string) => {
     const base = props.groupRatio[group] ?? 1
     const effective = effectiveGroupRatio[group] ?? 1
-    const modelMultiplier = props.model.model_group_ratio?.[group]
+    const modelMultiplier = props.model.modelFactorsByGroup?.[group]
     const expiry =
       props.groupModelRatioExpiry?.[group]?.[props.model.model_name]
     const active = !expiry || expiry <= 0 || expiry > Date.now() / 1000
@@ -831,7 +846,7 @@ function GroupPricingSection(props: {
       multiplier: effective,
       baseMultiplier: base,
       modelMultiplier,
-      expiry: active && expiry && expiry > 0 ? expiry : undefined,
+      expiry: modelMultiplier !== undefined && active && expiry && expiry > 0 ? expiry : undefined,
     }
   }
 
@@ -1205,9 +1220,10 @@ function GroupPricingSection(props: {
               />
             )
           })}
-          <p className='text-muted-foreground/40 mt-1.5 text-[10px]'>
-            {t('Prices shown per')} {tokenUnitLabel} tokens
-          </p>
+          <div className='text-muted-foreground mt-1.5 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs'>
+            <span>{t('Token prices per {{unit}} tokens', { unit: tokenUnitLabel })}</span>
+            <span>{t('Unit price = tier base price × group ratio × model ratio')}{selectedRuleMultiplier !== 1 && ` × ${selectedRuleMultiplier}`}</span>
+          </div>
         </div>
       </section>
     )

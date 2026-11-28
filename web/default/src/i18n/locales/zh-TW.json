@@ -1,5 +1,8 @@
 {
   "translation": {
+    "No model rule; calculated at 1×": "未單獨設定，按 1× 計算",
+    "Token prices per {{unit}} tokens": "Token 單價按每 {{unit}} tokens 顯示",
+    "Unit price = tier base price × group ratio × model ratio": "顯示單價 = 級距基礎單價 × 群組倍率 × 模型倍率",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

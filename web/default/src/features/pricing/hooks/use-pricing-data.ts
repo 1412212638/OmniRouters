@@ -72,6 +72,11 @@ export function usePricingData() {
         vendor_icon: availableVendors[0]?.icon || vendor?.icon,
         vendor_description:
           availableVendors[0]?.description || vendor?.description,
+        modelFactorsByGroup: Object.fromEntries(
+          Object.entries(data.group_model_ratio ?? {}).flatMap(([group, rules]) =>
+            rules[model.model_name] === undefined ? [] : [[group, rules[model.model_name]]]
+          )
+        ),
         group_ratio: resolveModelGroupRatios(
           model,
           data.group_ratio,

@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-11-29 - Align catalog tier prices with billing multipliers
+
+- Fixed the public pricing API and default catalog to combine the applicable group and model factors, including customer overrides. The tier table displays both factors, the effective product, the token unit and the pricing formula. Tool rates retain their per-call units. Existing settlement and rule priority are preserved.
+- The default frontend production build and 34 pricing tests passed. The SQLite pricing endpoint test passed in isolation with its existing database fixture. The full controller test package has unrelated compilation errors, and targeted frontend lint reports existing findings. The deployed UI has not been verified.
+- Publication target: `origin/main`.
+
 ## 2026-11-28 - Manage and edit user API keys from the administrator user list
 
 - An administrator can open a user's API key list, create a general key, edit the same settings available in the normal key editor, and enable or disable it. Editable settings include group, Auto routing, expiry, quota, model limits, IP allowlist, and permission to query the owner's quota. Lists expose masked keys. The frontend reads the list in pages of 100 so it can show all keys up to the configured per-user limit. The full key is returned once after creation and the response disables caching. Subscription and campaign keys remain visible without general-key edit actions.

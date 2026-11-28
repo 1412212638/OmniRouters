@@ -1,5 +1,8 @@
 {
   "translation": {
+    "No model rule; calculated at 1×": "Chưa đặt hệ số riêng cho mô hình, áp dụng 1×",
+    "Token prices per {{unit}} tokens": "Đơn giá cho mỗi {{unit}} token",
+    "Unit price = tier base price × group ratio × model ratio": "Đơn giá = giá cơ sở theo bậc × hệ số nhóm × hệ số mô hình",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

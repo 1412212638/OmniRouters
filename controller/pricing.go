@@ -135,8 +135,8 @@ func GetPricing(c *gin.Context) {
 		resolved := make(map[string]float64, len(groupRatio))
 		for g, base := range groupRatio {
 			resolved[g] = base
-			if _, ok := modelGroupRatios[g][pricing[i].ModelName]; ok {
-				resolved[g] = modelGroupRatios[g][pricing[i].ModelName]
+			if modelRatio, ok := modelGroupRatios[g][pricing[i].ModelName]; ok {
+				resolved[g] = base * modelRatio
 			}
 		}
 		pricing[i].ModelGroupRatio = resolved

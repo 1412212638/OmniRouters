@@ -51,7 +51,7 @@ func TestPublicPricingUsesDashboardCustomerMultiplier(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.AutoMigrate(&model.UserSession{}, &model.QuotaData{}))
 	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
-		"group_ratio_setting.group_ratio":              `{"volcengine":1}`,
+		"group_ratio_setting.group_ratio":              `{"volcengine":7.2}`,
 		"group_ratio_setting.group_group_ratio":        `{}`,
 		"group_ratio_setting.group_model_ratio":        `{"volcengine":{"doubao-seedream-5.0-pro":0.8}}`,
 		"group_ratio_setting.group_model_user_ratio":   `{"volcengine":{"doubao-seedream-5.0-pro":{"9740":0.6}}}`,
@@ -70,7 +70,7 @@ func TestPublicPricingUsesDashboardCustomerMultiplier(t *testing.T) {
 		require.NoError(t, db.Create(&model.User{
 			Id: id, Username: fmt.Sprintf("pricing-user-%d", id), Password: "test",
 			AffCode: fmt.Sprintf("pricing-%d", id),
-			Group: "volcengine", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AuthVersion: 1,
+			Group:   "volcengine", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AuthVersion: 1,
 		}).Error)
 		sid := fmt.Sprintf("pricing-session-%d", id)
 		require.NoError(t, db.Create(&model.UserSession{
@@ -119,15 +119,15 @@ func TestPublicPricingUsesDashboardCustomerMultiplier(t *testing.T) {
 			require.Equal(t, "private, no-store", recorder.Header().Get("Cache-Control"))
 			require.Contains(t, recorder.Header().Values("Vary"), "Authorization, Cookie, New-Api-User")
 			var response struct {
-				Success         bool                         `json:"success"`
-				Data            []model.Pricing              `json:"data"`
+				Success         bool                          `json:"success"`
+				Data            []model.Pricing               `json:"data"`
 				GroupModelRatio map[string]map[string]float64 `json:"group_model_ratio"`
 			}
 			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 			require.True(t, response.Success)
 			require.Len(t, response.Data, 1)
 			require.Equal(t, tc.ratio, response.GroupModelRatio["volcengine"][modelName])
-			require.Equal(t, tc.ratio, response.Data[0].ModelGroupRatio["volcengine"])
+			require.Equal(t, 7.2*tc.ratio, response.Data[0].ModelGroupRatio["volcengine"])
 		})
 	}
 	t.Run("mismatched user header", func(t *testing.T) {

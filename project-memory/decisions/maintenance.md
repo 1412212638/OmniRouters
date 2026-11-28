@@ -20,6 +20,8 @@
 
 ## 分组定价的模型规则
 
+2026-11-29 核实，模型广场按目标分组的基础倍率乘以该模型命中的倍率展示价格，无模型规则按 1× 计算。客户专属规则和有效期由定价接口解析。动态档位表分列显示这两个因子，工具价格保留每千次调用单位。来源：[定价接口](../../controller/pricing.go)、[实际扣费倍率](../../relay/helper/price.go)、[模型详情](../../web/default/src/features/pricing/components/model-details.tsx)。线上页面待部署核验。
+
 新版分组定价将模型规则按计费组折叠显示。按模型名称搜索时自动展开命中的组，各组独立分页，每页 15 条。编辑与页面保存使用完整规则集合，覆盖通用倍率、客户专属倍率和有效期。2026-11-28 已在本地用模拟配置验证分页、搜索和筛选状态下的完整保存，线上界面待部署验证。来源：[计费设置入口](../../web/default/src/features/system-settings/billing/section-registry.tsx)、[模型规则编辑器](../../web/default/src/features/system-settings/models/group-ratio-visual-editor.tsx)、[保存逻辑](../../web/default/src/features/system-settings/models/ratio-settings-card.tsx)。
 
 ## 管理员资金入账记录
