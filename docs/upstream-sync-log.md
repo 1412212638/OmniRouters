@@ -4,7 +4,7 @@
 
 - Fixed the public pricing API and default catalog to combine the applicable group and model factors, including customer overrides. The tier table displays both factors, the effective product, the token unit and the pricing formula. Tool rates retain their per-call units. Existing settlement and rule priority are preserved.
 - The default frontend production build and 34 pricing tests passed. The SQLite pricing endpoint test passed in isolation with its existing database fixture. The full controller test package has unrelated compilation errors, and targeted frontend lint reports existing findings. The deployed UI has not been verified.
-- Publication target: `origin/main`.
+- Source commit 9bbb8545b was pushed to origin/main.
 
 ## 2026-11-28 - Manage and edit user API keys from the administrator user list
 
