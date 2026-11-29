@@ -3,7 +3,7 @@
 ## 2026-11-30 - Highlight discounted group prices in model details
 
 - Applied the catalog discount factor to model-detail price colors, including token tiers, tool calls and grouped task pricing. The effective multiplier still calculates amounts.
-- Default frontend production build and 35 pricing tests passed. Deployed colors have not been visually verified. Publication target: origin/main.
+- Default frontend production build and 35 pricing tests passed. Deployed colors have not been visually verified. Source commit `66830fc3e` was pushed to `origin/main`.
 
 ## 2026-11-30 - Restore catalog model discount badges
 
