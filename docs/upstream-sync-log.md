@@ -4,7 +4,7 @@
 
 - The catalog card, table and discount filter use the model discount for the group supplying the displayed price. Group-only discounts, free pricing and effective unit prices are preserved.
 - The default frontend production build and 35 pricing tests passed, including the 7.2 × 0.15 case and switching groups. Deployment has not been verified.
-- Publication target: `origin/main`.
+- Source commit `feb980684` was pushed to `origin/main`.
 
 ## 2026-11-29 - Align catalog tier prices with billing multipliers
 
