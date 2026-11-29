@@ -34,6 +34,10 @@ export function getConfiguredGroupRatio(
   return typeof ratio === 'number' && Number.isFinite(ratio) ? ratio : 1
 }
 
+export function getGroupDiscountRatio(model: PricingModel, group: string, effectiveRatio: number) {
+  return model.modelFactorsByGroup?.[group] ?? effectiveRatio
+}
+
 /**
  * Resolve the group ratio used by model square summary prices.
  *
@@ -59,7 +63,7 @@ export function getCatalogPricingRatios(
     const effectiveRatio = getConfiguredGroupRatio(groupRatio, group)
     return {
       effectiveRatio,
-      discountRatio: model.modelFactorsByGroup?.[group] ?? effectiveRatio,
+      discountRatio: getGroupDiscountRatio(model, group, effectiveRatio),
     }
   }
 

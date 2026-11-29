@@ -20,6 +20,7 @@ import {
 import type { BillingUsageSchema, PricingModel } from '../types'
 
 type TaskPricingSectionProps = {
+  discountRatio?: number
   model: PricingModel
   priceRate: number
   usdExchangeRate: number
@@ -100,7 +101,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
       definition.pricingDisplay === 'input_output_video_seconds'
   )?.[0]
   const ratio = props.groupRatio ?? 1
-  const discountedPriceClassName = ratio < 1 ? 'text-success' : undefined
+  const discountedPriceClassName = (props.discountRatio ?? ratio) < 1 ? 'text-success' : undefined
   const title = props.title || t('Task pricing')
   return (
     <section className='space-y-3'>

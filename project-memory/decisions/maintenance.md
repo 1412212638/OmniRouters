@@ -20,7 +20,7 @@
 
 ## 分组定价的模型规则
 
-2026-11-30 核实，[模型广场](../../web/default/src/features/pricing/index.tsx)的折扣标与折扣筛选取当前展示价格所属分组的模型倍率，无模型规则时沿用该组倍率。
+2026-11-30 核实，[模型广场](../../web/default/src/features/pricing/index.tsx)的折扣标、折扣筛选及详情页分组价格的绿色标记取当前展示价格所属分组的模型倍率，无模型规则时沿用该组倍率。
 
 2026-11-29 核实，模型广场按目标分组的基础倍率乘以该模型命中的倍率展示价格，无模型规则按 1× 计算。客户专属规则和有效期由定价接口解析。动态档位表分列显示这两个因子，工具价格保留每千次调用单位。来源：[定价接口](../../controller/pricing.go)、[实际扣费倍率](../../relay/helper/price.go)、[模型详情](../../web/default/src/features/pricing/components/model-details.tsx)。线上页面待部署核验。
 

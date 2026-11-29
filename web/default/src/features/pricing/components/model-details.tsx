@@ -52,6 +52,7 @@ import {
 } from '../lib/dynamic-price'
 import {
   getAvailableGroups,
+  getGroupDiscountRatio,
   getDisplayedModelName,
   isTokenBasedModel,
 } from '../lib/model-helpers'
@@ -532,6 +533,7 @@ function getImageResolutionOptions(
 }
 
 function GroupTaskPricing(props: {
+  discountRatio: number
   model: PricingModel
   groupRatio: number
   priceRate: number
@@ -552,6 +554,7 @@ function GroupTaskPricing(props: {
             priceRate={props.priceRate}
             usdExchangeRate={props.usdExchangeRate}
             groupRatio={props.groupRatio}
+            discountRatio={props.discountRatio}
             title={section.title}
           />
         ))}
@@ -616,7 +619,7 @@ function getToolPricingColumns<TData>(props: {
   tools: PricingToolPrice[]
   thClass: string
   translate: (key: string) => string
-  getGroupMultiplier: (row: TData) => number
+  getRuleInfo: (row: TData) => { multiplier: number; discountRatio: number }
   showRechargePrice: boolean
   priceRate: number
   usdExchangeRate: number
@@ -627,10 +630,10 @@ function getToolPricingColumns<TData>(props: {
     className: `${props.thClass} text-right`,
     cellClassName: 'py-2.5 text-right font-mono',
     cell: (row: TData) => {
-      const ratio = props.getGroupMultiplier(row)
+      const { multiplier, discountRatio } = props.getRuleInfo(row)
       return (
-        <span className={ratio < 1 ? 'text-success' : undefined}>
-          {formatToolPrice(tool.price_per_1k, ratio, {
+        <span className={discountRatio < 1 ? 'text-success' : undefined}>
+          {formatToolPrice(tool.price_per_1k, multiplier, {
             showRechargePrice: props.showRechargePrice,
             priceRate: props.priceRate,
             usdExchangeRate: props.usdExchangeRate,
@@ -648,7 +651,7 @@ function DynamicGroupPricingCard(props: {
   model: PricingModel
   group: string
   groupRatio: number
-  ruleInfo: { multiplier: number; baseMultiplier: number; modelMultiplier?: number; expiry?: number }
+  ruleInfo: { multiplier: number; discountRatio: number; baseMultiplier: number; modelMultiplier?: number; expiry?: number }
   dynamicTiers: DynamicPricingTier[]
   priceFields: ReturnType<typeof getDynamicPriceFields>
   tokenUnit: TokenUnit
@@ -663,7 +666,7 @@ function DynamicGroupPricingCard(props: {
     thClass:
       'text-muted-foreground py-2 text-[10px] font-medium tracking-wider uppercase',
     translate: t,
-    getGroupMultiplier: () => props.groupRatio,
+    getRuleInfo: () => props.ruleInfo,
     showRechargePrice: props.showRechargePrice,
     priceRate: props.priceRate,
     usdExchangeRate: props.usdExchangeRate,
@@ -729,7 +732,7 @@ function DynamicGroupPricingCard(props: {
             cellClassName: 'text-muted-foreground py-2.5 text-right font-mono',
             cell: () => props.ruleInfo.modelMultiplier === undefined
               ? <span title={t('No model rule; calculated at 1×')}>—</span>
-              : `${props.ruleInfo.modelMultiplier}×`,
+              : <span className={props.ruleInfo.discountRatio < 1 ? 'text-success' : undefined}>{props.ruleInfo.modelMultiplier}×</span>,
           },
           {
             id: 'expiresAt',
@@ -751,7 +754,7 @@ function DynamicGroupPricingCard(props: {
             cell: (tier: (typeof props.dynamicTiers)[number]) => (
               <span
                 className={
-                  props.groupRatio * props.selectedRuleMultiplier < 1
+                  props.ruleInfo.discountRatio < 1 || props.groupRatio * props.selectedRuleMultiplier < 1
                     ? 'text-success'
                     : undefined
                 }
@@ -765,6 +768,7 @@ function DynamicGroupPricingCard(props: {
       />
       {props.model.billing_plugin_variants?.length ? (
         <GroupTaskPricing
+          discountRatio={props.ruleInfo.discountRatio}
           model={{
             ...props.model,
             billing_usage_schema: undefined,
@@ -844,6 +848,7 @@ function GroupPricingSection(props: {
     const active = !expiry || expiry <= 0 || expiry > Date.now() / 1000
     return {
       multiplier: effective,
+      discountRatio: getGroupDiscountRatio(props.model, group, effective),
       baseMultiplier: base,
       modelMultiplier,
       expiry: modelMultiplier !== undefined && active && expiry && expiry > 0 ? expiry : undefined,
@@ -895,7 +900,7 @@ function GroupPricingSection(props: {
     tools: getPricingToolPrices(props.model),
     thClass,
     translate: t,
-    getGroupMultiplier: (group: string) => getRuleInfo(group).multiplier,
+    getRuleInfo,
     showRechargePrice,
     priceRate: props.priceRate,
     usdExchangeRate: props.usdExchangeRate,
@@ -971,7 +976,7 @@ function GroupPricingSection(props: {
                 return (
                   <span
                     className={
-                      getRuleInfo(group).multiplier < 1
+                      getRuleInfo(group).discountRatio < 1
                         ? 'text-success'
                         : undefined
                     }
@@ -1000,7 +1005,7 @@ function GroupPricingSection(props: {
                       return (
                         <span
                           className={
-                            getRuleInfo(group).multiplier < 1
+                            getRuleInfo(group).discountRatio < 1
                               ? 'text-success'
                               : undefined
                           }
@@ -1089,7 +1094,7 @@ function GroupPricingSection(props: {
                 return (
                   <span
                     className={
-                      getRuleInfo(group).multiplier < 1
+                      getRuleInfo(group).discountRatio < 1
                         ? 'text-success'
                         : undefined
                     }
@@ -1128,6 +1133,7 @@ function GroupPricingSection(props: {
                   >
                     <GroupPricingHeader group={group} />
                     <GroupTaskPricing
+                      discountRatio={ruleInfo.discountRatio}
                       model={props.model}
                       groupRatio={effectiveGroupRatio[group] ?? 1}
                       priceRate={props.priceRate}
@@ -1311,7 +1317,7 @@ function GroupPricingSection(props: {
                   cell: (group: string) => (
                     <span
                       className={
-                        getRuleInfo(group).multiplier < 1
+                        getRuleInfo(group).discountRatio < 1
                           ? 'text-success'
                           : undefined
                       }
@@ -1332,7 +1338,7 @@ function GroupPricingSection(props: {
                     cell: (group: string) => (
                       <span
                         className={
-                          getRuleInfo(group).multiplier < 1
+                          getRuleInfo(group).discountRatio < 1
                             ? 'text-success'
                             : undefined
                         }
@@ -1349,7 +1355,7 @@ function GroupPricingSection(props: {
                     cell: (group: string) => (
                       <span
                         className={
-                          getRuleInfo(group).multiplier < 1
+                          getRuleInfo(group).discountRatio < 1
                             ? 'text-success'
                             : undefined
                         }
@@ -1366,7 +1372,7 @@ function GroupPricingSection(props: {
                     cell: (group: string) => (
                       <span
                         className={
-                          getRuleInfo(group).multiplier < 1
+                          getRuleInfo(group).discountRatio < 1
                             ? 'text-success'
                             : undefined
                         }
@@ -1386,7 +1392,7 @@ function GroupPricingSection(props: {
                     cell: (group: string) => (
                       <span
                         className={
-                          getRuleInfo(group).multiplier < 1
+                          getRuleInfo(group).discountRatio < 1
                             ? 'text-success'
                             : undefined
                         }
@@ -1416,6 +1422,7 @@ function GroupPricingSection(props: {
                 >
                   <GroupPricingHeader group={group} />
                   <GroupTaskPricing
+                    discountRatio={ruleInfo.discountRatio}
                     model={props.model}
                     groupRatio={effectiveGroupRatio[group] ?? 1}
                     priceRate={props.priceRate}
