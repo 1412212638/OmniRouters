@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import type { PricingModel } from '../types'
+import { getCatalogPricingRatios } from './model-helpers'
 import { getPricingQueryKey, resolveModelGroupRatios } from './pricing-data'
 
 const model: PricingModel = {
@@ -43,6 +44,21 @@ describe('pricing data resolution', () => {
     assert.equal(ratios['openai-1'], 1.08)
     assert.equal(40 * ratios['openai-1'], 43.2)
     assert.equal(ratios.openai, 7.2)
+  })
+
+  test('shows the model discount for the group supplying the displayed price', () => {
+    const pricedModel = {
+      ...model,
+      enable_groups: ['openai', 'openai-1'],
+      group_ratio: { openai: 7.2, 'openai-1': 1.08 },
+      modelFactorsByGroup: { 'openai-1': 0.15 },
+    }
+    assert.deepEqual(getCatalogPricingRatios(pricedModel), {
+      effectiveRatio: 1.08, discountRatio: 0.15,
+    })
+    assert.deepEqual(getCatalogPricingRatios(pricedModel, 'openai'), {
+      effectiveRatio: 7.2, discountRatio: 7.2,
+    })
   })
 
   test('isolates pricing query caches by user and workspace', () => {

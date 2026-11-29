@@ -115,6 +115,7 @@ import {
 } from './lib/dynamic-price'
 import {
   getAvailableGroups,
+  getCatalogPricingRatios,
   getDisplayGroupRatio,
   getDisplayedModelName,
   isFreePricingModel,
@@ -1238,14 +1239,14 @@ function CatalogModelCard(props: {
     selectedGroup: props.selectedGroup,
     usableGroup: props.usableGroup,
   })
-  const displayGroupRatio = getDisplayGroupRatio(
+  const { effectiveRatio: displayGroupRatio, discountRatio } = getCatalogPricingRatios(
     props.model,
     props.selectedGroup,
     props.usableGroup
   )
   const isFree = isFreePricingModel(props.model, displayGroupRatio)
   const hasDiscount =
-    isFree || (displayGroupRatio >= 0 && displayGroupRatio < 1)
+    isFree || (discountRatio >= 0 && discountRatio < 1)
   const availableVendors = props.model.available_vendors?.length
     ? props.model.available_vendors
     : [
@@ -1344,7 +1345,7 @@ function CatalogModelCard(props: {
         {hasDiscount && (
           <CatalogModelDiscountBadge
             isFree={isFree}
-            ratio={displayGroupRatio}
+            ratio={discountRatio}
           />
         )}
       </div>
@@ -1935,14 +1936,14 @@ function CatalogModelTableRow(props: {
     ...props.model,
     enable_groups: getAvailableGroups(props.model, props.usableGroup),
   }
-  const displayGroupRatio = getDisplayGroupRatio(
+  const { effectiveRatio: displayGroupRatio, discountRatio } = getCatalogPricingRatios(
     effectiveModel,
     props.selectedGroup,
     props.usableGroup
   )
   const isFree = isFreePricingModel(props.model, displayGroupRatio)
   const hasDiscount =
-    isFree || (displayGroupRatio >= 0 && displayGroupRatio < 1)
+    isFree || (discountRatio >= 0 && discountRatio < 1)
   const modelIconKey =
     props.model.icon || props.model.developer_icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 24) : null
@@ -2194,7 +2195,7 @@ function CatalogModelTableRow(props: {
           formatCardTokens(props.model.max_output_tokens)}
       </TableCell>
       <TableCell className='border-border/60 min-w-[112px] border-r'>
-        <CatalogModelDiscountBadge isFree={isFree} ratio={displayGroupRatio} />
+        <CatalogModelDiscountBadge isFree={isFree} ratio={discountRatio} />
       </TableCell>
       {props.showUsageMetrics && (
         <TableCell className='border-border/60 min-w-[114px] border-r'>
@@ -2524,16 +2525,16 @@ function CatalogPricing() {
         ) {
           return false
         }
-        const displayRatio = getDisplayGroupRatio(
+        const { effectiveRatio, discountRatio } = getCatalogPricingRatios(
           model,
           groupFilter,
           usableGroup
         )
-        const isFree = isFreePricingModel(model, displayRatio)
+        const isFree = isFreePricingModel(model, effectiveRatio)
         if (priceFilter === 'free' && !isFree) return false
         if (
           priceFilter === 'discount' &&
-          (isFree || !(displayRatio > 0 && displayRatio < 1))
+          (isFree || !(discountRatio > 0 && discountRatio < 1))
         ) {
           return false
         }

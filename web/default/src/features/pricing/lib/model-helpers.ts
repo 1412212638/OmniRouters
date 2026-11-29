@@ -41,11 +41,11 @@ export function getConfiguredGroupRatio(
  * available to the viewer. When a group filter is active, it mirrors classic
  * and shows that group's price.
  */
-export function getDisplayGroupRatio(
+export function getCatalogPricingRatios(
   model: PricingModel,
   selectedGroup?: string,
   usableGroup?: PricingUsableGroup
-): number {
+) {
   const modelEnableGroups = Array.isArray(model.enable_groups)
     ? model.enable_groups
     : []
@@ -55,6 +55,14 @@ export function getDisplayGroupRatio(
     ? getAvailableGroups(model, usableGroup)
     : modelEnableGroups.filter((group) => group !== 'all')
 
+  const ratiosFor = (group: string) => {
+    const effectiveRatio = getConfiguredGroupRatio(groupRatio, group)
+    return {
+      effectiveRatio,
+      discountRatio: model.modelFactorsByGroup?.[group] ?? effectiveRatio,
+    }
+  }
+
   if (
     selectedGroup &&
     selectedGroup !== FILTER_ALL &&
@@ -62,13 +70,10 @@ export function getDisplayGroupRatio(
     (modelEnableGroups.includes(selectedGroup) ||
       modelEnableGroups.includes('all'))
   ) {
-    return getConfiguredGroupRatio(groupRatio, selectedGroup)
+    return ratiosFor(selectedGroup)
   }
 
-  if (modelEnableGroups.length === 0) {
-    return 1
-  }
-
+  let cheapestGroup: string | undefined
   let minRatio = Number.POSITIVE_INFINITY
 
   for (const group of availableGroups) {
@@ -78,11 +83,22 @@ export function getDisplayGroupRatio(
       Number.isFinite(ratio) &&
       ratio < minRatio
     ) {
+      cheapestGroup = group
       minRatio = ratio
     }
   }
 
-  return minRatio === Number.POSITIVE_INFINITY ? 1 : minRatio
+  return cheapestGroup === undefined
+    ? { effectiveRatio: 1, discountRatio: 1 }
+    : ratiosFor(cheapestGroup)
+}
+
+export function getDisplayGroupRatio(
+  model: PricingModel,
+  selectedGroup?: string,
+  usableGroup?: PricingUsableGroup
+): number {
+  return getCatalogPricingRatios(model, selectedGroup, usableGroup).effectiveRatio
 }
 
 /**
