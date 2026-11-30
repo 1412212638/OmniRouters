@@ -47,6 +47,12 @@ func Distribute() func(c *gin.Context) {
 			abortWithOpenAiMessage(c, invalidRequestStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
 		}
+		if shouldSelectChannel && modelRequest.Model != "" {
+			if err := service.ValidateSubscriptionModelForRouting(c, modelRequest.Model); err != nil {
+				abortWithOpenAiMessage(c, http.StatusForbidden, err.Error(), types.ErrorCodeAccessDenied)
+				return
+			}
+		}
 		if pin, found, overridden := constraints.ResolvedPin(); found {
 			for _, lost := range overridden {
 				logger.LogWarn(c, fmt.Sprintf(
@@ -105,12 +111,28 @@ func Distribute() func(c *gin.Context) {
 					abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorModelNameRequired))
 					return
 				}
-				var selectGroup string
 				usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+				var selectErr, originalLookupErr *service.ChannelSelectError
 				if value, exists := c.Get(contextKeyTaskPluginEndpointSelection); exists {
-					if selected, ok := value.(taskPluginEndpointSelection); ok && selected.Model == modelRequest.Model && selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled {
-						if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, modelRequest.Model, constraints.Filters); matches {
-							channel = selected.Channel
+					if selected, ok := value.(taskPluginEndpointSelection); ok {
+						if selected.Model == modelRequest.Model {
+							// Plugin preparation can narrow the candidates, but it cannot
+							// make a failed lookup for the same model usable.
+							selectErr = selected.Err
+							if selected.Channel != nil && selected.Channel.Status == common.ChannelStatusEnabled {
+								if matches, _ := model.ChannelSatisfiesFilters(selected.Channel, modelRequest.Model, constraints.Filters); matches {
+									channel = selected.Channel
+								}
+							}
+						} else {
+							// A canonical name may succeed even if the original lookup failed.
+							// Keep a real lookup error if neither name yields a channel.
+							if selected.Err != nil && !selected.Err.NoAvailableChannel {
+								originalLookupErr = selected.Err
+							}
+							if usingGroup == "auto" {
+								common.SetContextKey(c, constant.ContextKeyAutoGroupIndex, 0)
+							}
 						}
 					}
 				}
@@ -134,68 +156,29 @@ func Distribute() func(c *gin.Context) {
 					}
 				}
 
-				if channel == nil {
-					if preferredChannelID, found := service.GetPreferredChannelByAffinity(c, modelRequest.Model, usingGroup); found {
-						affinityUsable := false
-						preferred, err := model.CacheGetChannel(preferredChannelID)
-						affinitySatisfied := false
-						if err == nil && preferred != nil && preferred.Status == common.ChannelStatusEnabled {
-							affinitySatisfied, _ = model.ChannelSatisfiesFilters(preferred, modelRequest.Model, constraints.Filters)
-						}
-						if affinitySatisfied {
-							if usingGroup == "auto" {
-								userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
-								autoGroups := service.GetRequestAutoGroups(c, userGroup)
-								autoGroups = service.SortAutoGroupsByPrice(c, userGroup, modelRequest.Model, autoGroups)
-								for _, g := range autoGroups {
-									if model.IsChannelEnabledForGroupModel(g, modelRequest.Model, preferred.Id) {
-										selectGroup = g
-										common.SetContextKey(c, constant.ContextKeyAutoGroup, g)
-										channel = preferred
-										affinityUsable = true
-										service.MarkChannelAffinityUsed(c, g, preferred.Id)
-										break
-									}
-								}
-							} else if model.IsChannelEnabledForGroupModel(usingGroup, modelRequest.Model, preferred.Id) {
-								channel = preferred
-								selectGroup = usingGroup
-								affinityUsable = true
-								service.MarkChannelAffinityUsed(c, usingGroup, preferred.Id)
-							}
-						}
-						if !affinityUsable && !service.ShouldKeepChannelAffinityOnChannelDisabled() {
-							service.ClearCurrentChannelAffinityCache(c)
-						}
+				if channel == nil && selectErr == nil {
+					channel, _, selectErr = service.SelectChannelForRequest(c, modelRequest.Model, &service.RetryParam{
+						Ctx: c, ModelName: modelRequest.Model, TokenGroup: usingGroup,
+						RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0),
+					})
+				}
+				if selectErr != nil {
+					if originalLookupErr != nil && selectErr.NoAvailableChannel {
+						selectErr = originalLookupErr
+					} else {
+						selectErr = selectErr.ResolveModelAvailability(c, usingGroup, modelRequest.Model)
 					}
-
-					if channel == nil {
-						channel, selectGroup, err = service.CacheGetRandomSatisfiedChannel(&service.RetryParam{
-							Ctx:         c,
-							ModelName:   modelRequest.Model,
-							TokenGroup:  usingGroup,
-							RequestPath: c.Request.URL.Path,
-							Retry:       common.GetPointer(0),
-						})
-						if err != nil {
-							showGroup := usingGroup
-							if usingGroup == "auto" {
-								showGroup = fmt.Sprintf("auto(%s)", selectGroup)
-							}
-							message := i18n.T(c, i18n.MsgDistributorGetChannelFailed, map[string]any{"Group": showGroup, "Model": modelRequest.Model, "Error": err.Error()})
-							// 如果错误，但是渠道不为空，说明是数据库一致性问题
-							//if channel != nil {
-							//	common.SysError(fmt.Sprintf("渠道不存在：%d", channel.Id))
-							//	message = "数据库一致性已被破坏，请联系管理员"
-							//}
-							abortWithOpenAiMessage(c, http.StatusServiceUnavailable, message, types.ErrorCodeModelNotFound)
-							return
-						}
-						if channel == nil {
-							abortWithOpenAiMessage(c, http.StatusServiceUnavailable, noAvailableChannelMessage(c, usingGroup, modelRequest.Model), types.ErrorCodeModelNotFound)
-							return
-						}
+					if selectErr.FilterKind == taskdto.FilterTaskPluginIdentity {
+						logTaskPluginChannelDecision(c, selectErr.Channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 					}
+					message := selectErr.Message
+					if selectErr.NoAvailableChannel {
+						message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
+					} else if selectErr.MessageID != "" {
+						message = i18n.T(c, selectErr.MessageID, selectErr.Params)
+					}
+					abortWithOpenAiMessage(c, selectErr.StatusCode, message, selectErr.Code)
+					return
 				}
 			}
 		}
@@ -204,7 +187,7 @@ func Distribute() func(c *gin.Context) {
 				if kind == taskdto.FilterTaskPluginIdentity {
 					logTaskPluginChannelDecision(c, channel, modelRequest.Model, "channel_rejected", "identity_mismatch")
 				}
-				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, noAvailableChannelMessage(c, common.GetContextKeyString(c, constant.ContextKeyUsingGroup), modelRequest.Model), types.ErrorCodeModelNotFound)
+				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, noAvailableChannelMessage(c, common.GetContextKeyString(c, constant.ContextKeyUsingGroup), modelRequest.Model, i18n.MsgDistributorNoAvailableChannel), types.ErrorCodeModelNotFound)
 				return
 			}
 		}
@@ -217,10 +200,9 @@ func Distribute() func(c *gin.Context) {
 	}
 }
 
-// noAvailableChannelMessage explains a 503 for a task-plugin-claimed model.
-// The response tells the caller the model is plugin-claimed without naming the
-// plugin; the candidate plugin keys go to the server log under the request id.
-func noAvailableChannelMessage(c *gin.Context, group, modelName string) string {
+// Candidate plugin keys go to the server log. The caller receives the model
+// availability message, with a plugin-specific explanation for a 503.
+func noAvailableChannelMessage(c *gin.Context, group, modelName, messageID string) string {
 	value, exists := c.Get(jsplugin.ContextKeyPinnedPlugin)
 	pinned, ok := value.(jsplugin.PinnedPlugin)
 	if exists && ok && pinned.Plugin != nil {
@@ -236,9 +218,11 @@ func noAvailableChannelMessage(c *gin.Context, group, modelName string) string {
 			}
 		}
 		logger.LogWarn(c, "task_plugin subsystem=distribution event=no_available_channel group=%q model=%q plugins=%q reason=no_eligible_channel", group, modelName, strings.Join(keys, ","))
-		return i18n.T(c, i18n.MsgDistributorNoAvailableChannelTaskPlugin, map[string]any{"Group": group, "Model": modelName})
+		if messageID == i18n.MsgDistributorNoAvailableChannel {
+			messageID = i18n.MsgDistributorNoAvailableChannelTaskPlugin
+		}
 	}
-	return i18n.T(c, i18n.MsgDistributorNoAvailableChannel, map[string]any{"Group": group, "Model": modelName})
+	return i18n.T(c, messageID, map[string]any{"Group": group, "Model": modelName})
 }
 
 func channelMatchesExpectedTaskPlugin(c *gin.Context, channel *model.Channel, expected string) bool {

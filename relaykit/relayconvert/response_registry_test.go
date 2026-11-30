@@ -709,3 +709,32 @@ func TestConvertChatResponseToResponsesRestoresRecordedCustomTools(t *testing.T)
 	require.NotNil(t, added)
 	assert.Equal(t, "custom_tool_call", added.Payload.Item.Type)
 }
+
+func TestClaudeToGeminiCacheReadCountIncludesMessageStart(t *testing.T) {
+	const input = 2054
+	const cached = 12981
+	const output = 42
+	result, err := ConvertResponse(nil, nil, types.RelayFormatGemini, &dto.ClaudeResponse{
+		Type: "message", Usage: &dto.ClaudeUsage{InputTokens: input, CacheReadInputTokens: cached, OutputTokens: output},
+	})
+	require.NoError(t, err)
+	state, err := NewResponseStreamState(types.RelayFormatClaude, types.RelayFormatGemini, ResponseStreamOptions{})
+	require.NoError(t, err)
+	start, err := ConvertStreamResponseChunk(nil, nil, state, &dto.ClaudeResponse{Type: "message_start", Message: &dto.ClaudeMediaMessage{
+		Usage: &dto.ClaudeUsage{InputTokens: input, CacheReadInputTokens: cached, OutputTokens: 1},
+	}})
+	require.NoError(t, err)
+	require.Empty(t, start)
+	last, err := ConvertStreamResponseChunk(nil, nil, state, &dto.ClaudeResponse{Type: "message_delta", Delta: &dto.ClaudeMediaMessage{StopReason: respPtr("end_turn")}, Usage: &dto.ClaudeUsage{OutputTokens: output}})
+	require.NoError(t, err)
+	require.Len(t, last, 1)
+	final, err := FinalizeStreamResponse(nil, nil, state)
+	require.NoError(t, err)
+	require.Empty(t, final)
+	for _, value := range []any{result.Value, last[0].Value} {
+		r := value.(*dto.GeminiChatResponse)
+		assert.Equal(t, input+cached, r.UsageMetadata.PromptTokenCount)
+		assert.Equal(t, cached, r.UsageMetadata.CachedContentTokenCount)
+		assert.Equal(t, input+cached+output, r.UsageMetadata.TotalTokenCount)
+	}
+}

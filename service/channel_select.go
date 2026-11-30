@@ -112,18 +112,15 @@ func (p *RetryParam) ResetRetryNextTry() {
 //	Retry=3: GroupB, priority1 (startRetryIndex=2, priorityRetry=1)
 //	         分组B, 优先级1
 func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, error) {
-	var channel *model.Channel
-	var err error
-	selectGroup := param.TokenGroup
-	userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
 	filters := GetChannelConstraints(param.Ctx).Filters
 	affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset)
 
 	if param.TokenGroup == "auto" {
+		userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
 		autoGroups := GetRequestAutoGroups(param.Ctx, userGroup)
 		autoGroups = SortAutoGroupsByPrice(param.Ctx, userGroup, param.ModelName, autoGroups)
 		if len(autoGroups) == 0 {
-			return nil, selectGroup, errors.New("auto groups is not enabled")
+			return nil, param.TokenGroup, errors.New("auto groups is not enabled")
 		}
 
 		// startGroupIndex: the group index to start searching from
@@ -137,6 +134,9 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			}
 		}
 
+		// A later group may still serve the request after a lookup error.
+		var lookupErr error
+		lookupGroup := param.TokenGroup
 		for i := startGroupIndex; i < len(autoGroups); i++ {
 			autoGroup := autoGroups[i]
 			// Calculate priorityRetry for current group
@@ -149,13 +149,11 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			channel, _ = model.GetRandomSatisfiedChannel(
-				autoGroup,
-				param.ModelName,
-				priorityRetry,
-				filters,
-			)
-			if channel == nil {
+			candidate, groupErr := model.GetRandomSatisfiedChannel(autoGroup, param.ModelName, priorityRetry, filters)
+			if groupErr != nil {
+				lookupErr, lookupGroup = groupErr, autoGroup
+			}
+			if groupErr != nil || candidate == nil {
 				// Current group has no available channel for this model, try next group
 				// 当前分组没有该模型的可用渠道，尝试下一个分组
 				logger.LogDebug(param.Ctx, "No available channel in group %s for model %s at priorityRetry %d, trying next group", autoGroup, param.ModelName, priorityRetry)
@@ -170,7 +168,6 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 				continue
 			}
 			common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroup, autoGroup)
-			selectGroup = autoGroup
 			logger.LogDebug(param.Ctx, "Auto selected group: %s", autoGroup)
 
 			// Prepare state for next retry
@@ -192,20 +189,15 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 				// 保持在当前分组，保存当前状态
 				common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroupIndex, i)
 			}
-			break
+			return candidate, autoGroup, nil
 		}
-	} else {
-		channel, err = model.GetRandomSatisfiedChannel(
-			param.TokenGroup,
-			param.ModelName,
-			max(param.GetRetry()-affinityRetryOffset, 0),
-			filters,
-		)
-		if err != nil {
-			return nil, param.TokenGroup, err
-		}
+		return nil, lookupGroup, lookupErr
 	}
-	return channel, selectGroup, nil
+	channel, err := model.GetRandomSatisfiedChannel(param.TokenGroup, param.ModelName, max(param.GetRetry()-affinityRetryOffset, 0), filters)
+	if err != nil {
+		return nil, param.TokenGroup, err
+	}
+	return channel, param.TokenGroup, nil
 }
 
 func pinnedTaskPluginIdentities(c *gin.Context, expected string) ([]int, []string) {
@@ -272,6 +264,38 @@ type ChannelSelectError struct {
 	NoAvailableChannel bool
 }
 
+func channelLookupError(usingGroup, selectedGroup, modelName string, err error) *ChannelSelectError {
+	group := usingGroup
+	if usingGroup == "auto" && selectedGroup != usingGroup {
+		group = fmt.Sprintf("auto(%s)", selectedGroup)
+	}
+	return &ChannelSelectError{
+		StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound,
+		MessageID: i18n.MsgDistributorGetChannelFailed,
+		Params:    map[string]any{"Group": group, "Model": modelName, "Error": err.Error()},
+	}
+}
+
+// ResolveModelAvailability distinguishes an unconfigured model from an unavailable one
+// only after plugin model resolution and the final channel search have finished.
+func (e *ChannelSelectError) ResolveModelAvailability(c *gin.Context, usingGroup, modelName string) *ChannelSelectError {
+	if !e.NoAvailableChannel || e.Channel != nil {
+		return e
+	}
+	groups := []string{usingGroup}
+	if usingGroup == "auto" {
+		groups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+	}
+	configured, err := model.IsModelConfiguredForGroups(groups, modelName)
+	if err != nil {
+		return channelLookupError(usingGroup, usingGroup, modelName, err)
+	}
+	if !configured {
+		e.StatusCode, e.MessageID = http.StatusNotFound, i18n.MsgDistributorModelNotFound
+	}
+	return e
+}
+
 // SelectChannelForRequest resolves a channel while honoring pins, affinity,
 // filters, and the configured group selection policy.
 func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam) (*model.Channel, string, *ChannelSelectError) {
@@ -331,14 +355,13 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		var err error
 		channel, selectGroup, err = CacheGetRandomSatisfiedChannel(retry)
 		if err != nil {
-			showGroup := usingGroup
-			if usingGroup == "auto" {
-				showGroup = fmt.Sprintf("auto(%s)", selectGroup)
-			}
-			return nil, selectGroup, &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorGetChannelFailed, Params: map[string]any{"Group": showGroup, "Model": modelName, "Error": err.Error()}}
+			return nil, selectGroup, channelLookupError(usingGroup, selectGroup, modelName, err)
 		}
 		if channel == nil {
-			return nil, selectGroup, &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel, Params: map[string]any{"Group": usingGroup, "Model": modelName}, NoAvailableChannel: true}
+			return nil, selectGroup, &ChannelSelectError{
+				StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel,
+				Params: map[string]any{"Group": usingGroup, "Model": modelName}, NoAvailableChannel: true,
+			}
 		}
 	}
 	if ok, kind := model.ChannelSatisfiesFilters(channel, modelName, constraints.Filters); !ok {

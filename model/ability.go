@@ -9,7 +9,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/samber/lo"
 	"gorm.io/gorm"
@@ -47,6 +46,15 @@ func GetGroupEnabledModels(group string) []string {
 	// Find distinct models
 	DB.Table("abilities").Where(commonGroupCol+" = ? and enabled = ?", group, true).Distinct("model").Pluck("model", &models)
 	return models
+}
+
+// IsModelConfiguredForGroups includes disabled abilities. The routing aliases
+// are checked without applying per-request channel filters.
+func IsModelConfiguredForGroups(groups []string, modelName string) (bool, error) {
+	var ability Ability
+	names := append([]string{modelName}, channelModelFallbacks(modelName)...)
+	result := DB.Select("channel_id").Where(map[string]any{"group": groups, "model": names}).Limit(1).Find(&ability)
+	return result.RowsAffected > 0, result.Error
 }
 
 func GetEnabledModels() []string {
@@ -115,14 +123,17 @@ func GetChannel(group string, model string, retry int, filters []dto.ChannelFilt
 		return nil, err
 	}
 	abilities = filterAbilitiesByConstraints(abilities, model, filters)
-	// Like the memory cache, retry with the routing name (for example without
-	// @ modifiers) when no channel serves the exact name.
-	if normalized := ratio_setting.RoutingMatchModelName(model); len(abilities) == 0 && normalized != "" && normalized != model {
-		err = DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Order("priority DESC, weight DESC").Find(&abilities).Error
-		if err != nil {
-			return nil, err
+	if len(abilities) == 0 {
+		for _, name := range channelModelFallbacks(model) {
+			err = DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, name, true).Order("priority DESC, weight DESC").Find(&abilities).Error
+			if err != nil {
+				return nil, err
+			}
+			abilities = filterAbilitiesByConstraints(abilities, model, filters)
+			if len(abilities) > 0 {
+				break
+			}
 		}
-		abilities = filterAbilitiesByConstraints(abilities, model, filters)
 	}
 	if len(abilities) > 0 {
 		priorities := make([]int64, 0)

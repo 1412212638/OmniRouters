@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
+	sharedclaude "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/shared/claude"
 	sharedgemini "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/shared/gemini"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -370,9 +371,20 @@ func attachClaudeRequest(request any, set Set, options *convmeta.Options) (any, 
 			if definition.Function == nil {
 				continue
 			}
-			inputSchema, err := functionParametersMap(definition.Function.Parameters)
+			params, err := kitutil.Any2Type[map[string]any](definition.Function.Parameters)
 			if err != nil {
 				return nil, diagnostics, fmt.Errorf("tools[%d].input_schema: %w", index, err)
+			}
+			inputSchema, flattened, err := sharedclaude.FunctionParametersToInputSchema(params)
+			if err != nil {
+				return nil, diagnostics, fmt.Errorf("tools[%d].input_schema: %w", index, err)
+			}
+			if len(flattened) > 0 {
+				diagnostics = append(diagnostics, presentationLoss(
+					fmt.Sprintf("tools[%d].input_schema", index),
+					"claude_top_level_schema_union_flattened",
+					fmt.Sprintf("Claude requires a single object schema. Flattened top-level %s, so branch-specific validation may be lost", strings.Join(flattened, ", ")),
+				))
 			}
 			tools = append(tools, &dto.Tool{
 				Name:        definition.Function.Name,
@@ -1469,24 +1481,4 @@ func deleteEmptyStrings(value map[string]any) {
 			delete(value, key)
 		}
 	}
-}
-
-func functionParametersMap(parameters any) (map[string]interface{}, error) {
-	if parameters == nil {
-		return map[string]interface{}{
-			"type":       "object",
-			"properties": map[string]interface{}{},
-		}, nil
-	}
-	converted, err := kitutil.Any2Type[map[string]interface{}](parameters)
-	if err != nil {
-		return nil, err
-	}
-	if converted["type"] == nil {
-		converted["type"] = "object"
-	}
-	if converted["properties"] == nil {
-		converted["properties"] = map[string]interface{}{}
-	}
-	return converted, nil
 }

@@ -74,7 +74,7 @@
         "candidatesTokenCount": 2,
         "totalTokenCount": 6,
         "thoughtsTokenCount": 0,
-        "cachedContentTokenCount": 0,
+        "cachedContentTokenCount": 2,
         "promptTokensDetails": null,
         "toolUsePromptTokensDetails": null,
         "candidatesTokensDetails": null,
@@ -86,7 +86,7 @@
             "completion_tokens": 2,
             "total_tokens": 6,
             "prompt_tokens_details": {
-              "cached_tokens": 0,
+              "cached_tokens": 2,
               "text_tokens": 0,
               "audio_tokens": 0,
               "image_tokens": 0
@@ -119,7 +119,7 @@
         "completion_tokens": 2,
         "total_tokens": 6,
         "prompt_tokens_details": {
-          "cached_tokens": 0,
+          "cached_tokens": 2,
           "text_tokens": 0,
           "audio_tokens": 0,
           "image_tokens": 0
@@ -151,7 +151,12 @@
     },
     "input_tokens": 4,
     "output_tokens": 2,
-    "input_tokens_details": null,
+    "input_tokens_details": {
+      "cached_tokens": 2,
+      "text_tokens": 0,
+      "audio_tokens": 0,
+      "image_tokens": 0
+    },
     "claude_cache_creation_5_m_tokens": 0,
     "claude_cache_creation_1_h_tokens": 0
   }

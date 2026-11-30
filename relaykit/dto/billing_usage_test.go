@@ -114,3 +114,26 @@ func TestBillingUsageJSONUsesProtocolNamedFields(t *testing.T) {
 	assert.Nil(t, clone.ClaudeUsage.BillingUsage)
 	assert.Nil(t, clone.GeminiUsageMetadata.BillingUsage)
 }
+
+func TestClaudeThinkingTokensInBillingSnapshot(t *testing.T) {
+	usage := &ClaudeUsage{InputTokens: 4, OutputTokens: 120, OutputTokensDetails: &ClaudeOutputTokensDetails{ThinkingTokens: 40}}
+	billing := NewClaudeMessagesBillingUsage(usage)
+	usage.OutputTokensDetails.ThinkingTokens = 99
+	clone := CloneBillingUsage(billing)
+	clone.ClaudeUsage.OutputTokensDetails.ThinkingTokens = 80
+	canonical, ok := billing.CanonicalUsage()
+	require.True(t, ok)
+	assert.Equal(t, 120, canonical.CompletionTokens)
+	assert.Equal(t, 124, canonical.TotalTokens)
+	assert.Equal(t, 40, canonical.CompletionTokenDetails.ReasoningTokens)
+	canonical.BillingUsage.ClaudeUsage.OutputTokensDetails.ThinkingTokens = 1
+	assert.Equal(t, 40, billing.ClaudeUsage.OutputTokensDetails.ThinkingTokens)
+
+	merged := MergeBillingUsageNonZero(billing, NewClaudeMessagesBillingUsage(&ClaudeUsage{OutputTokens: 130}))
+	assert.Equal(t, 40, merged.ClaudeUsage.GetThinkingTokens())
+	reportedZero := NewClaudeMessagesBillingUsage(&ClaudeUsage{OutputTokens: 130, OutputTokensDetails: &ClaudeOutputTokensDetails{}})
+	merged = MergeBillingUsageNonZero(merged, reportedZero)
+	reportedZero.ClaudeUsage.OutputTokensDetails.ThinkingTokens = 99
+	require.NotNil(t, merged.ClaudeUsage.OutputTokensDetails)
+	assert.Zero(t, merged.ClaudeUsage.GetThinkingTokens())
+}

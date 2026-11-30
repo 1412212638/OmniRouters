@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 )
 
@@ -56,9 +57,11 @@ var builtinTextConverters = []TextConverterSpec{
 			Convert: convertClaudeRequestToOpenAI,
 		},
 		Resp: TextResponseSide{
-			Convert:       convertClaudeMessagesResponseToOAIChat,
-			ConvertStream: convertClaudeMessagesStreamResponseToOAIChat,
-			Aliases:       []string{ResponseConverterClaudeMessagesToOAIChat},
+			Convert:            convertClaudeMessagesResponseToOAIChat,
+			ConvertStream:      convertClaudeMessagesStreamResponseToOAIChat,
+			NewStreamState:     func(ResponseStreamOptions) any { return &dto.ClaudeUsage{} },
+			ConvertStreamChunk: convertClaudeMessagesStreamResponseChunkToOAIChat,
+			Aliases:            []string{ResponseConverterClaudeMessagesToOAIChat},
 		},
 	},
 	{

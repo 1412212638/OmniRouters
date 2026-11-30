@@ -37,6 +37,7 @@ const contextKeyTaskPluginEndpointSelection = "task_plugin_endpoint_channel_sele
 type taskPluginEndpointSelection struct {
 	Generation *pluginruntime.RoutingGeneration
 	Channel    *model.Channel
+	Err        *service.ChannelSelectError
 	Model      string
 }
 
@@ -382,7 +383,7 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0),
 		})
 		c.Set(contextKeyTaskPluginEndpointSelection, taskPluginEndpointSelection{
-			Generation: generation, Channel: channel, Model: request.Model,
+			Generation: generation, Channel: channel, Err: selectErr, Model: request.Model,
 		})
 		if selectErr != nil || channel == nil {
 			// Preserve plugin diagnostics and canonical-model lookup when selection

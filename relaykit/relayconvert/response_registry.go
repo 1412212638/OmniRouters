@@ -514,6 +514,10 @@ func newResponseStreamStateFromSpec(from types.RelayFormat, target types.RelayFo
 	if err != nil {
 		return nil, err
 	}
+	// Gemini clients need the usage chunk from an intermediate Responses-to-Chat conversion.
+	if target == types.RelayFormatGemini {
+		options.IncludeUsage = true
+	}
 	stepStates := make([]any, len(steps))
 	resultSteps := make([]ResponseStep, 0, len(steps))
 	for i, step := range steps {
@@ -783,11 +787,18 @@ func usageFromClaudeResponse(resp *dto.ClaudeResponse) *dto.Usage {
 	if resp == nil {
 		return nil
 	}
-	if resp.Usage != nil {
-		return UsageFromClaudeAPIUsage(resp.Usage)
+	if usage := claudeEventUsage(resp); usage != nil {
+		return UsageFromClaudeAPIUsage(usage)
 	}
-	if resp.Message != nil && resp.Message.Usage != nil {
-		return UsageFromClaudeAPIUsage(resp.Message.Usage)
+	return nil
+}
+
+func claudeEventUsage(resp *dto.ClaudeResponse) *dto.ClaudeUsage {
+	if resp.Usage != nil {
+		return resp.Usage
+	}
+	if resp.Message != nil {
+		return resp.Message.Usage
 	}
 	return nil
 }
@@ -955,6 +966,31 @@ func convertClaudeMessagesStreamResponseToOAIChat(_ context.Context, _ convmeta.
 		openAIResponse.Usage = usage
 	}
 	return openAIResponse, usage, nil
+}
+
+func convertClaudeMessagesStreamResponseChunkToOAIChat(_ context.Context, _ convmeta.Meta, response any, state any) ([]any, *dto.Usage, error) {
+	event, err := asClaudeResponse(response)
+	if err != nil {
+		return nil, nil, err
+	}
+	accumulated, ok := state.(*dto.ClaudeUsage)
+	if !ok || accumulated == nil {
+		return nil, nil, errors.New("Claude to chat stream usage state is required")
+	}
+	chunk := StreamResponseClaude2OpenAI(event)
+	var usage *dto.Usage
+	if incoming := claudeEventUsage(event); incoming != nil {
+		// A normal message_delta carries output tokens only. Preserve input and cache
+		// counters from message_start before converting them to the inclusive Chat total.
+		merged := dto.MergeClaudeUsageNonZero(accumulated, incoming)
+		merged.BillingUsage = dto.MergeBillingUsageNonZero(accumulated.BillingUsage, incoming.BillingUsage)
+		*accumulated = *merged
+		usage = UsageFromClaudeAPIUsage(accumulated)
+		if chunk != nil {
+			chunk.Usage = usage
+		}
+	}
+	return streamValuesFromAny(chunk), usage, nil
 }
 
 func convertGeminiChatResponseToOAIChat(_ context.Context, info convmeta.Meta, response any) (any, *dto.Usage, error) {

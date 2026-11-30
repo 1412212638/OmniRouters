@@ -3,18 +3,24 @@ package service
 import (
 	"errors"
 	"fmt"
+	"slices"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
+	"github.com/gin-gonic/gin"
 )
 
 // IsStandaloneToolRequest identifies the independent Search/Fetch endpoints.
 // They are per-call wallet charges even when the caller uses a token key.
 func IsStandaloneToolRequest(info *relaycommon.RelayInfo) bool {
-	if info == nil {
-		return false
-	}
-	return info.RelayMode == relayconstant.RelayModeToolsSearch || info.RelayMode == relayconstant.RelayModeToolsFetch
+	return info != nil && isStandaloneToolMode(info.RelayMode)
+}
+
+func isStandaloneToolMode(mode int) bool {
+	return mode == relayconstant.RelayModeToolsSearch || mode == relayconstant.RelayModeToolsFetch
 }
 
 // IsTokenSubscriptionKey identifies an authenticated key bound to a subscription
@@ -28,6 +34,24 @@ func IsTokenSubscriptionKey(info *relaycommon.RelayInfo) bool {
 // same key but are billed separately from the wallet.
 func IsTokenSubscriptionRequest(info *relaycommon.RelayInfo) bool {
 	return info != nil && info.TokenKeyType == "subscription" && info.SubscriptionBillingMode == "token" && !IsStandaloneToolRequest(info)
+}
+
+// ValidateSubscriptionModelForRouting checks the resolved model before channel
+// availability is exposed. Controllers still validate the request protocol.
+func ValidateSubscriptionModelForRouting(c *gin.Context, modelName string) error {
+	if common.GetContextKeyString(c, constant.ContextKeyTokenKeyType) != model.TokenKeyTypeSubscription ||
+		common.GetContextKeyString(c, constant.ContextKeySubscriptionBillingMode) != model.SubscriptionBillingModeToken {
+		return nil
+	}
+	allowed, _ := common.GetContextKeyType[[]string](c, constant.ContextKeySubscriptionAllowedModels)
+	return validateTokenSubscriptionModel(modelName, allowed, relayconstant.Path2RelayMode(c.Request.URL.Path))
+}
+
+func validateTokenSubscriptionModel(modelName string, allowed []string, relayMode int) error {
+	if isStandaloneToolMode(relayMode) || slices.Contains(allowed, modelName) {
+		return nil
+	}
+	return fmt.Errorf("model %s is not included in this subscription", modelName)
 }
 
 // ValidateSubscriptionRequest applies the restrictions carried by a
@@ -53,13 +77,5 @@ func ValidateSubscriptionRequest(info *relaycommon.RelayInfo) error {
 	if info.SubscriptionBillingMode == "quota" {
 		return nil
 	}
-	if IsStandaloneToolRequest(info) {
-		return nil
-	}
-	for _, allowed := range info.SubscriptionAllowedModels {
-		if allowed == info.OriginModelName {
-			return nil
-		}
-	}
-	return fmt.Errorf("model %s is not included in this subscription", info.OriginModelName)
+	return validateTokenSubscriptionModel(info.OriginModelName, info.SubscriptionAllowedModels, info.RelayMode)
 }

@@ -31,14 +31,19 @@ func OpenAIChatRequestToClaudeMessages(c context.Context, info convmeta.Meta, te
 	opts := convmeta.OptionsOf(info)
 	claudeTools := make([]any, 0, len(textRequest.Tools))
 
-	for _, tool := range textRequest.Tools {
-		if _, ok := tool.Function.Parameters.(map[string]any); !ok && tool.Type != "function" {
+	for index, tool := range textRequest.Tools {
+		params, ok := tool.Function.Parameters.(map[string]any)
+		if !ok && tool.Type != "function" {
 			continue
+		}
+		inputSchema, _, err := sharedclaude.FunctionParametersToInputSchema(params)
+		if err != nil {
+			return nil, fmt.Errorf("tools[%d].input_schema: %w", index, err)
 		}
 		claudeTools = append(claudeTools, &dto.Tool{
 			Name:        tool.Function.Name,
 			Description: tool.Function.Description,
-			InputSchema: sharedclaude.FunctionParametersToInputSchema(tool.Function.Parameters),
+			InputSchema: inputSchema,
 		})
 	}
 

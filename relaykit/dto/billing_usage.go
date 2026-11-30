@@ -233,7 +233,20 @@ func canonicalOpenAIUsage(billing *BillingUsage) *Usage {
 
 func canonicalClaudeUsage(billing *BillingUsage) *Usage {
 	u := billing.ClaudeUsage
-	return &Usage{PromptTokens: u.InputTokens, CompletionTokens: u.OutputTokens, TotalTokens: u.InputTokens + u.OutputTokens, InputTokens: u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens, OutputTokens: u.OutputTokens, UsageSemantic: BillingUsageSemanticAnthropic, UsageSource: BillingUsageSourceClaudeMessages, BillingUsage: CloneBillingUsage(billing), ClaudeCacheCreation5mTokens: u.GetCacheCreation5mTokens(), ClaudeCacheCreation1hTokens: u.GetCacheCreation1hTokens(), PromptTokensDetails: InputTokenDetails{CachedTokens: u.CacheReadInputTokens, CachedCreationTokens: u.CacheCreationInputTokens}}
+	return &Usage{
+		PromptTokens:                u.InputTokens,
+		CompletionTokens:            u.OutputTokens,
+		TotalTokens:                 u.InputTokens + u.OutputTokens,
+		InputTokens:                 u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
+		OutputTokens:                u.OutputTokens,
+		UsageSemantic:               BillingUsageSemanticAnthropic,
+		UsageSource:                 BillingUsageSourceClaudeMessages,
+		BillingUsage:                CloneBillingUsage(billing),
+		ClaudeCacheCreation5mTokens: u.GetCacheCreation5mTokens(),
+		ClaudeCacheCreation1hTokens: u.GetCacheCreation1hTokens(),
+		PromptTokensDetails:         InputTokenDetails{CachedTokens: u.CacheReadInputTokens, CachedCreationTokens: u.CacheCreationInputTokens},
+		CompletionTokenDetails:      OutputTokenDetails{ReasoningTokens: u.GetThinkingTokens()},
+	}
 }
 
 func canonicalGeminiUsage(billing *BillingUsage) *Usage {
@@ -321,6 +334,10 @@ func cloneClaudeUsage(usage *ClaudeUsage) *ClaudeUsage {
 	if usage.CacheCreation != nil {
 		cacheCreation := *usage.CacheCreation
 		clone.CacheCreation = &cacheCreation
+	}
+	if usage.OutputTokensDetails != nil {
+		details := *usage.OutputTokensDetails
+		clone.OutputTokensDetails = &details
 	}
 	if usage.ServerToolUse != nil {
 		serverToolUse := *usage.ServerToolUse

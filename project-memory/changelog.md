@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 
+- 记录 Token 订阅模型授权及渠道可用性的 403、404、503 边界，见[模型路由的权限与可用性](decisions/maintenance.md#模型路由的权限与可用性)。
+- 记录 Chat 和 Responses 转 Gemini 时缓存命中作为输入子集的用量口径，以及流式最终用量帧，见[OpenAI 转 Gemini 的缓存用量](decisions/maintenance.md#openai-转-gemini-的缓存用量)。
+- 记录 Claude 实报思考 token 作为输出子集的转换、流式合并和结算明细，见[Claude 思考 token 的输出明细](decisions/maintenance.md#claude-思考-token-的输出明细)。
+- 记录 Claude 工具参数的顶层组合、引用和严格转换边界，以及内置渠道的协议入口，见[Claude 函数工具的参数结构](decisions/maintenance.md#claude-函数工具的参数结构)。
 - 记录 Gemini 缺少实报用量时的 PCM 估算、分片计数和结算明细，见[维护决策](decisions/maintenance.md)。
 - 记录邮箱精确匹配、一次性密码重置，以及请求错误与真实渠道故障的自动停用边界，见[维护决策](decisions/maintenance.md)。
 

@@ -110,3 +110,53 @@ func TestStreamResponseOpenAI2GeminiMapsToolCallFinishReasonAndUsage(t *testing.
 func geminiRespPtr[T any](value T) *T {
 	return &value
 }
+
+func TestGeminiUsesChatOrResponsesCacheReadTokens(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		chat      int
+		responses int
+		want      int
+	}{
+		{"Chat detail takes priority", 800, 90, 800},
+		{"Responses detail fallback", 0, 800, 800},
+		{"ignore negative Chat detail", -5, 800, 800},
+		{"no positive count", -5, -10, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			usage := dto.Usage{
+				PromptTokens: 1000, CompletionTokens: 5,
+				PromptTokensDetails: dto.InputTokenDetails{CachedTokens: tc.chat},
+				InputTokensDetails:  &dto.InputTokenDetails{CachedTokens: tc.responses},
+			}
+			complete := ResponseOpenAI2Gemini(&dto.OpenAITextResponse{Usage: usage}, nil)
+			final := StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{Usage: &usage}, nil)
+			require.NotNil(t, final)
+			require.Empty(t, final.Candidates)
+			for _, response := range []*dto.GeminiChatResponse{complete, final} {
+				assert.Equal(t, 1000, response.UsageMetadata.PromptTokenCount)
+				assert.Equal(t, tc.want, response.UsageMetadata.CachedContentTokenCount)
+				assert.Equal(t, 1005, response.UsageMetadata.TotalTokenCount)
+			}
+		})
+	}
+	assert.Nil(t, StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{}, nil))
+	assert.Nil(t, StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{
+		Choices: []dto.ChatCompletionsStreamResponseChoice{{Delta: dto.ChatCompletionsStreamResponseChoiceDelta{Role: "assistant"}}},
+	}, nil))
+
+	for _, nativeCached := range []int{300, 0} {
+		usage := dto.Usage{
+			PromptTokens: 1000, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 800},
+			BillingUsage: dto.NewGeminiChatBillingUsage(&dto.GeminiUsageMetadata{PromptTokenCount: 600, CachedContentTokenCount: nativeCached}),
+		}
+		for _, resp := range []*dto.GeminiChatResponse{
+			ResponseOpenAI2Gemini(&dto.OpenAITextResponse{Usage: usage}, nil),
+			StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{Usage: &usage}, nil),
+		} {
+			require.NotNil(t, resp)
+			assert.Equal(t, 600, resp.UsageMetadata.PromptTokenCount)
+			assert.Equal(t, nativeCached, resp.UsageMetadata.CachedContentTokenCount)
+		}
+	}
+}

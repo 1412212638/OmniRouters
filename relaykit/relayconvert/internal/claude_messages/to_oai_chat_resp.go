@@ -13,12 +13,13 @@ import (
 )
 
 type ClaudeResponseInfo struct {
-	ResponseId   string
-	Created      int64
-	Model        string
-	ResponseText strings.Builder
-	Usage        *dto.Usage
-	Done         bool
+	ResponseId          string
+	Created             int64
+	Model               string
+	ResponseText        strings.Builder
+	Usage               *dto.Usage
+	Done                bool
+	outputTokensDetails *dto.ClaudeOutputTokensDetails
 }
 
 func StopReasonClaudeToOpenAI(reason string) string {
@@ -178,6 +179,7 @@ func UsageFromClaudeAPIUsage(usage *dto.ClaudeUsage) *dto.Usage {
 	if semanticUsage.BillingUsage == nil {
 		semanticUsage.BillingUsage = dto.NewClaudeMessagesBillingUsage(usage)
 	}
+	semanticUsage.CompletionTokenDetails.ReasoningTokens = usage.GetThinkingTokens()
 	semanticUsage.PromptTokensDetails.CachedTokens = usage.CacheReadInputTokens
 	semanticUsage.PromptTokensDetails.CachedCreationTokens = usage.CacheCreationInputTokens
 	semanticUsage.ClaudeCacheCreation5mTokens = usage.GetCacheCreation5mTokens()
@@ -271,9 +273,11 @@ func BuildMessageDeltaPatchUsage(claudeResponse *dto.ClaudeResponse, claudeInfo 
 	return usage
 }
 
-func claudeBillingUsageFromSemanticUsage(usage *dto.Usage) *dto.BillingUsage {
-	if usage == nil {
-		return nil
+func (info *ClaudeResponseInfo) updateBillingUsage(reported *dto.ClaudeOutputTokensDetails) {
+	usage := info.Usage
+	if reported != nil {
+		details := *reported
+		info.outputTokensDetails = &details
 	}
 	cacheCreation5m, cacheCreation1h := sharedclaude.NormalizeCacheCreationSplit(
 		usage.PromptTokensDetails.CachedCreationTokens,
@@ -285,6 +289,13 @@ func claudeBillingUsageFromSemanticUsage(usage *dto.Usage) *dto.BillingUsage {
 		CacheCreationInputTokens: usage.PromptTokensDetails.CachedCreationTokens,
 		CacheReadInputTokens:     usage.PromptTokensDetails.CachedTokens,
 		OutputTokens:             usage.CompletionTokens,
+		OutputTokensDetails:      info.outputTokensDetails,
+	}
+	if info.outputTokensDetails != nil {
+		// Keep the raw reported detail across chunks. The output total can arrive later.
+		thinking := claudeUsage.GetThinkingTokens()
+		usage.CompletionTokenDetails.ReasoningTokens = thinking
+		claudeUsage.OutputTokensDetails = &dto.ClaudeOutputTokensDetails{ThinkingTokens: thinking}
 	}
 	if cacheCreation5m > 0 || cacheCreation1h > 0 {
 		claudeUsage.CacheCreation = &dto.ClaudeCacheCreationUsage{
@@ -292,7 +303,7 @@ func claudeBillingUsageFromSemanticUsage(usage *dto.Usage) *dto.BillingUsage {
 			Ephemeral1hInputTokens: cacheCreation1h,
 		}
 	}
-	return dto.NewClaudeMessagesBillingUsage(claudeUsage)
+	usage.BillingUsage = dto.NewClaudeMessagesBillingUsage(claudeUsage)
 }
 
 func PatchClaudeMessageDeltaUsageData(data string, usage *dto.ClaudeUsage) string {
@@ -350,7 +361,9 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 			claudeInfo.Usage.ClaudeCacheCreation5mTokens = claudeResponse.Message.Usage.GetCacheCreation5mTokens()
 			claudeInfo.Usage.ClaudeCacheCreation1hTokens = claudeResponse.Message.Usage.GetCacheCreation1hTokens()
 			claudeInfo.Usage.CompletionTokens = claudeResponse.Message.Usage.OutputTokens
-			claudeInfo.Usage.BillingUsage = claudeBillingUsageFromSemanticUsage(claudeInfo.Usage)
+			claudeInfo.Usage.CompletionTokenDetails.ReasoningTokens = 0
+			claudeInfo.outputTokensDetails = nil
+			claudeInfo.updateBillingUsage(claudeResponse.Message.Usage.OutputTokensDetails)
 		}
 	} else if claudeResponse.Type == "content_block_delta" {
 		if claudeResponse.Delta != nil {
@@ -383,7 +396,7 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 				claudeInfo.Usage.CompletionTokens = claudeResponse.Usage.OutputTokens
 			}
 			claudeInfo.Usage.TotalTokens = claudeInfo.Usage.PromptTokens + claudeInfo.Usage.CompletionTokens
-			claudeInfo.Usage.BillingUsage = claudeBillingUsageFromSemanticUsage(claudeInfo.Usage)
+			claudeInfo.updateBillingUsage(claudeResponse.Usage.OutputTokensDetails)
 		}
 
 		claudeInfo.Done = true

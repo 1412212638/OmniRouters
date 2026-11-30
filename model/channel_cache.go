@@ -13,7 +13,6 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
 var group2model2channels map[string]map[string][]int // enabled channel
@@ -110,10 +109,13 @@ func GetRandomSatisfiedChannel(group string, model string, retry int, filters []
 	// First, try to find channels with the exact model name.
 	channels, _ := filterCandidateIDs(group2model2channels[group][model], model, filters)
 
-	// If no channels found, try to find channels with the normalized model name.
 	if len(channels) == 0 {
-		normalizedModel := ratio_setting.FormatMatchingModelName(model)
-		channels, _ = filterCandidateIDs(group2model2channels[group][normalizedModel], model, filters)
+		for _, name := range channelModelFallbacks(model) {
+			channels, _ = filterCandidateIDs(group2model2channels[group][name], model, filters)
+			if len(channels) > 0 {
+				break
+			}
+		}
 	}
 
 	if len(channels) == 0 {

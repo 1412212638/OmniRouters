@@ -34,13 +34,33 @@
 
 2026-11-30 已通过定向回归。参数覆盖规则正确、请求值类型不符时返回 400 并停止重试。规则本身有误时仍按渠道配置故障处理。自动停用依据渠道配置、连接错误或真实上游响应判断，忽略本地请求转换中的状态码和关键词。线上渠道的停用规则取决于部署设置。来源：[参数覆盖](../../relay/common/override.go)、[渠道停用判断](../../service/channel.go)、[图片转发回归](../../controller/relay_channel_error_test.go)。
 
+## 模型路由的权限与可用性
+
+2026-11-30 核对上游 `50a976702` 及本地实现。Token 订阅套餐按最终路由模型名精确校验白名单。插件请求使用解析后的模型名，指定固定渠道时也须通过校验。套餐外返回 HTTP 403 和 `access_denied`。thinking 通配和 `@effort` 基础模型回退只用于选渠。额度套餐沿用原有授权，独立 Search/Fetch 请求沿用钱包按次计费。见[分发入口](../../middleware/distributor.go)、[插件模型解析](../../middleware/task_plugin.go)、[订阅权限](../../service/subscription_access.go)。
+
+Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选分组顺序和套餐分组限制。普通和插件请求在最终选不到渠道时才查询能力表区分原因。当前可选分组都未配置该模型返回 404，已配置但渠道停用或条件筛选后无可用渠道返回 503。若某次查询出错，仍可使用后续分组或插件规范名选中的健康渠道。查询出错且最终未选到渠道时返回 503。普通固定渠道沿用原有错误处理，客户端错误中省略插件身份。数据库方言的本地回归覆盖 SQLite，MySQL、PostgreSQL 和线上路由仍待核验。见[可用性判断](../../service/channel_select.go)、[渠道能力表](../../model/ability.go)、[分发回归](../../middleware/distributor_availability_test.go)。
+
 ## 支付回调与异步结算
 
 2026-11-30 已用本地回归核实，易支付 RSA 充值通知、订阅通知和订阅浏览器返回在验签后核对回调中的商户号，再处理订单。异步任务按上游的成功或失败状态结束轮询。任务进度先到 100% 时仍可接收最终结果，超时走既有超时与退款路径。生产支付平台和历史任务数据待部署侧验证。来源：[个人充值回调](../../controller/topup.go)、[订阅回调](../../controller/subscription_payment_epay.go)、[任务查询](../../model/task.go)、[轮询回归](../../service/task_polling_full_progress_test.go)。
 
+2026-11-30 源码复核发现，Gemini/Vertex 视频的实时查询可能先于后台轮询写入终态，令后台错过差额结算或退款。轮询遇到缺少上游任务 ID 或读取渠道失败时，有分支批量标为失败并跳过退款。退款资金写入失败后，当前轮询也没有调用待退任务查询来补退。线上是否存在受影响的订单待对账。来源：[实时视频查询](../../relay/relay_task.go)、[后台轮询](../../service/task_polling.go)、[资金退款](../../service/task_billing.go)。
+
 ## Gemini 音频用量估算
 
 2026-11-30 本地回归核实，Gemini 输出用量缺失且文本没有可计输出时，按有效的 16 位 PCM 总时长估算，每秒 25 token，整段向上取整。分片方式不影响结果，有实报输出时优先使用实报。补估保留上游缓存、工具输入明细，并把音频明细送入计费。无法确定音频时长时不套用图片估算。线上上游回包待核验。来源：[Gemini 转发](../../relay/channel/gemini/relay-gemini.go)、[计量回归](../../relay/channel/gemini/relay_gemini_usage_test.go)。
+
+## OpenAI 转 Gemini 的缓存用量
+
+2026-11-30 核对上游 `c53dcf335` 及本地实现。Gemini 的 `cachedContentTokenCount` 是 `promptTokenCount` 的子集。转换时优先保留原始 Gemini 用量快照。没有快照时，缓存读取数优先取 Chat 的 `prompt_tokens_details.cached_tokens`，再取 Responses 的 `input_tokens_details.cached_tokens`。输入 1,000、其中缓存命中 800、输出 5 时，总量为 1,005。非流式响应和流式最终用量按同一口径转换。若上游将用量放在 Chat 的流末独立帧或 Responses 的 `response.completed` 事件中，客户端在内容结束后仍会收到 Gemini 用量帧。真实上游是否提供缓存明细取决于渠道。见[Gemini 响应转换](../../relaykit/relayconvert/internal/oai_chat/to_gemini_chat_resp.go)、[流式转换注册表](../../relaykit/relayconvert/response_registry.go)、[渠道流式回归](../../relay/channel/openai/chat_via_responses_test.go)。
+
+## Claude 思考 token 的输出明细
+
+2026-11-30 核对上游 `5f8525d83` 及本地实现。Claude 实报的 `output_tokens_details.thinking_tokens` 是 `output_tokens` 的子集，作为 OpenAI 的 `completion_tokens_details.reasoning_tokens` 和结算明细传递。输出 120、其中思考 40 时，输出仍计 120。流式合并沿用 `message_start` 的输入和缓存，按 `message_delta` 的累计输出更新思考明细。后续帧省略思考明细时保留先前实报值，显式 0 生效，供统计使用的思考量限定在 0 至累计输出之间。各线上渠道是否实报该字段仍待核验。见[Claude 用量定义](../../relaykit/dto/claude.go)、[Claude 转 Chat](../../relaykit/relayconvert/internal/claude_messages/to_oai_chat_resp.go)、[结算用量](../../relaykit/dto/billing_usage.go)、[渠道回归](../../relay/channel/claude/relay_claude_test.go)。
+
+## Claude 函数工具的参数结构
+
+2026-11-30 核对上游 `5ff8157dd` 及本地实现。OpenAI Chat 和 Responses 请求转换为 Claude 函数工具时，将 `input_schema` 顶层的 `oneOf`、`anyOf`、`allOf` 对象分支合并到参数字段。前两者取各分支共同必填项，`allOf` 合并各分支的必填项及同一字段的约束。参数属性内部的组合保持原样。顶层展平可能丢失互斥条件或跨字段关系，统一转换器会给出诊断，严格转换策略会拒绝此类请求。无法安全迁移的分支约束、定义或引用在转发前返回带字段路径的错误。工具自己的 `strict` 在统一转换器中按原值传递，含显式 `false`。内置 Claude 渠道出站使用 `/v1/messages`，其适配器尚未实现直接接收 OpenAI Responses 请求的入口。见[参数合并与引用检查](../../relaykit/relayconvert/internal/shared/claude/schema.go)、[工具编码](../../relaykit/relayconvert/internal/toolconv/encode.go)、[转换回归](../../relaykit/relayconvert/claude_tool_schema_test.go)、[Claude 渠道适配器](../../relay/channel/claude/adaptor.go)。
 
 ## 管理员资金入账记录
 

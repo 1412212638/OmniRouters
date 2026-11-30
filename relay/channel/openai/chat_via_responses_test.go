@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert"
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -287,5 +288,61 @@ func requireOrderedSubstrings(t *testing.T, s string, parts ...string) {
 		idx := strings.Index(s[offset:], part)
 		require.NotEqualf(t, -1, idx, "missing %q after byte offset %d", part, offset)
 		offset += idx + len(part)
+	}
+}
+
+func TestGeminiStreamHandlersReportCachedTokensOnFinalUsageFrame(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+	for _, tc := range []struct {
+		name    string
+		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+		chunks  []string
+	}{
+		{"chat", OaiStreamHandler, []string{
+			`{"choices":[{"index":0,"delta":{"role":"assistant"}}]}`,
+			`{"choices":[]}`,
+			`{"choices":[{"index":0,"delta":{"content":"hi"}}]}`,
+			`{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`,
+			`{"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":800}}}`,
+		}},
+		{"responses", OaiResponsesToChatStreamHandler, []string{
+			`{"type":"response.output_text.delta","delta":"hi"}`,
+			`{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":1000,"output_tokens":5,"input_tokens_details":{"cached_tokens":800}}}}`,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := "data: " + strings.Join(tc.chunks, "\n\ndata: ") + "\n\ndata: [DONE]\n\n"
+			c, w, resp, info := newResponsesChatTestContext(t, body, true)
+			info.RelayFormat = types.RelayFormatGemini
+			info.RelayMode = relayconstant.RelayModeChatCompletions
+			info.ShouldIncludeUsage = false
+			usage, apiErr := tc.handler(c, info, resp)
+			require.Nil(t, apiErr)
+			require.NotNil(t, usage)
+			assert.Equal(t, 1005, usage.TotalTokens)
+			var frames []dto.GeminiChatResponse
+			for _, line := range strings.Split(w.Body.String(), "\n") {
+				if data, ok := strings.CutPrefix(line, "data: "); ok {
+					var frame dto.GeminiChatResponse
+					require.NoError(t, common.UnmarshalJsonStr(data, &frame))
+					frames = append(frames, frame)
+				}
+			}
+			require.Len(t, frames, 3)
+			require.Len(t, frames[0].Candidates, 1)
+			require.Len(t, frames[0].Candidates[0].Content.Parts, 1)
+			assert.Equal(t, "hi", frames[0].Candidates[0].Content.Parts[0].Text)
+			require.Len(t, frames[1].Candidates, 1)
+			require.NotNil(t, frames[1].Candidates[0].FinishReason)
+			assert.Equal(t, "STOP", *frames[1].Candidates[0].FinishReason)
+			final := frames[2]
+			assert.Empty(t, final.Candidates)
+			assert.Equal(t, 1000, final.UsageMetadata.PromptTokenCount)
+			assert.Equal(t, 800, final.UsageMetadata.CachedContentTokenCount)
+			assert.Equal(t, 5, final.UsageMetadata.CandidatesTokenCount)
+			assert.Equal(t, 1005, final.UsageMetadata.TotalTokenCount)
+		})
 	}
 }
