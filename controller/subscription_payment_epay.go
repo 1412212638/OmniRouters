@@ -143,7 +143,7 @@ func SubscriptionEpayNotify(c *gin.Context) {
 		return
 	}
 	verifyInfo, err := client.Verify(params)
-	if err != nil || !verifyInfo.VerifyStatus {
+	if err != nil || !verifyInfo.VerifyStatus || !epayCallbackPartnerMatches(c, client, params) {
 		_, _ = c.Writer.Write([]byte("fail"))
 		return
 	}
@@ -198,7 +198,7 @@ func SubscriptionEpayReturn(c *gin.Context) {
 		return
 	}
 	verifyInfo, err := client.Verify(params)
-	if err != nil || !verifyInfo.VerifyStatus {
+	if err != nil || !verifyInfo.VerifyStatus || !epayCallbackPartnerMatches(c, client, params) {
 		c.Redirect(http.StatusFound, paymentReturnPath("/console/topup?pay=fail"))
 		return
 	}

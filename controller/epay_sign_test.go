@@ -26,6 +26,7 @@ type epayCallbackCase struct {
 	name         string
 	params       map[string]string
 	validPending bool
+	validPaid    bool
 }
 
 // setupEpayCallbackTest configures an Epay gateway and leaves model.DB nil:
@@ -62,8 +63,7 @@ func setupEpayCallbackTest(t *testing.T) {
 }
 
 // assertEpayCallbacksVerifyBeforeSettlement sends each callback to the top-up
-// and subscription endpoints by GET and POST. Only a valid pending callback is
-// accepted; every other callback is rejected.
+// and subscription endpoints by GET and POST and checks each handler's acknowledgement.
 func assertEpayCallbacksVerifyBeforeSettlement(t *testing.T, cases []epayCallbackCase) {
 	t.Helper()
 	endpoints := []struct {
@@ -114,6 +114,13 @@ func assertEpayCallbacksVerifyBeforeSettlement(t *testing.T, cases []epayCallbac
 					wantBody, wantLocation := endpoint.rejectedBody, endpoint.rejectedLocation
 					if tc.validPending {
 						wantBody, wantLocation = endpoint.pendingBody, endpoint.pendingLocation
+					}
+					if tc.validPaid {
+						if endpoint.status == http.StatusFound {
+							wantLocation = "https://dashboard.example.com/console/topup?pay=success"
+						} else {
+							wantBody = "success"
+						}
 					}
 					if wantBody != "" {
 						assert.Equal(t, wantBody, recorder.Body.String())
@@ -223,6 +230,19 @@ func TestEpayRSAModeSignsOrdersAndVerifiesCallbacks(t *testing.T) {
 	}
 	paid, err := platform.SignParams(paidFields)
 	require.NoError(t, err)
+	// The gateway signs callbacks for multiple merchants with the same platform key.
+	platform.Config.PartnerID = "second_test_merchant"
+	otherMerchant, err := platform.SignParams(paidFields)
+	require.NoError(t, err)
+	platform.Config.PartnerID = ""
+	missingMerchant, err := platform.SignParams(paidFields)
+	require.NoError(t, err)
+	delete(missingMerchant, "pid")
+	for _, callback := range []map[string]string{otherMerchant, missingMerchant} {
+		verified, err := client.Verify(callback)
+		require.NoError(t, err)
+		require.True(t, verified.VerifyStatus)
+	}
 	tampered := maps.Clone(paid)
 	tampered["money"] = "100.00"
 	merchantSigned, err := client.SignParams(paidFields)
@@ -236,11 +256,20 @@ func TestEpayRSAModeSignsOrdersAndVerifiesCallbacks(t *testing.T) {
 
 	assertEpayCallbacksVerifyBeforeSettlement(t, []epayCallbackCase{
 		{name: "valid pending signed by platform", params: pending, validPending: true},
+		{name: "different merchant", params: otherMerchant},
+		{name: "missing merchant", params: missingMerchant},
 		{name: "tampered amount", params: tampered},
 		{name: "signed with merchant key", params: merchantSigned},
 		{name: "MD5 signature in RSA mode", params: md5Signed},
 		{name: "missing signature", params: unsigned},
 	})
+
+	// A correctly signed repeat notification for a completed order must be acknowledged.
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.SubscriptionOrder{}))
+	require.NoError(t, db.Create(&model.TopUp{TradeNo: "order", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess}).Error)
+	require.NoError(t, db.Create(&model.SubscriptionOrder{TradeNo: "order", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess}).Error)
+	assertEpayCallbacksVerifyBeforeSettlement(t, []epayCallbackCase{{name: "matching merchant paid", params: paid, validPaid: true}})
 }
 
 func TestUpdateOptionValidatesEpaySignSettings(t *testing.T) {

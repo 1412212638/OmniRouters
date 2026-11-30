@@ -1,6 +1,7 @@
 package common
 
 import (
+	"crypto/subtle"
 	"strings"
 	"sync"
 	"time"
@@ -45,14 +46,37 @@ func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
 }
 
 func VerifyCodeWithKey(key string, code string, purpose string) bool {
+	return verifyCodeWithKey(key, code, purpose, false)
+}
+
+// ConsumeCodeWithKey removes a valid code under the same lock that verifies it.
+func ConsumeCodeWithKey(key string, code string, purpose string) bool {
+	return verifyCodeWithKey(key, code, purpose, true)
+}
+
+func verifyCodeWithKey(key string, code string, purpose string, consume bool) bool {
 	verificationMutex.Lock()
 	defer verificationMutex.Unlock()
-	value, okay := verificationMap[purpose+key]
-	now := time.Now()
-	if !okay || int(now.Sub(value.time).Seconds()) >= VerificationValidMinutes*60 {
+	mapKey := purpose + key
+	value, ok := verificationMap[mapKey]
+	if !ok {
 		return false
 	}
-	return code == value.code
+	if value.expired(time.Now()) {
+		delete(verificationMap, mapKey)
+		return false
+	}
+	if subtle.ConstantTimeCompare([]byte(code), []byte(value.code)) != 1 {
+		return false
+	}
+	if consume {
+		delete(verificationMap, mapKey)
+	}
+	return true
+}
+
+func (v verificationValue) expired(now time.Time) bool {
+	return now.Sub(v.time) >= time.Duration(VerificationValidMinutes)*time.Minute
 }
 
 func DeleteKey(key string, purpose string) {
@@ -64,8 +88,8 @@ func DeleteKey(key string, purpose string) {
 // no lock inside, so the caller must lock the verificationMap before calling!
 func removeExpiredPairs() {
 	now := time.Now()
-	for key := range verificationMap {
-		if int(now.Sub(verificationMap[key].time).Seconds()) >= VerificationValidMinutes*60 {
+	for key, value := range verificationMap {
+		if value.expired(now) {
 			delete(verificationMap, key)
 		}
 	}

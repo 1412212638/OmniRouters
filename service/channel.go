@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -51,25 +52,49 @@ func EnableChannel(channelId int, usingKey string, channelName string) {
 }
 
 func ShouldDisableChannel(err *types.NewAPIError) bool {
-	if !common.AutomaticDisableChannelEnabled {
+	if !common.AutomaticDisableChannelEnabled || err == nil {
 		return false
 	}
-	if err == nil {
+	// Only the channel, its upstream, or the connection to it can provide
+	// evidence for a ban. Request conversion errors may contain user input.
+	source := channelFailureCause(err)
+	if source == nil {
 		return false
 	}
-	if types.IsChannelError(err) {
+	if types.IsChannelError(source) {
 		return true
 	}
-	if types.IsSkipRetryError(err) {
+	if types.IsSkipRetryError(err) || types.IsSkipRetryError(source) {
 		return false
 	}
-	if operation_setting.ShouldDisableByStatusCode(err.StatusCode) {
+	if operation_setting.ShouldDisableByStatusCode(source.StatusCode) {
 		return true
 	}
 
-	lowerMessage := strings.ToLower(err.Error())
+	lowerMessage := strings.ToLower(source.Error())
 	search, _ := AcSearch(lowerMessage, operation_setting.AutomaticDisableKeywords, true)
 	return search
+}
+
+// Adapters can report an upstream response with a gateway error code, and a
+// local wrapper can carry the actual upstream failure as its underlying error.
+func channelFailureCause(err *types.NewAPIError) *types.NewAPIError {
+	for err != nil {
+		if types.IsChannelError(err) || err.GetErrorType() != types.ErrorTypeNewAPIError {
+			return err
+		}
+		switch err.GetErrorCode() {
+		case types.ErrorCodeDoRequestFailed, types.ErrorCodeReadResponseBodyFailed, types.ErrorCodeBadResponseStatusCode,
+			types.ErrorCodeBadResponse, types.ErrorCodeBadResponseBody, types.ErrorCodeEmptyResponse, types.ErrorCodeAwsInvokeError:
+			return err
+		}
+		var inner *types.NewAPIError
+		if !errors.As(err.Unwrap(), &inner) || inner == err {
+			return nil
+		}
+		err = inner
+	}
+	return nil
 }
 
 func ShouldEnableChannel(newAPIError *types.NewAPIError, status int) bool {

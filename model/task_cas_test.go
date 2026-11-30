@@ -101,6 +101,32 @@ func insertTask(t *testing.T, task *Task) {
 	require.NoError(t, DB.Create(task).Error)
 }
 
+func TestUnfinishedTaskQueriesUseStatusAtFullProgress(t *testing.T) {
+	const cutoff int64 = 1_800_000_000
+	for _, status := range []TaskStatus{TaskStatusNotStart, TaskStatusSubmitted, TaskStatusQueued, TaskStatusInProgress, TaskStatusSuccess, TaskStatusFailure} {
+		t.Run(string(status), func(t *testing.T) {
+			truncateTables(t)
+			task := &Task{TaskID: "full_progress", Status: status, Progress: "100%", SubmitTime: cutoff - 1}
+			insertTask(t, task)
+			unfinished := status != TaskStatusSuccess && status != TaskStatusFailure
+			assert.Equal(t, unfinished, HasUnfinishedSyncTasks())
+			assert.Equal(t, unfinished, HasTaskPollingWork())
+			if unfinished {
+				pending := GetAllUnFinishSyncTasks(1)
+				require.Len(t, pending, 1)
+				assert.Equal(t, task.ID, pending[0].ID)
+				expired := GetTimedOutUnfinishedTasks(cutoff, 1)
+				require.Len(t, expired, 1)
+				assert.Equal(t, task.ID, expired[0].ID)
+			} else {
+				assert.Empty(t, GetAllUnFinishSyncTasks(1))
+				assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff, 1))
+			}
+			assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff-1, 1))
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Snapshot / Equal — pure logic tests (no DB)
 // ---------------------------------------------------------------------------

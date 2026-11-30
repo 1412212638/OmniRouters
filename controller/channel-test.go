@@ -420,17 +420,11 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	if len(info.ParamOverride) > 0 {
 		jsonData, err = relaycommon.ApplyParamOverrideWithRelayInfo(jsonData, info)
 		if err != nil {
-			if fixedErr, ok := relaycommon.AsParamOverrideReturnError(err); ok {
-				return testResult{
-					context:     c,
-					localErr:    fixedErr,
-					newAPIError: relaycommon.NewAPIErrorFromParamOverride(fixedErr),
-				}
-			}
+			apiErr := relaycommon.NewAPIErrorFromParamOverride(err)
 			return testResult{
 				context:     c,
-				localErr:    err,
-				newAPIError: types.NewError(err, types.ErrorCodeChannelParamOverrideInvalid),
+				localErr:    apiErr,
+				newAPIError: apiErr,
 			}
 		}
 	}

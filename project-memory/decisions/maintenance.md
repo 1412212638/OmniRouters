@@ -26,6 +26,22 @@
 
 新版分组定价将模型规则按计费组折叠显示。按模型名称搜索时自动展开命中的组，各组独立分页，每页 15 条。编辑与页面保存使用完整规则集合，覆盖通用倍率、客户专属倍率和有效期。2026-11-28 已在本地用模拟配置验证分页、搜索和筛选状态下的完整保存，线上界面待部署验证。来源：[计费设置入口](../../web/default/src/features/system-settings/billing/section-registry.tsx)、[模型规则编辑器](../../web/default/src/features/system-settings/models/group-ratio-visual-editor.tsx)、[保存逻辑](../../web/default/src/features/system-settings/models/ratio-settings-card.tsx)。
 
+## 邮箱登录与密码找回
+
+2026-11-30 已在 SQLite 与模拟邮件投递中验证。邮箱登录和密码找回要求规范化后的地址唯一且完全匹配。用户名登录优先。找回邮件投递至账户保存的邮箱，验证码一次生效，投递失败仅撤销对应的验证码。成功改密沿用原有认证版本失效机制。MySQL、PostgreSQL 的实际排序规则和生产投递待验证。来源：[邮箱查询](../../model/user.go)、[重置入口](../../controller/misc.go)、[投递回归](../../controller/password_reset_test.go)。
+
+## 渠道自动停用
+
+2026-11-30 已通过定向回归。参数覆盖规则正确、请求值类型不符时返回 400 并停止重试。规则本身有误时仍按渠道配置故障处理。自动停用依据渠道配置、连接错误或真实上游响应判断，忽略本地请求转换中的状态码和关键词。线上渠道的停用规则取决于部署设置。来源：[参数覆盖](../../relay/common/override.go)、[渠道停用判断](../../service/channel.go)、[图片转发回归](../../controller/relay_channel_error_test.go)。
+
+## 支付回调与异步结算
+
+2026-11-30 已用本地回归核实，易支付 RSA 充值通知、订阅通知和订阅浏览器返回在验签后核对回调中的商户号，再处理订单。异步任务按上游的成功或失败状态结束轮询。任务进度先到 100% 时仍可接收最终结果，超时走既有超时与退款路径。生产支付平台和历史任务数据待部署侧验证。来源：[个人充值回调](../../controller/topup.go)、[订阅回调](../../controller/subscription_payment_epay.go)、[任务查询](../../model/task.go)、[轮询回归](../../service/task_polling_full_progress_test.go)。
+
+## Gemini 音频用量估算
+
+2026-11-30 本地回归核实，Gemini 输出用量缺失且文本没有可计输出时，按有效的 16 位 PCM 总时长估算，每秒 25 token，整段向上取整。分片方式不影响结果，有实报输出时优先使用实报。补估保留上游缓存、工具输入明细，并把音频明细送入计费。无法确定音频时长时不套用图片估算。线上上游回包待核验。来源：[Gemini 转发](../../relay/channel/gemini/relay-gemini.go)、[计量回归](../../relay/channel/gemini/relay_gemini_usage_test.go)。
+
 ## 管理员资金入账记录
 
 管理员详情在同一行显示入账额度和实付金额。实付金额按当前页的在线充值流水匹配同一用户的成功个人充值订单，易支付采用下单时的两位小数金额。历史订单缺少币种快照，显示订单记录的数值。赠送、调账以及缺少可靠实付数据的渠道订单显示 `—`。累计付费入账仍按入账额度计算。2026-11-28 已在本地 SQLite 核对折扣订单、分页及访问边界，并用模拟订单验证桌面和窄屏弹窗。线上待部署验证。来源：[充值下单](../../controller/topup.go)、[资金入账查询](../../model/wallet_funding.go)、[管理端弹窗](../../web/default/src/features/wallet/components/funding-ledger-dialog.tsx)。

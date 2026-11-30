@@ -1,5 +1,15 @@
 # Upstream Sync Log
 
+## 2026-11-30 - Upstream fixes for payments, asynchronous tasks, account recovery and relay usage (batch 1)
+
+- Integrated `1a395c76a` (#8422). The Epay top-up notification, subscription notification and subscription browser return check the signed RSA merchant ID against the configuration used to verify the callback, before touching the order. The existing MD5 flow, payment amounts and order locking still apply.
+- Integrated `4407b8470` (#8201). The scheduler, polling query and timeout sweep use the terminal task status so an `IN_PROGRESS` task at 100% can still settle on success or refund on failure or timeout. Existing status compare-and-swap, task pricing and legacy timeout rules continue to apply.
+- Integrated `00056f5db`. Login by email and password recovery require one exact normalized address. Username login retains priority. Recovery uses the stored recipient, encodes the reset URL, consumes a valid code once and revokes that code if delivery fails. Password changes retain session-version invalidation.
+- Integrated `1c63cc8c9` (#8345). Parameter override comparisons distinguish request value errors from invalid channel rules. Image conversion preserves typed adapter errors and stops retrying ordinary conversion failures. Channel auto-disable still honors actual upstream errors, channel configuration failures and operator-configured status codes and keywords.
+- Integrated `3333fc676` (#8193). Gemini audio fallback totals valid 16-bit PCM frames across chunks and estimates 25 tokens per second when output usage is missing. Nonempty images retain the 1,400-token fallback. Provider-reported completion, forwarded billing snapshots, cache and tool input details, and the project's quota saturation audit remain available to settlement.
+- Go 1.26.10 built the affected backend packages. Targeted tests passed for GET/POST Epay callbacks, repeat top-ups, SQLite polling and settlement, account lookup, mock email delivery and concurrent token consumption, image relay and channel auto-disable, Gemini audio usage and disconnect settlement. Existing test compilation errors in other test files, one AlphaSearch assertion and two Gemini tool-signature assertions limit whole-package coverage. Production, MySQL and PostgreSQL were outside this run.
+- The local source commit is identified by the Git revision `:/^fix: sync upstream payment, task, account and relay fixes`. Its publication target is `origin/main`. Batch 2 records the verified push and hash. Model availability, protocol usage detail and Claude tool schema changes are deferred to batch 2. Other upstream changes are outside these two batches.
+
 ## 2026-11-30 - Highlight discounted group prices in model details
 
 - Applied the catalog discount factor to model-detail price colors, including token tiers, tool calls and grouped task pricing. The effective multiplier still calculates amounts.

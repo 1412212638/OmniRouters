@@ -25,6 +25,7 @@ const (
 )
 
 var errSourceHeaderNotFound = errors.New("source header does not exist")
+var errParamOverrideRequestValue = errors.New("invalid request value")
 
 var paramOverrideSensitivePathPrefixes = []string{
 	"model",
@@ -99,7 +100,16 @@ func AsParamOverrideReturnError(err error) (*ParamOverrideReturnError, bool) {
 	return nil, false
 }
 
-func NewAPIErrorFromParamOverride(err *ParamOverrideReturnError) *types.NewAPIError {
+// NewAPIErrorFromParamOverride separates a request that cannot satisfy a
+// typed condition from a channel whose rule itself cannot run.
+func NewAPIErrorFromParamOverride(failure error) *types.NewAPIError {
+	if errors.Is(failure, errParamOverrideRequestValue) {
+		return types.NewErrorWithStatusCode(failure, types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
+	}
+	err, ok := AsParamOverrideReturnError(failure)
+	if !ok && failure != nil {
+		return types.NewError(failure, types.ErrorCodeChannelParamOverrideInvalid, types.ErrOptionWithSkipRetry())
+	}
 	if err == nil {
 		return types.NewError(
 			errors.New("param override return error is nil"),
@@ -556,7 +566,7 @@ func checkSingleCondition(data []byte, contextJSON string, condition *ConditionO
 
 	result, err := condition.compareGjsonValues(value, targetValue)
 	if err != nil {
-		return false, fmt.Errorf("comparison failed for path %s: %v", condition.Path, err)
+		return false, fmt.Errorf("comparison failed for path %s: %w", condition.Path, err)
 	}
 
 	if condition.Invert {
@@ -647,7 +657,7 @@ func compareEqual(jsonValue, targetValue gjson.Result) (bool, error) {
 
 	// 如果类型不同，报错
 	if jsonValue.Type != targetValue.Type {
-		return false, fmt.Errorf("compare for different types, got %v and %v", jsonValue.Type, targetValue.Type)
+		return false, fmt.Errorf("%w: expected %v, got %v", errParamOverrideRequestValue, targetValue.Type, jsonValue.Type)
 	}
 
 	switch jsonValue.Type {
@@ -663,9 +673,11 @@ func compareEqual(jsonValue, targetValue gjson.Result) (bool, error) {
 }
 
 func compareNumeric(jsonValue, targetValue gjson.Result, operator string) (bool, error) {
-	// 只有数字类型才支持数值比较
-	if jsonValue.Type != gjson.Number || targetValue.Type != gjson.Number {
-		return false, fmt.Errorf("numeric comparison requires both values to be numbers, got %v and %v", jsonValue.Type, targetValue.Type)
+	if targetValue.Type != gjson.Number {
+		return false, fmt.Errorf("numeric comparison requires a numeric rule value, got %v", targetValue.Type)
+	}
+	if jsonValue.Type != gjson.Number {
+		return false, fmt.Errorf("%w: expected a number, got %v", errParamOverrideRequestValue, jsonValue.Type)
 	}
 
 	jsonNum := jsonValue.Num

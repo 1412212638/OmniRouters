@@ -39,8 +39,8 @@ func TestApplyParamOverrideTrimPrefix(t *testing.T) {
 func TestApplyParamOverrideConditionRegex(t *testing.T) {
 	override := map[string]interface{}{
 		"operations": []interface{}{map[string]interface{}{
-			"path": "matched",
-			"mode": "set",
+			"path":  "matched",
+			"mode":  "set",
 			"value": true,
 			"conditions": []interface{}{map[string]interface{}{
 				"path":  "model",
@@ -2099,7 +2099,7 @@ func TestRemoveDisabledFieldsKeepsNestedKeyOrder(t *testing.T) {
 	out, err := RemoveDisabledFields([]byte(input), dto.ChannelOtherSettings{}, false)
 
 	require.NoError(t, err)
-	assert.Equal(t, `{"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"reasoning":{"type":"string"},"answer":{"type":"string"}}}}},"stream_options":{"include_usage":true}}`, string(out))
+	require.Equal(t, `{"response_format":{"type":"json_schema","json_schema":{"name":"answer","schema":{"type":"object","properties":{"reasoning":{"type":"string"},"answer":{"type":"string"}}}}},"stream_options":{"include_usage":true}}`, string(out))
 }
 
 func TestRemoveDisabledFieldsNoControlledFieldsKeepsBody(t *testing.T) {

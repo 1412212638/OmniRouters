@@ -171,6 +171,19 @@ func GetEpayClient() *epay.Client {
 	return withUrl
 }
 
+// RSA callbacks share a platform signing key across merchants. Bind the signed
+// parameters to the same merchant configuration used for signature verification.
+func epayCallbackPartnerMatches(c *gin.Context, client *epay.Client, params map[string]string) bool {
+	if client.Config.SignType != epay.SignTypeRSA {
+		return true
+	}
+	if strings.TrimSpace(client.Config.PartnerID) != "" && params["pid"] == client.Config.PartnerID {
+		return true
+	}
+	logger.LogWarn(c.Request.Context(), fmt.Sprintf("易支付回调商户号不匹配 path=%q client_ip=%s callback_pid=%q", c.Request.URL.Path, c.ClientIP(), params["pid"]))
+	return false
+}
+
 func getPayMoney(amount int64, group string) float64 {
 	return getDiscountedPayMoney(amount, group, operation_setting.GetRechargeDiscountRate(amount))
 }
@@ -504,6 +517,10 @@ func EpayNotify(c *gin.Context) {
 		} else {
 			logger.LogWarn(c.Request.Context(), fmt.Sprintf("易支付 webhook 验签失败 path=%q client_ip=%s verify_status=false", c.Request.RequestURI, c.ClientIP()))
 		}
+		return
+	}
+	if !epayCallbackPartnerMatches(c, client, params) {
+		_, _ = c.Writer.Write([]byte("fail"))
 		return
 	}
 	logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 webhook 验签成功 trade_no=%s callback_type=%s trade_status=%s client_ip=%s verify_info=%q", verifyInfo.ServiceTradeNo, verifyInfo.Type, verifyInfo.TradeStatus, c.ClientIP(), common.GetJsonString(verifyInfo)))
