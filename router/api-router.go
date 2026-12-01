@@ -450,10 +450,13 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute.GET("/self", middleware.UserAuth(), controller.GetUserLogs)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.RealNameBusinessGate(), middleware.SearchRateLimit(), controller.SearchUserLogs)
 		billingExportRoute := apiRouter.Group("/billing-exports")
-		billingExportRoute.Use(middleware.UserAuth())
+		billingExportRoute.Use(middleware.DisableCache(), middleware.UserAuth())
 		{
 			billingExportRoute.GET("/", controller.ListBillingExports)
 			billingExportRoute.POST("/", controller.CreateBillingExport)
+			billingExportRoute.GET("/overview", controller.GetBillingExportOverview)
+			billingExportRoute.GET("/usage-logs", controller.GetBillingExportUsageLogs)
+			billingExportRoute.POST("/:task_id/regenerate", controller.RegenerateBillingExport)
 			billingExportRoute.GET("/:task_id/:level", controller.DownloadBillingExport)
 		}
 

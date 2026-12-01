@@ -68,9 +68,13 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   const { t } = useTranslation()
   const organizationId = useActiveOrganizationId()
   const userId = useAuthStore((state) => state.auth.user?.id)
-  const isAdmin = useIsAdmin() && !organizationId
-  const isMobile = useMediaQuery('(max-width: 640px)')
   const searchParams = route.useSearch()
+  const isAdmin =
+    useIsAdmin() &&
+    !organizationId &&
+    !searchParams.billingUserId &&
+    !searchParams.billingOrgId
+  const isMobile = useMediaQuery('(max-width: 640px)')
   const [detailsSelection, setDetailsSelection] =
     useState<LogDetailsSelection | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)

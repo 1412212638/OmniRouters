@@ -16,6 +16,9 @@ const logTypeSearchSchema = z
   .catch([])
 
 const usageLogsSearchSchema = z.object({
+  billingUserId: z.number().int().positive().optional(),
+  billingOrgId: z.number().int().positive().optional(),
+  billingModelEmpty: z.boolean().optional(),
   page: z.number().optional().catch(1),
   pageSize: z.number().optional().catch(undefined),
   type: logTypeSearchSchema.optional(),

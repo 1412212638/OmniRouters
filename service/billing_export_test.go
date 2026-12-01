@@ -41,6 +41,8 @@ func TestBillingExportLanguagePipeline(t *testing.T) {
 		&model.Log{},
 		&model.Task{},
 		&model.TopUp{},
+		&model.AccountInvoiceFunding{},
+		&model.AccountInvoiceAction{},
 		&model.SubscriptionOrder{},
 		&model.WalletFundingEntry{},
 		&model.OrganizationWalletTransaction{},
@@ -197,12 +199,24 @@ func TestAuthorizeBillingExportUserRequiresAdmin(t *testing.T) {
 	t.Cleanup(func() { model.DB = previousDB })
 	require.NoError(t, db.AutoMigrate(&model.User{}))
 
-	user := model.User{Username: "billing-user", Role: common.RoleCommonUser}
-	admin := model.User{Username: "billing-admin", Role: common.RoleAdminUser}
+	user := model.User{Username: "billing-user", AffCode: "bu01", Role: common.RoleCommonUser}
+	admin := model.User{Username: "billing-admin", AffCode: "ba01", Role: common.RoleAdminUser}
 	require.NoError(t, db.Create(&user).Error)
 	require.NoError(t, db.Create(&admin).Error)
 
 	require.ErrorIs(t, AuthorizeBillingExportUser(user.Id, admin.Id), ErrBillingExportPermission)
 	require.NoError(t, AuthorizeBillingExportUser(admin.Id, user.Id))
 	require.ErrorIs(t, AuthorizeBillingExportUser(admin.Id, 9999), gorm.ErrRecordNotFound)
+
+	// Authorization also runs in the worker, after the original HTTP session.
+	require.NoError(t, db.AutoMigrate(&model.BillingExport{}, &model.SystemTask{}))
+	require.NoError(t, model.CreateBillingExport(t.Context(), model.BillingExport{
+		UserID: user.Id, RequestedBy: admin.Id, StartMonth: "2026-01", EndMonth: "2026-01",
+	}))
+	var report model.BillingExport
+	require.NoError(t, db.First(&report).Error)
+	require.NoError(t, db.Model(&admin).Update("status", common.UserStatusDisabled).Error)
+	require.ErrorIs(t, runBillingExport(t.Context(), report.TaskID, "test-worker"), ErrBillingExportPermission)
+	require.NoError(t, db.First(&report, "task_id = ?", report.TaskID).Error)
+	require.Empty(t, report.Archive)
 }

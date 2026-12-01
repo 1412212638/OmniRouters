@@ -21,7 +21,11 @@ import {
 } from '@/components/ui/tooltip'
 import { useIsAdmin } from '@/hooks/use-admin'
 
-import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
+import {
+  LOG_TYPE_ALL_VALUE,
+  LOG_TYPE_ENUM,
+  LOG_TYPE_FILTERS,
+} from '../constants'
 import { buildSearchParams } from '../lib/filter'
 import { getDefaultTimeRange } from '../lib/utils'
 import type { CommonLogFilters } from '../types'
@@ -35,6 +39,11 @@ import {
 import { useUsageLogsContext } from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
+const billingLogTypes = new Set<string>([
+  LOG_TYPE_ALL_VALUE,
+  String(LOG_TYPE_ENUM.CONSUME),
+  String(LOG_TYPE_ENUM.REFUND),
+])
 const logTypeValues = ['0', '1', '2', '3', '4', '5', '6'] as const
 
 type LogTypeValue = (typeof logTypeValues)[number]
@@ -54,7 +63,11 @@ export function CommonLogsFilterBar<TData>(
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const searchParams = route.useSearch()
-  const isAdmin = useIsAdmin()
+  const billingUserId = searchParams.billingUserId
+  const billingOrgId = searchParams.billingOrgId
+  const billingModelEmpty = searchParams.billingModelEmpty
+  const isBillingView = Boolean(billingUserId || billingOrgId)
+  const isAdmin = useIsAdmin() && !isBillingView
   const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
 
@@ -115,13 +128,24 @@ export function CommonLogsFilterBar<TData>(
       params: { section: 'common' },
       search: {
         ...filterParams,
+        billingUserId,
+        billingOrgId,
+        billingModelEmpty: filters.model ? undefined : billingModelEmpty,
         type: [logType],
         page: 1,
       },
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
     queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
-  }, [filters, logType, navigate, queryClient])
+  }, [
+    filters,
+    logType,
+    navigate,
+    queryClient,
+    billingUserId,
+    billingOrgId,
+    billingModelEmpty,
+  ])
 
   const handleReset = useCallback(() => {
     const { start, end } = getDefaultTimeRange()
@@ -134,6 +158,8 @@ export function CommonLogsFilterBar<TData>(
       params: { section: 'common' },
       search: {
         page: 1,
+        billingUserId,
+        billingOrgId,
         type: [LOG_TYPE_ALL_VALUE],
         startTime: start.getTime(),
         endTime: end.getTime(),
@@ -141,7 +167,7 @@ export function CommonLogsFilterBar<TData>(
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
     queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
-  }, [navigate, queryClient])
+  }, [navigate, queryClient, billingUserId, billingOrgId])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -173,18 +199,28 @@ export function CommonLogsFilterBar<TData>(
     : '[-webkit-text-security:disc]'
   const logTypeItems = useMemo(
     () =>
-      LOG_TYPE_FILTERS.map((type) => ({
+      LOG_TYPE_FILTERS.filter(
+        (type) => !isBillingView || billingLogTypes.has(type.value)
+      ).map((type) => ({
         value: type.value,
         label: t(type.label),
       })),
-    [t]
+    [t, isBillingView]
   )
   const logTypeLabel =
     logTypeItems.find((type) => type.value === logType)?.label ?? t('All Types')
 
   const statsBar = (
     <div className='flex flex-wrap items-center gap-2'>
-      <CommonLogsStats />
+      {isBillingView ? (
+        <span className='text-muted-foreground text-sm'>
+          {billingOrgId
+            ? t('Organization statement · #{{id}}', { id: billingOrgId })
+            : t('Personal statement · #{{id}}', { id: billingUserId })}
+        </span>
+      ) : (
+        <CommonLogsStats />
+      )}
     </div>
   )
   const sensitiveToggle = (
@@ -257,9 +293,9 @@ export function CommonLogsFilterBar<TData>(
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
-            {LOG_TYPE_FILTERS.map((type) => (
+            {logTypeItems.map((type) => (
               <SelectItem key={type.value} value={type.value}>
-                {t(type.label)}
+                {type.label}
               </SelectItem>
             ))}
           </SelectGroup>

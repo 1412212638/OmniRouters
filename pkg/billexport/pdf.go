@@ -73,11 +73,26 @@ func (page *statementPage) text(x, y, size int, face, color, value string) {
 	page.WriteString("> Tj ET Q\n")
 }
 
-// Keep dense monetary columns readable; the spreadsheet and CSV retain the
-// precise recorded decimals.
+// Preserve small charges exactly. Only unusually long numbers need compact
+// notation; a leading tilde identifies a rounded mantissa.
+func pdfAmount(n decimal.Decimal) string {
+	value := n.String()
+	if len(value) <= 24 {
+		return value
+	}
+	exponent := int32(n.NumDigits()) + n.Exponent() - 1
+	scaled := n.Shift(-exponent)
+	rounded := scaled.Round(10)
+	prefix := ""
+	if !scaled.Equal(rounded) {
+		prefix = "~"
+	}
+	return fmt.Sprintf("%s%se%+d", prefix, rounded.String(), exponent)
+}
+
 func (page *statementPage) value(right, y int, n decimal.Decimal) {
-	value := n.Round(6).String()
-	size := min(10, 50*5/(3*len(value)))
+	value := pdfAmount(n)
+	size := min(10, 85*5/(3*len(value)))
 	color := pdfInk
 	if n.IsZero() {
 		color = pdfMuted
@@ -87,7 +102,7 @@ func (page *statementPage) value(right, y int, n decimal.Decimal) {
 
 type statementSummary struct {
 	requests, unconfirmed, records int
-	walletUnit, tokens    decimal.Decimal
+	walletUnit, tokens             decimal.Decimal
 }
 
 func (statement Statement) pdfCurrencySymbol() string {
@@ -110,7 +125,55 @@ func (statement Statement) pdfUnitLabel(unit string) string {
 	return statement.label(unit)
 }
 
-func layoutStatementPage(statement Statement, groups map[grouping]*totals, keys []grouping, summary statementSummary, pageNumber, pages int, glyphs map[sfnt.GlyphIndex]pdfGlyph) string {
+type pdfTotalLine struct {
+	source, unit, label string
+	value               decimal.Decimal
+}
+
+func pdfTotalLines(groups map[grouping]*totals, keys []grouping) []pdfTotalLine {
+	var lines []pdfTotalLine
+	for _, key := range keys {
+		total := groups[key]
+		source, known := billingCodes[key.source]
+		if !known {
+			source = "Other"
+		}
+		add := func(label string, value decimal.Decimal) {
+			lines = append(lines, pdfTotalLine{source: source, unit: key.unit, label: label, value: value})
+		}
+		if total.has(paymentCategory) {
+			if key.unit == UnverifiedCurrency {
+				add("Unverified payments (count)", decimal.NewFromInt(int64(total.unverifiedPayments)))
+			} else {
+				add("Recorded payments", total.payments)
+			}
+		}
+		if total.has(paymentRefundCategory) {
+			add("Payment refunds", total.paymentRefunds)
+		}
+		if total.has(fundingCategory) {
+			add("Funding", total.funding)
+		}
+		if total.has(adjustmentCategory) {
+			add("Adjustments", total.adjustments)
+		}
+		if total.has(walletPurchaseCategory) {
+			if key.unit == UnverifiedCurrency {
+				add("Unverified wallet purchases (count)", decimal.NewFromInt(int64(total.unverifiedPurchases)))
+			} else {
+				add("Wallet purchases", total.walletPurchases)
+			}
+		}
+		if total.has(usageCategory) {
+			add("Charges", total.charges)
+			add("Refunds", total.refunds)
+			add("Net usage", total.net())
+		}
+	}
+	return lines
+}
+
+func layoutStatementPage(statement Statement, lines []pdfTotalLine, summary statementSummary, pageNumber, pages int, glyphs map[sfnt.GlyphIndex]pdfGlyph) string {
 	page := statementPage{glyphs: glyphs}
 	label := statement.label
 	page.rect(0, 833, 595, 9, pdfAccent)
@@ -139,7 +202,7 @@ func layoutStatementPage(statement Statement, groups map[grouping]*totals, keys 
 	}
 	page.text(42, 676, 8, "R", pdfMuted, displayBasis)
 	metricLabels := []string{label("Net usage") + " (" + displayUnit + ")", label("Net usage") + " (" + UnitTokens + ")", label("Recorded requests")}
-	metricValues := []string{summary.walletUnit.Round(6).String(), summary.tokens.Round(6).String(), strconv.Itoa(summary.requests)}
+	metricValues := []string{pdfAmount(summary.walletUnit), pdfAmount(summary.tokens), strconv.Itoa(summary.requests)}
 	for i, title := range metricLabels {
 		x := 42 + i*173
 		page.rect(x, 603, 165, 64, pdfTint)
@@ -150,43 +213,28 @@ func layoutStatementPage(statement Statement, groups map[grouping]*totals, keys 
 
 	page.text(42, 569, 14, "B", pdfInk, label("Reconciliation by billing source"))
 	page.rect(42, 525, 511, 28, pdfInk)
-	columns := []string{"Billing source", "Unit", "Funding", "Adjustments", "Charges", "Refunds", "Net usage"}
-	left := []int{51, 185, 284, 337, 399, 451, 499}
-	right := []int{325, 381, 437, 490, 546}
+	columns := []string{"Billing source", "Unit", "Record category", "Amount"}
+	left := []int{51, 192, 325, 509}
 	for i, key := range columns {
 		page.text(left[i], 536, 9, "B", pdfWhite, label(key))
 	}
-	if len(keys) == 0 {
+	if len(lines) == 0 {
 		page.text(51, 498, 10, "R", pdfMuted, label("No billing records for this period."))
 		page.rule(487)
 	}
-	for row, key := range keys {
-		y := 525 - 25*row
-		if row%2 == 0 {
-			page.rect(42, y-25, 511, 25, pdfTint)
+	const rowHeight = 23
+	for i, line := range lines {
+		y := 525 - rowHeight*i
+		if i%2 == 0 {
+			page.rect(42, y-rowHeight, 511, rowHeight, pdfTint)
 		}
-		source, knownSource := billingCodes[key.source]
-		if !knownSource {
-			source = "Other"
-		}
-		page.text(51, y-16, 9, "R", pdfInk, label(source))
-		page.text(185, y-16, 8, "R", pdfMuted, statement.pdfUnitLabel(key.unit))
-		total := groups[key]
-		if key.unit == UnverifiedCurrency {
-			page.text(284, y-16, 9, "R", pdfMuted, fmt.Sprintf("%s: %d", label("Unverified payments (count)"), total.unverifiedPayments))
-			continue
-		}
-		if !total.payments.IsZero() {
-			page.text(284, y-16, 9, "R", pdfInk, label("Recorded payments")+": "+total.payments.Round(6).String())
-			continue
-		}
-		values := []decimal.Decimal{total.funding, total.adjustments, total.charges, total.refunds, total.net()}
-		for i, value := range values {
-			page.value(right[i], y-16, value)
-		}
+		page.text(left[0], y-16, 9, "R", pdfInk, label(line.source))
+		page.text(left[1], y-16, 8, "R", pdfMuted, statement.pdfUnitLabel(line.unit))
+		page.text(left[2], y-16, 9, "R", pdfInk, label(line.label))
+		page.value(546, y-16, line.value)
 	}
-	if len(keys) > 0 {
-		page.rule(525 - 25*len(keys))
+	if len(lines) > 0 {
+		page.rule(525 - rowHeight*len(lines))
 	}
 
 	page.rule(162)
@@ -194,7 +242,7 @@ func layoutStatementPage(statement Statement, groups map[grouping]*totals, keys 
 	for i, key := range []string{
 		"Net usage is charges less refunds. Funding and adjustments are listed separately.",
 		"Unconfirmed usage is excluded from charges.",
-		"Payments with unverified currency are listed by count.",
+		"Unverified payments and wallet purchases are listed by count.",
 		"This statement reflects retained records. Tax invoices are issued separately.",
 	} {
 		page.text(42, 129-14*i, 8, "R", pdfMuted, label(key))
@@ -239,13 +287,15 @@ func writePDF(out io.Writer, statement Statement) error {
 			summary.tokens = summary.tokens.Add(total.net())
 		}
 	}
-	const rowsPerPage = 13
-	pages := max(1, (len(keys)+rowsPerPage-1)/rowsPerPage)
+	lines := pdfTotalLines(groups, keys)
+	const maxRowsPerPage = 15
+	pages := max(1, (len(lines)+maxRowsPerPage-1)/maxRowsPerPage)
+	rowsPerPage := (len(lines) + pages - 1) / pages
 	glyphs := make(map[sfnt.GlyphIndex]pdfGlyph)
 	pageContents := make([]string, pages)
 	for index := range pages {
-		batch := keys[index*rowsPerPage : min((index+1)*rowsPerPage, len(keys))]
-		pageContents[index] = layoutStatementPage(statement, groups, batch, summary, index+1, pages, glyphs)
+		batch := lines[index*rowsPerPage : min((index+1)*rowsPerPage, len(lines))]
+		pageContents[index] = layoutStatementPage(statement, batch, summary, index+1, pages, glyphs)
 	}
 
 	var document bytes.Buffer

@@ -120,9 +120,37 @@ const demoBillingExports = [
     end_month: '2026-11',
     created_at: Math.floor(new Date('2026-11-25T09:30:00+08:00').getTime() / 1000),
     expires_at: Math.floor(new Date('2026-12-02T09:30:00+08:00').getTime() / 1000),
-    status: 'running',
+    status: 'succeeded',
   },
+].reverse().map((row) => ({ ...row, organization_id: 0, language: 'en', as_of: row.created_at }))
+
+// Local preview fixtures only. Statement calculations and localized files live in the Go backend.
+const demoUsage = {
+  unit: 'Credits', charges: '1.25', refunds: '0', net_usage: '1.25', requests: 3, unconfirmed_usage: 0,
+}
+const demoModelUsage = { ...demoUsage, model: 'gpt-5.2', day: '' }
+const demoRequests = [
+  { day: '2026-10-27', amount: '0.5', quota: 250000, input: 1300, output: 350, cached: 200 },
+  { day: '2026-10-14', amount: '0.4', quota: 200000, input: 1220, output: 300, cached: 180 },
+  { day: '2026-10-05', amount: '0.35', quota: 175000, input: 1200, output: 300, cached: 100 },
 ]
+const demoDays = demoRequests.map(({ day, amount }) => ({
+  ...demoUsage, day, model: '', charges: amount, net_usage: amount, requests: 1,
+}))
+const demoUsageLogs = demoRequests.map((row, index) => ({
+  id: index + 1, user_id: demoUser.id, organization_id: 0, username: demoUser.username, content: '',
+  created_at: Date.parse(`${row.day}T12:00:00+08:00`) / 1000, type: 2, model_name: demoModelUsage.model,
+  group: demoUser.group, token_name: 'Demo API key', token_id: 1, quota: row.quota,
+  prompt_tokens: row.input, completion_tokens: row.output, is_stream: true, use_time: 2,
+  request_id: `demo-billing-${index + 1}`, upstream_request_id: `demo-provider-${index + 1}`,
+  other: JSON.stringify({ billing_source: 'wallet', cache_tokens: row.cached }),
+}))
+const demoBillingSnapshots = new Map()
+let nextBillingId = 1
+
+function hasDemoUsage(report) {
+  return !report.organization_id && report.start_month <= '2026-10' && report.end_month >= '2026-10'
+}
 
 function demoOrganization(id, name) {
   const now = Math.floor(Date.now() / 1000)
@@ -1125,12 +1153,13 @@ function storeZip(entries) {
   ])
 }
 
-function localWorkbook() {
+function localWorkbook(hasUsage) {
   const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
   const relationships = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
   const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Overview" sheetId="1" r:id="rId1"/></sheets></workbook>'
   const workbookRelationships = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
-  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Model</t></is></c><c r="B1" t="inlineStr"><is><t>Charges</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>gpt-5.2</t></is></c><c r="B2"><v>1.25</v></c></row></sheetData></worksheet>'
+  const modelRow = hasUsage ? '<row r="2"><c r="A2" t="inlineStr"><is><t>gpt-5.2</t></is></c><c r="B2"><v>1.25</v></c></row>' : ''
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Model</t></is></c><c r="B1" t="inlineStr"><is><t>Charges</t></is></c></row>${modelRow}</sheetData></worksheet>`
   return storeZip([
     ['[Content_Types].xml', contentTypes],
     ['_rels/.rels', relationships],
@@ -1140,14 +1169,14 @@ function localWorkbook() {
   ])
 }
 
-function localPdf() {
+function localPdf(period, account, hasUsage) {
   const escapePdfText = (value) =>
     value.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)')
   const content = [
     `BT /F1 18 Tf 48 780 Td (${escapePdfText('OmniRouters Billing statement')}) Tj`,
-    `0 -28 Td /F1 10 Tf (${escapePdfText('2026-10 | Demo account | UTC+08:00')}) Tj`,
-    `0 -24 Td (${escapePdfText('Charges: 1.25 Credits')}) Tj`,
-    `0 -18 Td (${escapePdfText('Requests: 3')}) Tj ET`,
+    `0 -28 Td /F1 10 Tf (${escapePdfText(`${period} | ${account} | UTC+08:00`)}) Tj`,
+    `0 -24 Td (${escapePdfText(`Charges: ${hasUsage ? 1.25 : 0} Credits`)}) Tj`,
+    `0 -18 Td (${escapePdfText(`Requests: ${hasUsage ? 3 : 0}`)}) Tj ET`,
   ].join('\n')
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -1174,7 +1203,7 @@ function localPdf() {
   return Buffer.from(output.join(''))
 }
 
-function localModelBillingDetails() {
+function localModelBillingDetails(period, hasUsage) {
   const rows = [
     [
       'Billing period',
@@ -1195,7 +1224,7 @@ function localModelBillingDetails() {
       'Cache write tokens',
     ],
     [
-      '2026-10',
+      period,
       'Demo account',
       'gpt-5.2',
       'Credits',
@@ -1212,15 +1241,19 @@ function localModelBillingDetails() {
       480,
       '',
     ],
-  ]
+  ].slice(0, hasUsage ? 2 : 1)
   return Buffer.from(`\ufeff${rows.map((row) => row.join(',')).join('\n')}\n`)
 }
 
-function billingExportDownload(res, level) {
-  const pdf = localPdf()
-  const xlsx = localWorkbook()
-  const l2 = Buffer.from('\ufeffModel,Billing source,Unit,Charges\ngpt-5.2,wallet,Credits,1.25\n')
-  const l3 = localModelBillingDetails()
+function billingExportDownload(res, level, report) {
+  const hasUsage = hasDemoUsage(report)
+  const period = report.start_month === report.end_month ? report.start_month : `${report.start_month} - ${report.end_month}`
+  const account = report.organization_id ? `Organization #${report.organization_id}` : 'Demo account'
+  const pdf = localPdf(period, account, hasUsage)
+  const xlsx = localWorkbook(hasUsage)
+  const modelRow = hasUsage ? 'gpt-5.2,wallet,Credits,1.25\n' : ''
+  const l2 = Buffer.from(`\ufeffModel,Billing source,Unit,Charges\n${modelRow}`)
+  const l3 = localModelBillingDetails(period, hasUsage)
   const zip = storeZip([
     ['L0-statement.pdf', pdf],
     ['L1-summary.xlsx', xlsx],
@@ -1241,6 +1274,107 @@ function billingExportDownload(res, level) {
     'cache-control': 'private, no-store',
   })
   res.end(body)
+}
+
+function demoBillingError(message, status = 400) {
+  throw Object.assign(new Error(message), { status })
+}
+
+function demoBillingPage(rows, page = 1, size = 20) {
+  if (!Number.isSafeInteger(page * size) || !Number.isSafeInteger(size) || !Number.isSafeInteger(page) ||
+      page < 1 || size < 1 || size > 100) demoBillingError('invalid_page')
+  return { page, page_size: size, total: rows.length, items: rows.slice((page - 1) * size, page * size) }
+}
+
+function demoBillingPeriod(org, input, now) {
+  const { start_month: start, end_month: end } = input
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/
+  const monthNumber = (value) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5))
+  if (!month.test(start) || !month.test(end) || start < '2000-01' || end < start ||
+      monthNumber(end) - monthNumber(start) > 11 || Date.parse(`${end}-01T00:00:00+08:00`) / 1000 > now) {
+    demoBillingError('invalid_period')
+  }
+  const scope = `${org}/${start}/${end}`
+  if (input.as_of || input.snapshot) {
+    const saved = demoBillingSnapshots.get(input.snapshot)
+    if (!saved || saved.scope !== scope || saved.as_of !== Number(input.as_of)) demoBillingError('invalid_snapshot')
+    return { start_month: start, end_month: end, as_of: saved.as_of, snapshot: input.snapshot }
+  }
+  const snapshot = `preview/${scope}/${now}`
+  demoBillingSnapshots.set(snapshot, { scope, as_of: now })
+  if (demoBillingSnapshots.size > 100) demoBillingSnapshots.delete(demoBillingSnapshots.keys().next().value)
+  return { start_month: start, end_month: end, as_of: now, snapshot }
+}
+
+async function serveDemoBilling(req, res, url) {
+  if (!isDemoAuthenticated(req)) return authRequired(res)
+  const path = url.pathname.slice('/api/billing-exports'.length).replaceAll(/^\/|\/$/g, '')
+  const params = Object.fromEntries(url.searchParams)
+  const body = req.method === 'POST' && !path ? await readJson(req) : {}
+  if (!body || typeof body !== 'object' || Array.isArray(body)) demoBillingError('invalid_period')
+  for (const id of [params.user_id, body.user_id || undefined]) {
+    if (id === undefined) continue
+    if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) demoBillingError('invalid_user')
+    if (Number(id) !== demoUser.id) demoBillingError('admin_required', 403)
+  }
+  const queryOrg = Number(params.organization_id || 0)
+  const org = Number(body.organization_id || queryOrg)
+  const conflicting = queryOrg > 0 && org !== queryOrg
+  if (!Number.isSafeInteger(org) || org < 0 || (params.organization_id && queryOrg <= 0) || conflicting) {
+    demoBillingError('invalid_scope')
+  }
+  if (org && !demoOrganizations.some((row) => row.organization.id === org)) demoBillingError('manager_required', 403)
+  const ok = (data) => json(res, 200, { success: true, data })
+  const page = (rows, name = 'p', size = 20) => demoBillingPage(rows, Number(params[name] ?? 1), Number(params.page_size ?? size))
+  const reports = demoBillingExports.filter((row) => row.organization_id === org)
+  const now = Math.floor(Date.now() / 1000)
+  if (!path && req.method === 'GET') {
+    const items = reports.map((row) => ({ ...row, expired: row.expires_at <= now }))
+    return ok(params.p === undefined && params.page_size === undefined ? items.slice(0, 30) : page(items))
+  }
+  if (path === 'overview' && req.method === 'GET') {
+    const period = demoBillingPeriod(org, params, now)
+    const sample = hasDemoUsage({ ...period, organization_id: org })
+    const days = page(sample ? demoDays : [], 'day_page', 10)
+    const models = page(sample ? [demoModelUsage] : [], 'model_page', 10)
+    const orders = page([], 'order_page', 10)
+    return ok({ ...period, display_unit: 'Credits', currency_symbol: '', exchange_rate: '',
+      totals: sample ? [{ ...demoUsage, payments: '0', payment_refunds: '0', funding: '0', adjustments: '0',
+        wallet_purchases: '0', unverified_payments: 0, unverified_purchases: 0 }] : [],
+      orders: orders.items, order_total: 0, models: models.items, model_total: models.total, days: days.items, day_total: days.total,
+    })
+  }
+  if (path === 'usage-logs' && req.method === 'GET') {
+    const start = Number(params.start_timestamp)
+    const end = Number(params.end_timestamp)
+    const type = Number(params.type || 0)
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= 0 || end < start ||
+        end - start >= 366 * 86400 || ![0, 2, 6].includes(type)) demoBillingError('invalid_period')
+    const keys = ['model_name', 'group', 'token_name', 'request_id', 'upstream_request_id']
+    const rows = org ? [] : demoUsageLogs.filter((row) => row.created_at >= start && row.created_at <= end &&
+      (!type || row.type === type) && (params.empty_model !== 'true' || Boolean(params.model_name)) &&
+      keys.every((key) => !params[key] || params[key] === row[key]))
+    return ok(page(rows))
+  }
+  const match = path.match(/^([^/]+)\/(regenerate|zip|l[0-3])$/)
+  const action = match?.[2]
+  const source = reports.find((row) => row.task_id === match?.[1])
+  if (req.method === 'POST' && (!path || (source && action === 'regenerate'))) {
+    const period = source || demoBillingPeriod(org, body, now)
+    const language = source?.language || body.language || 'en'
+    if (!['zh', 'en'].includes(language)) demoBillingError('invalid_language')
+    if (demoBillingExports.some((row) => row.status === 'running')) demoBillingError('already_queued', 409)
+    const task = { task_id: `systask_demo_billing_export_${nextBillingId++}`, organization_id: org,
+      start_month: period.start_month, end_month: period.end_month, as_of: period.as_of, language,
+      created_at: now, expires_at: now + 7 * 86400, status: 'running' }
+    demoBillingExports.unshift(task)
+    setTimeout(() => { task.status = 'succeeded' }, 350).unref()
+    return ok(null)
+  }
+  if (req.method === 'GET' && source?.status === 'succeeded' && source.expires_at > now && action !== 'regenerate') {
+    return billingExportDownload(res, action, source)
+  }
+  return notFound(res, url.pathname)
 }
 
 const server = http.createServer((req, res) => {
@@ -1324,34 +1458,10 @@ const server = http.createServer((req, res) => {
         })
       : authRequired(res)
   }
-  if (url.pathname === '/api/billing-exports/' || url.pathname === '/api/billing-exports') {
-    if (!isDemoAuthenticated(req)) return authRequired(res)
-    if (req.method === 'GET') {
-      return json(res, 200, { success: true, data: demoBillingExports })
-    }
-    if (req.method === 'POST') {
-      return readJson(req).then((body) => {
-        const startMonth = String(body.start_month || '')
-        const endMonth = String(body.end_month || '')
-        const task = {
-          task_id: `systask_demo_billing_export_${Date.now()}`,
-          start_month: startMonth,
-          end_month: endMonth,
-          created_at: Math.floor(Date.now() / 1000),
-          expires_at: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
-          status: 'running',
-        }
-        demoBillingExports.unshift(task)
-        return json(res, 200, { success: true, data: null })
-      })
-    }
-  }
-  const billingDownload = url.pathname.match(/^\/api\/billing-exports\/([^/]+)\/(zip|l0|l1|l2|l3)$/)
-  if (billingDownload && req.method === 'GET') {
-    if (!isDemoAuthenticated(req)) return authRequired(res)
-    const report = demoBillingExports.find((item) => item.task_id === billingDownload[1])
-    if (!report || report.status !== 'succeeded') return notFound(res, url.pathname)
-    return billingExportDownload(res, billingDownload[2])
+  if (url.pathname === '/api/billing-exports' || url.pathname.startsWith('/api/billing-exports/')) {
+    return serveDemoBilling(req, res, url).catch((error) => {
+      json(res, error.status || 500, { success: false, message: error.status ? error.message : 'mock_error' })
+    })
   }
   if (
     url.pathname === '/api/organizations' ||

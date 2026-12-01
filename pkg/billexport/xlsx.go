@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,11 +28,16 @@ type workbookTable struct {
 }
 
 var chineseWorkbookLabels = map[string]string{
-	"Usage and refunds": "消耗与退款",
-	"Wallet funding":    "钱包入账与调整",
-	"Payments":          "订单支付",
-	"By billing source": "按计费来源",
-	"Other funding":     "其他入账",
+	"User ID":                             "用户 ID",
+	"Usage and refunds":                   "消耗与退款",
+	"Wallet funding":                      "钱包入账与调整",
+	"Payments":                            "订单支付",
+	"Recorded payments":                   "实付金额",
+	"Unverified payments (count)":         "实付待核实笔数",
+	"Unverified wallet purchases (count)": "订阅扣款待核实笔数",
+	"Wallet purchases":                    "余额购买订阅",
+	"By billing source":                   "按计费来源",
+	"Other funding":                       "其他入账",
 	"Amounts follow the display unit on each row.": "请按每行单位核对金额和用量。",
 	"No records in this view.":                     "此视图暂无记录。",
 }
@@ -62,67 +66,24 @@ func workbookNonzero(value cell) cell {
 	return value
 }
 
-type workbookUnitTotal struct {
-	totals
-	paid, gift, other    decimal.Decimal
-	usage, funds, orders bool
-}
-
 func workbookOverview(statement Statement) workbookSheet {
-	unitTotals := make(map[string]*workbookUnitTotal)
-	for _, event := range statement.Events {
-		total := unitTotals[event.Unit]
-		if total == nil {
-			total = &workbookUnitTotal{}
-			unitTotals[event.Unit] = total
-		}
-		total.add(event)
-		switch event.Kind {
-		case Funding:
-			total.funds = true
-			switch event.Source {
-			case "wallet_paid", "organization_topup":
-				total.paid = total.paid.Add(event.Amount)
-			case "wallet_gift":
-				total.gift = total.gift.Add(event.Amount)
-			default:
-				total.other = total.other.Add(event.Amount)
-			}
-		case Adjustment:
-			total.funds = true
-		case Payment:
-			total.orders = true
-		default:
-			total.usage = true
-		}
-	}
-
-	units := make([]string, 0, len(unitTotals))
-	for unit := range unitTotals {
-		units = append(units, unit)
-	}
-	slices.Sort(units)
-	if index := slices.Index(units, statement.quotaUnit()); index > 0 {
-		unit := units[index]
-		copy(units[1:index+1], units[:index])
-		units[0] = unit
-	}
+	unitTotals, units := statement.totalsByUnit()
 	usage := workbookTable{
 		title: "Usage and refunds",
 		rows:  workbookTableHeader(statement, "Unit", "Net usage", "Charges", "Refunds", "Recorded savings", "Requests", "Unconfirmed usage (count)"),
 	}
 	funding := workbookTable{
 		title: "Wallet funding",
-		rows:  workbookTableHeader(statement, "Unit", "Funding", "Paid funding", "Gift funding", "Other funding", "Adjustments"),
+		rows:  workbookTableHeader(statement, "Unit", "Funding", "Paid funding", "Gift funding", "Other funding", "Adjustments", "Wallet purchases", "Unverified wallet purchases (count)"),
 	}
 	payments := workbookTable{
 		title: "Payments",
-		rows:  workbookTableHeader(statement, "Unit", "Recorded payments", "Unverified payments (count)"),
+		rows:  workbookTableHeader(statement, "Unit", "Recorded payments", "Payment refunds", "Unverified payments (count)"),
 	}
 	for _, unit := range units {
 		total := unitTotals[unit]
 		label := str(statement.unitLabel(unit))
-		if total.usage {
+		if total.has(usageCategory) {
 			savings := str("")
 			if total.hasSavings {
 				savings = amount(total.savings)
@@ -130,16 +91,24 @@ func workbookOverview(statement Statement) workbookSheet {
 			usage.rows = append(usage.rows, []cell{label, amount(total.net()), amount(total.charges), amount(total.refunds),
 				savings, num(total.requests), num(total.unconfirmedUsage)})
 		}
-		if total.funds {
+		if total.has(fundingCategory) || total.has(adjustmentCategory) || total.has(walletPurchaseCategory) {
+			purchases := str("")
+			if total.has(walletPurchaseCategory) && unit != UnverifiedCurrency {
+				purchases = amount(total.walletPurchases)
+			}
 			funding.rows = append(funding.rows, []cell{label, amount(total.funding), amount(total.paid), amount(total.gift),
-				amount(total.other), amount(total.adjustments)})
+				amount(total.other), amount(total.adjustments), purchases, workbookNonzero(num(total.unverifiedPurchases))})
 		}
-		if total.orders {
+		if total.has(paymentCategory) || total.has(paymentRefundCategory) {
 			recorded := str("")
 			if unit != UnverifiedCurrency {
 				recorded = amount(total.payments)
 			}
-			payments.rows = append(payments.rows, []cell{label, recorded, num(total.unverifiedPayments)})
+			refunds := str("")
+			if total.has(paymentRefundCategory) {
+				refunds = amount(total.paymentRefunds)
+			}
+			payments.rows = append(payments.rows, []cell{label, recorded, refunds, num(total.unverifiedPayments)})
 		}
 	}
 	var tables []workbookTable
@@ -161,7 +130,7 @@ func workbookBreakdown(statement Statement, sheetKey, dimensionKey string, dimen
 		columns = append([]string{dimensionKey}, columns...)
 	}
 	if !byModel {
-		columns = append(columns, "Funding", "Adjustments", "Recorded payments", "Unverified payments (count)")
+		columns = append(columns, "Funding", "Adjustments", "Recorded payments", "Unverified payments (count)", "Payment refunds", "Wallet purchases", "Unverified wallet purchases (count)")
 	}
 	columns = append(columns, "Requests", "Unconfirmed usage (count)", "Input tokens", "Output tokens", "Cache read tokens", "Cache write tokens")
 	byDate := dimensionKey == "Posted date (UTC+08:00)"
@@ -198,8 +167,7 @@ func workbookBreakdown(statement Statement, sheetKey, dimensionKey string, dimen
 		}
 		row = append(row, str(statement.codeLabel(key.source)), str(statement.unitLabel(key.unit)))
 		usage := []cell{amount(total.net()), amount(total.charges), amount(total.refunds), savings}
-		hasUsage := byModel || total.requests > 0 || total.unconfirmedUsage > 0 || !total.charges.IsZero() || !total.refunds.IsZero()
-		if !hasUsage {
+		if !total.has(usageCategory) {
 			usage = make([]cell, len(usage))
 		}
 		row = append(row, usage...)
@@ -209,7 +177,7 @@ func workbookBreakdown(statement Statement, sheetKey, dimensionKey string, dimen
 				recorded = workbookNonzero(amount(total.payments))
 			}
 			row = append(row, workbookNonzero(amount(total.funding)), workbookNonzero(amount(total.adjustments)), recorded,
-				workbookNonzero(num(total.unverifiedPayments)))
+				workbookNonzero(num(total.unverifiedPayments)), workbookNonzero(amount(total.paymentRefunds)), workbookNonzero(amount(total.walletPurchases)), workbookNonzero(num(total.unverifiedPurchases)))
 		}
 		row = append(row, workbookNonzero(num(total.requests)), workbookNonzero(num(total.unconfirmedUsage)),
 			workbookNonzero(amount(decimal.NewFromInt(total.inputTokens))), workbookNonzero(amount(decimal.NewFromInt(total.outputTokens))),
@@ -217,6 +185,44 @@ func workbookBreakdown(statement Statement, sheetKey, dimensionKey string, dimen
 		table.rows = append(table.rows, row)
 	}
 	return workbookSheet{name: workbookLabel(statement, sheetKey), tables: []workbookTable{table}}
+}
+
+func workbookLedger(statement Statement) workbookSheet {
+	ownerColumn := "User ID"
+	if statement.Organization {
+		ownerColumn = "Member ID"
+	}
+	table := workbookTable{rows: workbookTableHeader(statement,
+		"Posted at (UTC+08:00)", "Order or entry reference", "Event", "Billing source", ownerColumn,
+		"Recorded payments", "Payment refunds", "Payment unit", "Payment posted at (UTC+08:00)",
+		"Funding", "Wallet purchases", "Adjustments", "Wallet unit", "Wallet posted at (UTC+08:00)",
+	)}
+	for _, entry := range statement.ledger() {
+		walletUnit, walletTime := ledgerUnitTime(statement, entry.Funding, entry.WalletPurchase, entry.Adjustment)
+		paidUnit, paidTime := ledgerUnitTime(statement, entry.Paid, entry.PaymentRefund)
+		table.rows = append(table.rows, []cell{
+			str(postedTime(entry.PostedAt)), str(entry.Reference), str(statement.codeLabel(entry.Kind)), str(statement.codeLabel(entry.Source)), optionalInt(entry.UserID),
+			ledgerAmountCell(entry.Paid), ledgerAmountCell(entry.PaymentRefund), paidUnit, paidTime,
+			ledgerAmountCell(entry.Funding), ledgerAmountCell(entry.WalletPurchase), ledgerAmountCell(entry.Adjustment), walletUnit, walletTime,
+		})
+	}
+	return workbookSheet{name: statement.label("Funding ledger"), tables: []workbookTable{table}}
+}
+
+func ledgerAmountCell(value *LedgerAmount) cell {
+	if value == nil || value.Amount == nil {
+		return str("")
+	}
+	return amount(*value.Amount)
+}
+
+func ledgerUnitTime(statement Statement, entries ...*LedgerAmount) (cell, cell) {
+	for _, entry := range entries {
+		if entry != nil {
+			return str(statement.unitLabel(entry.Unit)), str(postedTime(entry.PostedAt))
+		}
+	}
+	return str(""), str("")
 }
 
 const (
@@ -300,6 +306,8 @@ func writeWorkbook(out io.Writer, statement Statement) error {
 	if statement.Organization {
 		sheets = append(sheets, workbookBreakdown(statement, "By member", "Member ID", func(event Event) string { return optionalInt(event.UserID).value }))
 	}
+
+	sheets = append(sheets, workbookLedger(statement))
 
 	archive := zip.NewWriter(out)
 	var content, workbook, relationships strings.Builder
@@ -416,7 +424,7 @@ func writeWorkbookSheet(archive *zip.Writer, path string, statement Statement, s
 		for _, note := range []string{
 			"Amounts follow the display unit on each row.",
 			"Net usage is charges less refunds. Funding and adjustments are listed separately.",
-			"Payments with unverified currency are listed by count.",
+			"Unverified payments and wallet purchases are listed by count.",
 		} {
 			if err := writeWorkbookLabelRow(&body, nextRow, workbookLabel(statement, note), workbookNoteStyle); err != nil {
 				return err

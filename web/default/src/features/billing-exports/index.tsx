@@ -1,127 +1,32 @@
-import {
-  AlertCircleIcon,
-  ArchiveArrowDownIcon,
-  Clock01Icon,
-  FileAddIcon,
-  FileScriptIcon,
-  FileSpreadsheetIcon,
-  HistoryIcon,
-  Invoice01Icon,
-  RefreshIcon,
-  Table02Icon,
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { SectionPageLayout } from '@/components/layout'
-import { StatusBadge, type StatusVariant } from '@/components/status-badge'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Field,
   FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
-  FieldTitle,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { getOrganization } from '@/features/organizations/api'
 import { useActiveOrganizationId } from '@/features/organizations/workspace-store'
-import { searchUsers } from '@/features/users/api'
-import type { User } from '@/features/users/types'
 import { useIsAdmin } from '@/hooks/use-admin'
-import { formatTimestampToDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { useDebounce } from '@/hooks/use-debounce'
+import { useAuthStore } from '@/stores/auth-store'
 
-import {
-  billingExportErrorKey,
-  createBillingExport,
-  downloadBillingExport,
-  listBillingExports,
-} from './api'
-import type {
-  BillingExport,
-  BillingExportLanguage,
-  BillingExportLevel,
-  BillingExportStatus,
-} from './types'
-
-const EXPORT_FORMATS = [
-  {
-    level: 'l0',
-    title: 'Statement overview',
-    description:
-      'Billing period, account information and totals for reconciliation.',
-    type: 'PDF',
-    name: 'L0-statement.pdf',
-    icon: Invoice01Icon,
-  },
-  {
-    level: 'l1',
-    title: 'Billing summary',
-    description:
-      'Totals by model and day, with a member breakdown for organizations.',
-    type: 'XLSX',
-    name: 'L1-summary.xlsx',
-    icon: FileSpreadsheetIcon,
-  },
-  {
-    level: 'l2',
-    title: 'Resource breakdown',
-    description: 'Compare usage and charges by model and API key.',
-    type: 'CSV',
-    name: 'L2-resources.csv',
-    icon: Table02Icon,
-  },
-  {
-    level: 'l3',
-    title: 'Model billing details',
-    description:
-      'Usage, charges and refunds by model and billing unit for the selected period.',
-    type: 'CSV',
-    name: 'L3-details.csv',
-    icon: FileScriptIcon,
-  },
-] as const
-
-const EXPORT_LANGUAGES: Record<BillingExportLanguage, string> = {
-  zh: '简体中文',
-  en: 'English',
-}
-
-const STATUS: Record<
-  BillingExportStatus,
-  { label: string; variant: StatusVariant }
-> = {
-  pending: { label: 'Pending', variant: 'warning' },
-  running: { label: 'Generating', variant: 'info' },
-  succeeded: { label: 'Ready', variant: 'success' },
-  failed: { label: 'Failed', variant: 'danger' },
-}
-
-const HISTORY_GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 sm:px-5 @3xl/history:grid-cols-[minmax(8.5rem,1fr)_5rem_minmax(5.5rem,0.65fr)_minmax(9rem,1fr)_minmax(13rem,1fr)]'
+import { findBillingUsers, type BillingUser } from './api'
+import { ExportHistory } from './export-history'
+import { StatementPreview } from './statement-preview'
+import type { BillingPeriod, BillingScope } from './types'
 
 function billingMonth(offset: number) {
   const now = new Date(Date.now() + 8 * 60 * 60 * 1000)
@@ -135,332 +40,363 @@ function monthNumber(value: string) {
   return Number(year) * 12 + Number(month) - 1
 }
 
-function ExportFormats() {
+function BillingUserPicker({
+  viewerId,
+  selectedUser,
+  onSelect,
+}: {
+  viewerId: number
+  selectedUser: BillingUser | null
+  onSelect: (user: BillingUser | null) => void
+}) {
   const { t } = useTranslation()
+  const [search, setSearch] = useState('')
+  const input = search.trim()
+  const keyword = useDebounce(input, 250)
+  const canSearch = /^\d+$/.test(input) || input.length >= 2
+  const matches = useQuery({
+    queryKey: ['billing-export-users', viewerId, keyword],
+    queryFn: () => findBillingUsers(keyword),
+    enabled: !selectedUser && canSearch && keyword === input,
+    retry: false,
+  })
+  let results
+  if (keyword !== input || matches.isPending) {
+    results = (
+      <p className='text-muted-foreground px-3 py-2 text-sm'>
+        {t('Searching...')}
+      </p>
+    )
+  } else if (matches.isError) {
+    results = (
+      <p className='text-destructive px-3 py-2 text-sm'>
+        {t('Could not search users.')}
+      </p>
+    )
+  } else if (!matches.data.length) {
+    results = (
+      <p className='text-muted-foreground px-3 py-2 text-sm'>
+        {t('No users found')}
+      </p>
+    )
+  } else {
+    results = (
+      <ul>
+        {matches.data.map((user) => (
+          <li key={user.id}>
+            <Button
+              type='button'
+              variant='ghost'
+              className='h-auto w-full justify-between rounded-none px-3 py-2 text-left'
+              onClick={() => {
+                onSelect(user)
+                setSearch('')
+              }}
+            >
+              <span className='min-w-0 truncate'>
+                {user.username}
+                {user.email && (
+                  <span className='text-muted-foreground ml-2 font-normal'>
+                    {user.email}
+                  </span>
+                )}
+              </span>
+              <span className='text-muted-foreground shrink-0 tabular-nums'>
+                #{user.id}
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
   return (
-    <Card className='min-w-0'>
-      <CardHeader className='px-5'>
-        <CardTitle>
-          <h3>{t('Export files')}</h3>
-        </CardTitle>
-        <CardDescription>
-          {t('Each export includes all four files in one ZIP archive.')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='flex flex-1 px-5'>
-        <div className='@container/formats w-full overflow-hidden rounded-lg border'>
-          <ul className='bg-border grid h-full gap-px @md/formats:grid-cols-2 @md/formats:grid-rows-2'>
-            {EXPORT_FORMATS.map((format) => (
-              <li
-                key={format.level}
-                className='bg-card flex gap-3 p-3.5 sm:p-4'
-              >
-                <div className='bg-muted text-foreground grid size-9 shrink-0 place-items-center rounded-lg'>
-                  <HugeiconsIcon
-                    icon={format.icon}
-                    className='size-[18px]'
-                    aria-hidden='true'
-                  />
-                </div>
-                <div className='flex min-w-0 flex-col gap-1.5'>
-                  <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                    <span className='font-medium'>{t(format.title)}</span>
-                    <span className='text-muted-foreground text-xs font-medium whitespace-nowrap tabular-nums'>
-                      {format.level.toUpperCase()} · {format.type}
-                    </span>
-                  </div>
-                  <p className='text-muted-foreground text-xs/relaxed'>
-                    {t(format.description)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+    <Field className='max-w-md'>
+      <FieldLabel htmlFor='billing-export-user'>
+        {t('Billing account')}
+      </FieldLabel>
+      <Input
+        id='billing-export-user'
+        value={selectedUser?.username ?? search}
+        autoComplete='off'
+        placeholder={t('Search by username, email, or user ID')}
+        onChange={(e) => {
+          onSelect(null)
+          setSearch(e.target.value)
+        }}
+      />
+      {selectedUser && (
+        <FieldDescription>
+          #{selectedUser.id} ·{' '}
+          {selectedUser.display_name || selectedUser.username}
+        </FieldDescription>
+      )}
+      {!selectedUser && canSearch && (
+        <div
+          aria-live='polite'
+          className='max-h-52 overflow-y-auto rounded-md border'
+        >
+          {results}
+        </div>
+      )}
+    </Field>
+  )
+}
+
+function PeriodSelector({
+  period,
+  onChange,
+  invalid,
+}: {
+  period: BillingPeriod
+  onChange: (period: BillingPeriod) => void
+  invalid: boolean
+}) {
+  const { t } = useTranslation()
+  const max = billingMonth(0)
+  return (
+    <Card className='min-w-0 gap-0 py-4'>
+      <CardContent className='flex flex-wrap items-end gap-x-4 gap-y-3 px-5'>
+        <Field className='min-w-32 flex-1 sm:max-w-48'>
+          <FieldLabel htmlFor='billing-start-month'>
+            {t('Start month')}
+          </FieldLabel>
+          <Input
+            id='billing-start-month'
+            type='month'
+            min='2000-01'
+            max={max}
+            value={period.startMonth}
+            aria-invalid={invalid}
+            aria-describedby='billing-period-help'
+            onChange={(e) =>
+              onChange({ ...period, startMonth: e.target.value })
+            }
+          />
+        </Field>
+        <Field className='min-w-32 flex-1 sm:max-w-48'>
+          <FieldLabel htmlFor='billing-end-month'>{t('End month')}</FieldLabel>
+          <Input
+            id='billing-end-month'
+            type='month'
+            min='2000-01'
+            max={max}
+            value={period.endMonth}
+            aria-invalid={invalid}
+            aria-describedby='billing-period-help'
+            onChange={(e) => onChange({ ...period, endMonth: e.target.value })}
+          />
+        </Field>
+        <div className='flex flex-wrap gap-1.5'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => onChange({ startMonth: max, endMonth: max })}
+          >
+            {t('Current billing month')}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() =>
+              onChange({
+                startMonth: billingMonth(-1),
+                endMonth: billingMonth(-1),
+              })
+            }
+          >
+            {t('Last month')}
+          </Button>
+        </div>
+        <div id='billing-period-help' className='basis-full'>
+          {invalid ? (
+            <FieldError>
+              {t('Select a billing period of up to 12 months.')}
+            </FieldError>
+          ) : (
+            <FieldDescription>
+              {t('Up to 12 months per export. Billing periods use UTC+08:00.')}
+            </FieldDescription>
+          )}
         </div>
       </CardContent>
     </Card>
   )
 }
 
-function ExportDownloads({
-  task,
-  organizationId,
-  userId,
+function ScopedStatements({
+  viewerId,
+  scope,
 }: {
-  task: BillingExport
-  organizationId: number | null
-  userId: number | null
+  viewerId: number
+  scope: BillingScope
 }) {
   const { t } = useTranslation()
-  const download = useMutation({
-    mutationFn: async (level: BillingExportLevel) => {
-      const blob = await downloadBillingExport(
-        task.task_id,
-        level,
-        organizationId,
-        userId
-      )
-      const name =
-        EXPORT_FORMATS.find((format) => format.level === level)?.name ??
-        'billing-statements.zip'
-      const objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = `OmniRouters-${task.start_month}-${task.end_month}-${task.language ?? 'en'}-${name}`
-      document.body.append(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
-    },
-    onError: (error) => {
-      toast.error(
-        t(billingExportErrorKey(error, 'Could not download the bill.'))
-      )
-    },
+  const queryClient = useQueryClient()
+  const [page, setPage] = useState(1)
+  const lastMonth = billingMonth(-1)
+  const [period, setPeriod] = useState<BillingPeriod>({
+    startMonth: lastMonth,
+    endMonth: lastMonth,
   })
+  const { startMonth, endMonth } = period
+  const complete = Boolean(startMonth && endMonth)
+  const invalid =
+    complete &&
+    (startMonth < '2000-01' ||
+      endMonth > billingMonth(0) ||
+      startMonth > endMonth ||
+      monthNumber(endMonth) - monthNumber(startMonth) >= 12)
+  function queued() {
+    setPage(1)
+    toast.success(t('Billing export queued'))
+    void queryClient.invalidateQueries({
+      queryKey: ['billing-exports', viewerId, scope],
+    })
+  }
   return (
-    <div className='flex flex-wrap items-center gap-1.5 @3xl/history:justify-end'>
-      <Button
-        size='sm'
-        aria-label={t('Download ZIP')}
-        disabled={download.isPending}
-        onClick={() => download.mutate('zip')}
-      >
-        {download.isPending && download.variables === 'zip' ? (
-          <Spinner data-icon='inline-start' />
-        ) : (
-          <HugeiconsIcon icon={ArchiveArrowDownIcon} data-icon='inline-start' />
-        )}
-        ZIP
-      </Button>
-      {EXPORT_FORMATS.map(({ level, title }) => (
-        <Button
-          key={level}
-          size='sm'
-          variant='outline'
-          aria-label={`${t('Download')} ${level.toUpperCase()} ${t(title)}`}
-          title={t(title)}
-          disabled={download.isPending}
-          onClick={() => download.mutate(level)}
-        >
-          {level.toUpperCase()}
-        </Button>
-      ))}
-    </div>
+    <>
+      <PeriodSelector period={period} onChange={setPeriod} invalid={invalid} />
+      {complete && !invalid && (
+        <StatementPreview
+          key={`${startMonth}:${endMonth}`}
+          viewerId={viewerId}
+          scope={scope}
+          period={period}
+          onQueued={queued}
+        />
+      )}
+      <ExportHistory
+        viewerId={viewerId}
+        scope={scope}
+        page={page}
+        onPageChange={setPage}
+        onQueued={queued}
+      />
+    </>
   )
 }
 
-function ExportHistory({
-  items,
+function AccountStatements({
+  viewerId,
+  username,
   organizationId,
-  userId,
+  isAdmin,
 }: {
-  items: BillingExport[]
+  viewerId: number
+  username: string
   organizationId: number | null
-  userId: number | null
+  isAdmin: boolean
 }) {
   const { t } = useTranslation()
+  const [customer, setCustomer] = useState(false)
+  const [selectedUser, setSelectedUser] = useState<BillingUser | null>(null)
+  const organization = useQuery({
+    queryKey: ['organization', viewerId, organizationId],
+    queryFn:
+      organizationId === null
+        ? skipToken
+        : () => getOrganization(organizationId),
+  })
+  const membership = organization.data?.membership
+  const canManage =
+    membership?.status === 'active' &&
+    (membership.role === 'owner' || membership.role === 'admin')
+  let scope: BillingScope | undefined
+  let scopeLabel = `${username} · #${viewerId}`
+  if (organizationId !== null) {
+    scopeLabel = `${organization.data?.organization.name || t('Organization')} · #${organizationId}`
+    if (organization.isSuccess && canManage) scope = { organizationId }
+  } else if (isAdmin && customer) {
+    scopeLabel = selectedUser
+      ? `${selectedUser.username} · #${selectedUser.id}`
+      : t('Select a billing account')
+    if (selectedUser) scope = { userId: selectedUser.id }
+  } else {
+    scope = { userId: viewerId }
+  }
   return (
-    <div className='@container/history'>
-      <div
-        className={cn(
-          HISTORY_GRID,
-          'bg-muted/50 text-muted-foreground hidden border-y py-2 text-xs font-medium @3xl/history:grid'
+    <>
+      <div className='flex flex-col items-start gap-3'>
+        <div className='flex w-full flex-wrap items-center gap-3'>
+          {isAdmin && organizationId === null && (
+            <ToggleGroup
+              variant='outline'
+              aria-label={t('Billing account')}
+              value={[customer ? 'user' : 'self']}
+              onValueChange={(value) => {
+                if (value[0] === 'self' || value[0] === 'user') {
+                  setCustomer(value[0] === 'user')
+                }
+              }}
+            >
+              <ToggleGroupItem type='button' value='self'>
+                {t('My statements')}
+              </ToggleGroupItem>
+              <ToggleGroupItem type='button' value='user'>
+                {t('Look up a user')}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
+          {scope && <Badge variant='outline'>{scopeLabel}</Badge>}
+        </div>
+        {isAdmin && customer && organizationId === null && (
+          <BillingUserPicker
+            viewerId={viewerId}
+            selectedUser={selectedUser}
+            onSelect={setSelectedUser}
+          />
         )}
-      >
-        <span>{t('Billing period')}</span>
-        <span>{t('Export language')}</span>
-        <span>{t('Status')}</span>
-        <span>{t('Created')}</span>
-        <span className='text-right'>{t('Downloads')}</span>
       </div>
-      <ul className='divide-y border-t @3xl/history:border-t-0'>
-        {items.map((item) => {
-          const status = STATUS[item.status]
-          const language = item.language === 'zh' ? 'zh' : 'en'
-          return (
-            <li key={item.task_id} className={cn(HISTORY_GRID, 'py-3.5')}>
-              <div className='font-medium whitespace-nowrap tabular-nums'>
-                <time dateTime={item.start_month}>{item.start_month}</time>
-                {item.start_month !== item.end_month && (
-                  <>
-                    {' – '}
-                    <time dateTime={item.end_month}>{item.end_month}</time>
-                  </>
-                )}
-              </div>
-              <div className='text-muted-foreground col-start-1 row-start-2 text-xs @3xl/history:col-start-auto @3xl/history:row-start-auto @3xl/history:text-sm'>
-                <span lang={language === 'zh' ? 'zh-CN' : 'en'}>
-                  {EXPORT_LANGUAGES[language]}
-                </span>
-              </div>
-              <div className='col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 @3xl/history:col-start-auto @3xl/history:row-start-auto @3xl/history:justify-start'>
-                <StatusBadge
-                  type='text'
-                  variant={status.variant}
-                  showDot
-                  copyable={false}
-                  label={t(status.label)}
-                />
-              </div>
-              <div className='text-muted-foreground col-span-2 flex flex-col gap-0.5 text-xs tabular-nums @3xl/history:col-span-1'>
-                <span>
-                  <span className='@3xl/history:sr-only'>
-                    {t('Created')} ·{' '}
-                  </span>
-                  <time
-                    dateTime={new Date(item.created_at * 1000).toISOString()}
-                  >
-                    {formatTimestampToDate(item.created_at)}
-                  </time>
-                </span>
-                {item.status === 'succeeded' && item.expires_at > 0 && (
-                  <span>
-                    {t('Available until {{date}}', {
-                      date: formatTimestampToDate(item.expires_at),
-                    })}
-                  </span>
-                )}
-              </div>
-              {item.status === 'succeeded' && (
-                <div className='col-span-2 @3xl/history:col-span-1'>
-                  <ExportDownloads
-                    task={item}
-                    organizationId={organizationId}
-                    userId={userId}
-                  />
-                </div>
-              )}
-              {item.status === 'failed' && (
-                <p className='text-destructive col-span-2 text-xs @3xl/history:col-span-1 @3xl/history:text-right'>
-                  {t(
-                    billingExportErrorKey(
-                      item.error,
-                      'Could not generate the bill.'
-                    )
-                  )}
-                </p>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
+      {organizationId !== null && organization.isPending && (
+        <Skeleton aria-label={t('Loading...')} className='h-20' />
+      )}
+      {organizationId !== null && organization.isError && (
+        <Alert>
+          <AlertTitle>{t('Could not load the organization.')}</AlertTitle>
+          <AlertDescription>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => void organization.refetch()}
+            >
+              {t('Retry')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {organizationId !== null && organization.isSuccess && !canManage && (
+        <Alert>
+          <AlertTitle>{scopeLabel}</AlertTitle>
+          <AlertDescription>
+            {t(
+              'Only organization owners and managers can view these statements.'
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {scope && (
+        <ScopedStatements
+          key={
+            scope.organizationId
+              ? `org-${scope.organizationId}`
+              : `user-${scope.userId}`
+          }
+          viewerId={viewerId}
+          scope={scope}
+        />
+      )}
+    </>
   )
 }
 
 export function BillingExports() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const user = useAuthStore((state) => state.auth.user)
   const isAdmin = useIsAdmin()
   const organizationId = useActiveOrganizationId()
-  const queryClient = useQueryClient()
-  const [selectedUser, setSelectedUser] = useState<User | null>(null)
-  const [userSearch, setUserSearch] = useState('')
-  const currentMonth = billingMonth(0)
-  const [startMonth, setStartMonth] = useState(() => billingMonth(-1))
-  const [endMonth, setEndMonth] = useState(() => billingMonth(-1))
-  const [language, setLanguage] = useState<BillingExportLanguage>(() =>
-    i18n.resolvedLanguage?.toLowerCase().startsWith('zh') ? 'zh' : 'en'
-  )
-  const userSearchQuery = useQuery({
-    queryKey: ['billing-export-users', userSearch],
-    enabled: isAdmin && userSearch.trim().length >= 2,
-    queryFn: async () => {
-      const result = await searchUsers({
-        keyword: userSearch.trim(),
-        p: 1,
-        page_size: 10,
-      })
-      return result.success ? (result.data?.items ?? []) : []
-    },
-  })
-  const targetUserId = isAdmin && !organizationId ? selectedUser?.id : undefined
-  const invalidPeriod =
-    Boolean(startMonth && endMonth) &&
-    (startMonth > endMonth ||
-      monthNumber(endMonth) - monthNumber(startMonth) >= 12)
-  const exportsQuery = useQuery({
-    queryKey: ['billing-exports', organizationId, targetUserId],
-    queryFn: () => listBillingExports(organizationId, targetUserId),
-    refetchInterval: (query) =>
-      query.state.data?.some(
-        (item) => item.status === 'pending' || item.status === 'running'
-      )
-        ? 5000
-        : false,
-  })
-  const createMutation = useMutation({
-    mutationFn: createBillingExport,
-    onSuccess: async (_data, filters) => {
-      toast.success(t('Billing export queued'))
-      await queryClient.invalidateQueries({
-        queryKey: [
-          'billing-exports',
-          filters.organizationId,
-          filters.userId ?? undefined,
-        ],
-      })
-    },
-    onError: (error) => {
-      toast.error(
-        t(billingExportErrorKey(error, 'Could not generate the bill.'))
-      )
-    },
-  })
-  const items = exportsQuery.data ?? []
-  let exportContent
-  if (exportsQuery.isPending) {
-    exportContent = (
-      <div
-        role='status'
-        aria-label={t('Loading...')}
-        className='grid gap-3 border-t p-5'
-      >
-        <Skeleton className='h-9 w-full' />
-        <Skeleton className='h-9 w-full' />
-      </div>
-    )
-  } else if (exportsQuery.isError || items.length === 0) {
-    exportContent = (
-      <Empty className='border-t border-solid'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <HugeiconsIcon
-              icon={exportsQuery.isError ? AlertCircleIcon : HistoryIcon}
-            />
-          </EmptyMedia>
-          <EmptyTitle>
-            {exportsQuery.isError
-              ? t('Failed to load billing exports')
-              : t('No billing exports yet')}
-          </EmptyTitle>
-          {exportsQuery.isError && (
-            <EmptyDescription>
-              {t(
-                billingExportErrorKey(
-                  exportsQuery.error,
-                  'Please try again later.'
-                )
-              )}
-            </EmptyDescription>
-          )}
-        </EmptyHeader>
-      </Empty>
-    )
-  } else {
-    exportContent = (
-      <ExportHistory
-        items={items}
-        organizationId={organizationId}
-        userId={targetUserId ?? null}
-      />
-    )
-  }
-  const billingScopeLabel = organizationId
-    ? t('Organization')
-    : (selectedUser?.username ??
-      (isAdmin ? t('Select a billing account') : t('Personal space')))
-
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>
@@ -470,230 +406,16 @@ export function BillingExports() {
         {t('Review charges, usage, and refunds for a selected billing period.')}
       </SectionPageLayout.Description>
       <SectionPageLayout.Content>
-        <div className='@container mx-auto flex max-w-[90rem] flex-col gap-4 px-px pb-1 sm:gap-5'>
-          <div className='grid items-stretch gap-4 sm:gap-5 @4xl:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]'>
-            <Card className='min-w-0'>
-              <CardHeader className='gap-2 px-5'>
-                <CardTitle>
-                  <h3>{t('New export')}</h3>
-                </CardTitle>
-                <CardAction>
-                  <Badge variant='outline'>{billingScopeLabel}</Badge>
-                </CardAction>
-              </CardHeader>
-              <CardContent className='px-5'>
-                {isAdmin && !organizationId && (
-                  <Field className='mb-4'>
-                    <FieldLabel htmlFor='billing-export-user'>
-                      {t('Billing account')}
-                    </FieldLabel>
-                    <Input
-                      id='billing-export-user'
-                      value={selectedUser?.username ?? userSearch}
-                      placeholder={t('Search users by username or email')}
-                      onChange={(event) => {
-                        setSelectedUser(null)
-                        setUserSearch(event.target.value)
-                      }}
-                      autoComplete='off'
-                    />
-                    {userSearch.trim().length >= 2 && !selectedUser && (
-                      <ul className='max-h-52 overflow-y-auto rounded-md border'>
-                        {(userSearchQuery.data ?? []).map((user) => (
-                          <li key={user.id}>
-                            <button
-                              type='button'
-                              className='hover:bg-muted flex w-full flex-col items-start px-3 py-2 text-left text-sm'
-                              onClick={() => {
-                                setSelectedUser(user)
-                                setUserSearch('')
-                              }}
-                            >
-                              <span className='font-medium'>
-                                {user.username}
-                              </span>
-                              <span className='text-muted-foreground text-xs'>
-                                {user.display_name ||
-                                  user.email ||
-                                  `#${user.id}`}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                        {!userSearchQuery.isFetching &&
-                          userSearchQuery.data?.length === 0 && (
-                            <li className='text-muted-foreground px-3 py-2 text-sm'>
-                              {t('No users found')}
-                            </li>
-                          )}
-                      </ul>
-                    )}
-                  </Field>
-                )}
-                <form
-                  className='flex flex-col gap-4'
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    if (!startMonth || !endMonth || invalidPeriod) {
-                      return
-                    }
-                    if (isAdmin && !organizationId && !selectedUser) {
-                      toast.error(t('Select a billing account.'))
-                      return
-                    }
-                    createMutation.mutate({
-                      startMonth,
-                      endMonth,
-                      language,
-                      organizationId,
-                      userId: targetUserId ?? null,
-                    })
-                  }}
-                >
-                  <FieldGroup className='gap-4'>
-                    <div className='grid grid-cols-2 gap-3'>
-                      <Field data-invalid={invalidPeriod}>
-                        <FieldLabel htmlFor='billing-start-month'>
-                          {t('Start month')}
-                        </FieldLabel>
-                        <Input
-                          id='billing-start-month'
-                          type='month'
-                          min='2000-01'
-                          max={currentMonth}
-                          value={startMonth}
-                          onChange={(event) =>
-                            setStartMonth(event.target.value)
-                          }
-                          aria-invalid={invalidPeriod}
-                          aria-describedby='billing-period-info'
-                          required
-                        />
-                      </Field>
-                      <Field data-invalid={invalidPeriod}>
-                        <FieldLabel htmlFor='billing-end-month'>
-                          {t('End month')}
-                        </FieldLabel>
-                        <Input
-                          id='billing-end-month'
-                          type='month'
-                          min='2000-01'
-                          max={currentMonth}
-                          value={endMonth}
-                          onChange={(event) => setEndMonth(event.target.value)}
-                          aria-invalid={invalidPeriod}
-                          aria-describedby='billing-period-info'
-                          required
-                        />
-                      </Field>
-                      <div id='billing-period-info' className='col-span-2'>
-                        {invalidPeriod ? (
-                          <FieldError>
-                            {t('Select a billing period of up to 12 months.')}
-                          </FieldError>
-                        ) : (
-                          <FieldDescription>
-                            {t(
-                              'Up to 12 months per export. Billing periods use UTC+08:00.'
-                            )}
-                          </FieldDescription>
-                        )}
-                      </div>
-                    </div>
-                    <Field
-                      orientation='horizontal'
-                      className='flex-wrap justify-between'
-                    >
-                      <FieldTitle id='billing-export-language'>
-                        {t('Export language')}
-                      </FieldTitle>
-                      <ToggleGroup
-                        aria-labelledby='billing-export-language'
-                        variant='outline'
-                        value={[language]}
-                        onValueChange={(value) => {
-                          const nextLanguage = value[0]
-                          if (nextLanguage === 'zh' || nextLanguage === 'en') {
-                            setLanguage(nextLanguage)
-                          }
-                        }}
-                      >
-                        <ToggleGroupItem
-                          value='zh'
-                          type='button'
-                          lang='zh-CN'
-                          className='text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:text-primary-foreground min-w-20'
-                        >
-                          {EXPORT_LANGUAGES.zh}
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                          value='en'
-                          type='button'
-                          lang='en'
-                          className='text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:text-primary-foreground min-w-20'
-                        >
-                          {EXPORT_LANGUAGES.en}
-                        </ToggleGroupItem>
-                      </ToggleGroup>
-                    </Field>
-                  </FieldGroup>
-                  <Button
-                    type='submit'
-                    size='lg'
-                    className='w-full sm:w-auto sm:self-start'
-                    disabled={
-                      !startMonth ||
-                      !endMonth ||
-                      invalidPeriod ||
-                      createMutation.isPending
-                    }
-                  >
-                    {createMutation.isPending ? (
-                      <Spinner data-icon='inline-start' />
-                    ) : (
-                      <HugeiconsIcon
-                        icon={FileAddIcon}
-                        data-icon='inline-start'
-                      />
-                    )}
-                    {t('Generate billing')}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-            <ExportFormats />
-          </div>
-
-          <Card className='gap-3.5 pb-0'>
-            <CardHeader className='px-5'>
-              <CardTitle>
-                <h3>{t('Recent exports')}</h3>
-              </CardTitle>
-              <CardDescription className='flex items-start gap-1.5'>
-                <HugeiconsIcon
-                  icon={Clock01Icon}
-                  className='mt-0.5 size-4 shrink-0'
-                  aria-hidden='true'
-                />
-                {t('Files are available for 7 days.')}
-              </CardDescription>
-              <CardAction>
-                <Button
-                  variant='outline'
-                  onClick={() => void exportsQuery.refetch()}
-                  disabled={exportsQuery.isFetching}
-                >
-                  <HugeiconsIcon
-                    icon={RefreshIcon}
-                    data-icon='inline-start'
-                    className={cn(exportsQuery.isFetching && 'animate-spin')}
-                  />
-                  {t('Refresh')}
-                </Button>
-              </CardAction>
-            </CardHeader>
-            {exportContent}
-          </Card>
+        <div className='mx-auto flex max-w-[90rem] flex-col gap-4 px-px pb-1 sm:gap-5'>
+          {user && (
+            <AccountStatements
+              key={`${user.id}:${organizationId}:${isAdmin}`}
+              viewerId={user.id}
+              username={user.username}
+              organizationId={organizationId}
+              isAdmin={isAdmin}
+            />
+          )}
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -54,10 +56,19 @@ func EnqueueBillingExport(ctx context.Context, scope model.BillingExport) error 
 	default:
 		return ErrBillingExportLanguage
 	}
-	if _, _, err := billingExportPeriod(scope.StartMonth, scope.EndMonth, time.Now()); err != nil {
+	now := time.Now()
+	if scope.AsOf == 0 {
+		scope.AsOf = now.Unix()
+	}
+	if scope.AsOf > now.Unix() {
+		return ErrBillingExportPeriod
+	}
+	if _, _, err := billingExportPeriod(scope.StartMonth, scope.EndMonth, time.Unix(scope.AsOf, 0)); err != nil {
 		return err
 	}
-	scope.Display = billingExportDisplaySnapshot()
+	if scope.Display.Mode == "" {
+		scope.Display = billingExportDisplaySnapshot()
+	}
 	if err := model.CreateBillingExport(ctx, scope); err != nil {
 		return err
 	}
@@ -83,7 +94,7 @@ func runBillingExport(ctx context.Context, taskID, runnerID string) error {
 	if err != nil {
 		return err
 	}
-	if scope.RequestedBy != scope.UserID {
+	if scope.RequestedBy != 0 && scope.RequestedBy != scope.UserID {
 		if err := AuthorizeBillingExportUser(scope.RequestedBy, scope.UserID); err != nil {
 			return err
 		}
@@ -136,7 +147,7 @@ func AuthorizeBillingExportUser(viewerID, targetUserID int) error {
 		return ErrBillingExportPermission
 	}
 	viewer, err := model.GetUserById(viewerID, false)
-	if err != nil || viewer.Role < common.RoleAdminUser {
+	if err != nil || viewer.Status != common.UserStatusEnabled || viewer.Role < common.RoleAdminUser {
 		return ErrBillingExportPermission
 	}
 	_, err = model.GetUserById(targetUserID, false)
@@ -167,7 +178,7 @@ func loadBillingStatement(ctx context.Context, scope model.BillingExport) (bille
 		StartMonth:     scope.StartMonth,
 		EndMonth:       scope.EndMonth,
 		Language:       scope.EffectiveLanguage(),
-		AsOf:           time.Unix(scope.CreatedAt, 0),
+		AsOf:           time.Unix(scope.Cutoff(), 0),
 		Organization:   scope.OrganizationID > 0,
 		DisplayUnit:    display.unit,
 		CurrencySymbol: display.symbol,
@@ -191,9 +202,6 @@ func loadBillingStatement(ctx context.Context, scope model.BillingExport) (bille
 	data, err := model.LoadBillingExportData(ctx, scope, start.Unix(), end.Unix())
 	if err != nil {
 		return statement, err
-	}
-	if len(data.Payments)+len(data.Subscriptions)+len(data.Funding)+len(data.Transfers) > model.BillingExportRowLimit {
-		return statement, model.ErrBillingExportTooManyRows
 	}
 	statement.Events = billingFundingEvents(scope, display, data)
 	usage := billingUsageAccumulator{indexes: make(map[billingUsageGroup]int)}
@@ -252,19 +260,41 @@ func normalizeBillingEvents(ctx context.Context, scope model.BillingExport, disp
 }
 
 func billingFundingEvents(scope model.BillingExport, display billingQuotaDisplay, data model.BillingExportData) []billexport.Event {
-	events := make([]billexport.Event, 0, len(data.Payments)+len(data.Subscriptions)+len(data.Funding)+len(data.Transfers))
+	events := make([]billexport.Event, 0, data.RowCount())
 	for _, payment := range data.Payments {
-		events = append(events, paymentEvent(payment.CompleteTime, payment.UserId, "wallet_topup"))
+		event := billexport.Event{PostedAt: payment.PostedAt, UserID: payment.UserID, Reference: payment.TradeNo,
+			Kind: billexport.Payment, Source: "wallet_topup", Unit: billexport.UnverifiedCurrency}
+		if payment.AmountFen > 0 {
+			event.Unit, event.Amount = billexport.UnitCNY, decimal.New(payment.AmountFen, -2)
+		}
+		events = append(events, event)
+	}
+	for _, refund := range data.PaymentRefunds {
+		events = append(events, billexport.Event{PostedAt: refund.PostedAt, UserID: refund.UserID, Reference: refund.TradeNo,
+			Kind: billexport.PaymentRefund, Source: "wallet_topup", Unit: billexport.UnitCNY, Amount: decimal.New(refund.AmountFen, -2).Neg()})
 	}
 	for _, order := range data.Subscriptions {
-		events = append(events, paymentEvent(order.CompleteTime, order.UserId, "subscription_order"))
+		event := billexport.Event{PostedAt: order.PostedAt, UserID: order.UserID, Reference: order.TradeNo,
+			Kind: billexport.Payment, Source: "subscription_order", Unit: billexport.UnverifiedCurrency}
+		if order.WalletCharge != nil {
+			event.Kind = billexport.WalletPurchase
+			if raw, ok := strings.CutPrefix(*order.WalletCharge, "charged_quota="); ok {
+				// The order writer stores the actual wallet debit as an unsigned decimal
+				// integer, including zero for a free plan.
+				quota, err := strconv.ParseUint(raw, 10, 64)
+				if err == nil && quota <= common.MaxWalletQuota {
+					event.Unit, event.Amount = display.unit, display.amount(int64(quota))
+				}
+			}
+		}
+		events = append(events, event)
 	}
 	for _, entry := range data.Funding {
 		kind := billexport.Funding
 		if entry.Kind == model.FundingAdjustment {
 			kind = billexport.Adjustment
 		}
-		event := billexport.Event{PostedAt: entry.CreatedAt, UserID: entry.UserId, Kind: kind, Source: "wallet_" + entry.Kind, Unit: display.unit, Amount: display.amount(entry.Amount)}
+		event := billexport.Event{PostedAt: entry.CreatedAt, UserID: entry.UserId, Reference: entry.Reference, Kind: kind, Source: "wallet_" + entry.Kind, Unit: display.unit, Amount: display.amount(entry.Amount)}
 		events = append(events, event)
 	}
 	for _, entry := range data.Transfers {
@@ -315,12 +345,6 @@ func billingUsageEvents(scope model.BillingExport, display billingQuotaDisplay, 
 		}
 	}
 	return events
-}
-
-func paymentEvent(postedAt int64, userID int, source string) billexport.Event {
-	// Historical orders lack a currency snapshot. The account summary counts
-	// the orders but cannot add their recorded amounts across currencies.
-	return billexport.Event{PostedAt: postedAt, UserID: userID, Kind: billexport.Payment, Source: source, Unit: billexport.UnverifiedCurrency}
 }
 
 func logBillingEvent(scope model.BillingExport, display billingQuotaDisplay, log model.Log, other billingExportLogOther, task model.Task, mode string) billexport.Event {

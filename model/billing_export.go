@@ -27,6 +27,7 @@ type BillingExport struct {
 	Language       string               `json:"language" gorm:"size:2;not null;default:en"`
 	Display        BillingExportDisplay `json:"-" gorm:"embedded;embeddedPrefix:display_"`
 	CreatedAt      int64                `json:"created_at" gorm:"index:idx_billing_export_owner,priority:3"`
+	AsOf           int64                `json:"as_of" gorm:"not null;default:0"`
 	ExpiresAt      int64                `json:"expires_at" gorm:"index;not null"`
 	Archive        []byte               `json:"-"`
 }
@@ -41,8 +42,17 @@ type BillingExportDisplay struct {
 
 type BillingExportItem struct {
 	BillingExport
-	Status SystemTaskStatus `json:"status"`
-	Error  string           `json:"error,omitempty"`
+	Status  SystemTaskStatus `json:"status"`
+	Error   string           `json:"error,omitempty"`
+	Expired bool             `json:"expired" gorm:"-"`
+}
+
+// Cutoff is the original statement boundary, including for jobs predating AsOf.
+func (report BillingExport) Cutoff() int64 {
+	if report.AsOf > 0 {
+		return report.AsOf
+	}
+	return report.CreatedAt
 }
 
 func (report BillingExport) EffectiveLanguage() string {
@@ -63,6 +73,7 @@ func CreateBillingExport(ctx context.Context, report BillingExport) error {
 		}
 		report.TaskID = task.TaskID
 		report.CreatedAt = task.CreatedAt
+		report.AsOf = report.Cutoff()
 		report.ExpiresAt = task.CreatedAt + int64(BillingExportRetention/time.Second)
 		return tx.Create(&report).Error
 	})
@@ -76,16 +87,27 @@ func CreateBillingExport(ctx context.Context, report BillingExport) error {
 }
 
 func ListBillingExports(ctx context.Context, userID, organizationID int, now int64) ([]BillingExportItem, error) {
+	items, _, err := ListBillingExportsPage(ctx, userID, organizationID, now, 0, 30)
+	return items, err
+}
+
+func ListBillingExportsPage(ctx context.Context, userID, organizationID int, now int64, offset, limit int) ([]BillingExportItem, int64, error) {
 	items := make([]BillingExportItem, 0)
-	err := DB.WithContext(ctx).Model(&BillingExport{}).
-		Select("billing_exports.task_id, billing_exports.start_month, billing_exports.end_month, billing_exports.language, billing_exports.created_at, billing_exports.expires_at, system_tasks.status, system_tasks.error").
+	query := DB.WithContext(ctx).Model(&BillingExport{}).
 		Joins("JOIN system_tasks ON system_tasks.task_id = billing_exports.task_id").
-		Where("billing_exports.user_id = ? AND billing_exports.organization_id = ? AND billing_exports.expires_at > ?", userID, organizationID, now).
-		Order("billing_exports.created_at DESC, billing_exports.task_id DESC").Limit(30).Scan(&items).Error
+		Where("billing_exports.user_id = ? AND billing_exports.organization_id = ?", userID, organizationID)
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err := query.Select("billing_exports.task_id, billing_exports.start_month, billing_exports.end_month, billing_exports.language, billing_exports.created_at, billing_exports.as_of, billing_exports.expires_at, system_tasks.status, system_tasks.error").
+		Order("billing_exports.created_at DESC, billing_exports.task_id DESC").Offset(offset).Limit(limit).Scan(&items).Error
 	for i := range items {
 		items[i].Language = items[i].EffectiveLanguage()
+		items[i].AsOf = items[i].Cutoff()
+		items[i].Expired = items[i].ExpiresAt <= now
 	}
-	return items, err
+	return items, total, err
 }
 
 func GetBillingExport(ctx context.Context, taskID string) (BillingExport, error) {
@@ -120,16 +142,17 @@ func FinishBillingExport(ctx context.Context, taskID, runnerID string, archive [
 }
 
 func DeleteExpiredBillingExports(ctx context.Context, now int64) error {
-	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	// Keep the lightweight report and task metadata for history and regeneration.
+	db := DB.WithContext(ctx)
+	for {
 		var ids []string
-		if err := tx.Model(&BillingExport{}).Where("expires_at <= ?", now).Limit(200).Pluck("task_id", &ids).Error; err != nil || len(ids) == 0 {
+		if err := db.Model(&BillingExport{}).Where("expires_at <= ? AND archive IS NOT NULL", now).
+			Limit(200).Pluck("task_id", &ids).Error; err != nil || len(ids) == 0 {
 			return err
 		}
-		// Leave live job metadata available to the runner until it finishes.
-		if err := tx.Where("task_id IN ? AND status IN ?", ids, []SystemTaskStatus{SystemTaskStatusSucceeded, SystemTaskStatusFailed}).Delete(&SystemTask{}).Error; err != nil {
+		if err := db.Model(&BillingExport{}).Where("task_id IN ? AND expires_at <= ?", ids, now).
+			UpdateColumn("archive", nil).Error; err != nil {
 			return err
 		}
-		remaining := tx.Model(&SystemTask{}).Select("task_id").Where("task_id IN ?", ids)
-		return tx.Where("task_id IN ? AND task_id NOT IN (?)", ids, remaining).Delete(&BillingExport{}).Error
-	})
+	}
 }

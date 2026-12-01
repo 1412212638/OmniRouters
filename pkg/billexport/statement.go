@@ -18,6 +18,8 @@ var Timezone = time.FixedZone("UTC+08:00", 8*60*60)
 
 const (
 	Payment            = "payment"
+	PaymentRefund      = "payment_refund"
+	WalletPurchase     = "wallet_purchase"
 	Funding            = "funding"
 	Adjustment         = "adjustment"
 	Charge             = "charge"
@@ -39,7 +41,7 @@ type Event struct {
 	Kind, Source, Unit                                           string
 	Model, KeyName                                               string
 	UserID, KeyID                                                int
-	TaskID                                                       string
+	TaskID, Reference                                            string
 	Amount                                                       decimal.Decimal
 	Original                                                     *decimal.Decimal
 	RecordedSavings                                              *decimal.Decimal
@@ -100,10 +102,12 @@ func postedDate(timestamp int64) string {
 }
 
 type totals struct {
-	payments, funding, adjustments, charges, refunds             decimal.Decimal
+	categories                                                   uint8
+	payments, paymentRefunds, funding, walletPurchases           decimal.Decimal
+	adjustments, charges, refunds                                decimal.Decimal
 	requests                                                     int
 	records                                                      int
-	unverifiedPayments                                           int
+	unverifiedPayments, unverifiedPurchases                      int
 	unconfirmedUsage                                             int
 	inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens int64
 	firstUsage, lastUsage, lastUsageEnd, latestPosting           int64
@@ -112,13 +116,25 @@ type totals struct {
 	hasSavings                                                   bool
 }
 
+func (total *totals) has(category billingCategory) bool { return total.categories&(1<<category) != 0 }
+
 func (total *totals) add(event Event) {
+	total.categories |= 1 << eventCategory(event.Kind)
 	switch event.Kind {
 	case Payment:
 		if event.Unit == UnverifiedCurrency {
 			total.unverifiedPayments += event.RecordCount()
 		} else {
 			total.payments = total.payments.Add(event.Amount)
+		}
+	case PaymentRefund:
+		// Payment refunds are posted as negative amounts in the receipt currency.
+		total.paymentRefunds = total.paymentRefunds.Sub(event.Amount)
+	case WalletPurchase:
+		if event.Unit == UnverifiedCurrency {
+			total.unverifiedPurchases += event.RecordCount()
+		} else {
+			total.walletPurchases = total.walletPurchases.Add(event.Amount)
 		}
 	case Funding:
 		total.funding = total.funding.Add(event.Amount)
@@ -128,7 +144,7 @@ func (total *totals) add(event Event) {
 		total.refunds = total.refunds.Sub(event.Amount)
 	case UnconfirmedUsage:
 		total.unconfirmedUsage += event.RecordCount()
-	default:
+	case Charge, Precharge, AdditionalCharge:
 		total.charges = total.charges.Add(event.Amount)
 	}
 	total.requests += event.Requests

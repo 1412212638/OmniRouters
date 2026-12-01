@@ -20,14 +20,13 @@ import (
 
 func billingExportScope(c *gin.Context, requestedUserID int) (model.BillingExport, bool) {
 	viewerID := c.GetInt("id")
-	scope := model.BillingExport{UserID: viewerID}
+	scope := model.BillingExport{UserID: viewerID, RequestedBy: viewerID}
 	if requestedUserID > 0 && requestedUserID != viewerID {
 		if service.AuthorizeBillingExportUser(viewerID, requestedUserID) != nil {
 			c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "admin_required"})
 			return scope, false
 		}
 		scope.UserID = requestedUserID
-		scope.RequestedBy = viewerID
 	}
 	if id := c.Query("organization_id"); id != "" {
 		var err error
@@ -58,12 +57,27 @@ func ListBillingExports(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reports, err := model.ListBillingExports(c.Request.Context(), scope.UserID, scope.OrganizationID, time.Now().Unix())
+	if !c.Request.URL.Query().Has("p") && !c.Request.URL.Query().Has("page_size") {
+		reports, err := model.ListBillingExports(c.Request.Context(), scope.UserID, scope.OrganizationID, time.Now().Unix())
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		common.ApiSuccess(c, reports)
+		return
+	}
+	page, ok := billingHistoryPage(c)
+	if !ok {
+		return
+	}
+	items, total, err := model.ListBillingExportsPage(c.Request.Context(), scope.UserID, scope.OrganizationID, time.Now().Unix(), page.GetStartIdx(), page.PageSize)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, reports)
+	page.SetItems(items)
+	page.SetTotal(int(total))
+	common.ApiSuccess(c, page)
 }
 
 func CreateBillingExport(c *gin.Context) {
@@ -73,6 +87,8 @@ func CreateBillingExport(c *gin.Context) {
 		Language       string `json:"language"`
 		OrganizationID int    `json:"organization_id"`
 		UserID         int    `json:"user_id"`
+		AsOf           int64  `json:"as_of"`
+		Snapshot       string `json:"snapshot"`
 	}
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid_period"})
@@ -86,8 +102,9 @@ func CreateBillingExport(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if request.UserID == 0 || request.UserID == c.GetInt("id") {
-		scope.RequestedBy = scope.UserID
+	if request.OrganizationID < 0 || (scope.OrganizationID > 0 && request.OrganizationID > 0 && scope.OrganizationID != request.OrganizationID) {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid_scope"})
+		return
 	}
 	if request.OrganizationID > 0 && request.OrganizationID != scope.OrganizationID {
 		if request.UserID > 0 && request.UserID != c.GetInt("id") {
@@ -102,17 +119,37 @@ func CreateBillingExport(c *gin.Context) {
 	}
 	scope.StartMonth, scope.EndMonth = request.StartMonth, request.EndMonth
 	scope.Language = request.Language
-	switch err := service.EnqueueBillingExport(c.Request.Context(), scope); {
+	if request.AsOf != 0 || request.Snapshot != "" {
+		if err := service.RestoreBillingPreview(&scope, request.AsOf, request.Snapshot); err != nil {
+			billingExportError(c, err)
+			return
+		}
+	}
+	enqueueBillingExport(c, scope)
+}
+
+func enqueueBillingExport(c *gin.Context, scope model.BillingExport) {
+	if err := service.EnqueueBillingExport(c.Request.Context(), scope); err != nil {
+		billingExportError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
+}
+
+func billingExportError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrBillingPreviewSnapshot):
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid_snapshot"})
+	case errors.Is(err, model.ErrBillingExportTooManyRows):
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"success": false, "message": "limit_exceeded"})
 	case errors.Is(err, service.ErrBillingExportLanguage):
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid_language"})
 	case errors.Is(err, service.ErrBillingExportPeriod):
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid_period"})
 	case errors.Is(err, model.ErrBillingExportAlreadyQueued):
 		c.JSON(http.StatusConflict, gin.H{"success": false, "message": "already_queued"})
-	case err != nil:
-		common.ApiError(c, err)
 	default:
-		common.ApiSuccess(c, nil)
+		common.ApiError(c, err)
 	}
 }
 
@@ -151,7 +188,11 @@ func DownloadBillingExport(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	filename := fmt.Sprintf("OmniRouters-%s-%s-%s", report.StartMonth, report.EndMonth, name)
+	owner := fmt.Sprintf("user-%d", report.UserID)
+	if report.OrganizationID > 0 {
+		owner = fmt.Sprintf("org-%d", report.OrganizationID)
+	}
+	filename := fmt.Sprintf("OmniRouters-%s-%s-%s-%s-%s", owner, report.StartMonth, report.EndMonth, report.EffectiveLanguage(), name)
 	c.Header("Cache-Control", "private, no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Language", report.EffectiveLanguage())

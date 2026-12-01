@@ -128,11 +128,11 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 
 2026-11-26 核对[火山方舟 Chat API](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)与[火山适配器](../../relay/channel/volcengine/adaptor.go)。普通火山路径将 `/v1/messages` 转发为 Chat Completions，现在会保留 `stream_options.include_usage=true` 来请求上游在流尾提供用量。特殊 Base URL 按原生 Messages 处理。共享 OpenAI 流处理器在上游省略 usage 时，从实际收到的文本和工具调用估算输出，工具调用估算计入总量。缓存读取和写入的准确值依赖上游实报。[请求](../../relay/channel/volcengine/adaptor_test.go)和[流响应](../../relay/channel/openai/claude_stream_test.go)定向回归已通过。渠道 1 使用的具体分支、可能存在的空或部分 usage 对象、以及修复后的线上表现仍待复测。
 
-账单导出中心按选择的账期和文件语言异步生成个人或组织账单，支持简体中文和英文，旧任务默认英文。导出包包含 L0 PDF、L1 XLSX 汇总、L2 资源汇总 CSV 和 L3 模型账单明细 CSV，并保留七天。导出只读取已授权范围内的账务记录。单次导出最多覆盖 12 个月，财务流水与压缩归档仍有上限。用量日志分批读取并按日和报表维度汇总，25,000 条上限作用于聚合组，不再按请求条数限制。L3 按所选账期、模型和计费单位汇总，逐次请求可在使用日志查看。2026-11-25 已用本地 Go 1.26.10 和模拟 SQLite 数据核对[导出服务](../../service/billing_export.go)、[日志读取](../../model/billing_export_data.go)和[导出渲染](../../pkg/billexport/csv_rows.go)。生产数据库和亿级记录耗时尚未验证。
+对账中心按北京时间（UTC+8）的自然月核对个人或组织账务，单次最多 12 个月。按日、按模型的明细沿用同一账户和入账时间范围，可进入使用日志。组织成员月度额度在每月 1 日 UTC 00:00（北京时间 08:00）重置。管理员可查看自己的账单，或按用户名、邮箱和精确用户 ID 代查个人账单。组织账单仅限成员状态有效的组织所有者或管理员。2026-12-01 核对[账单接口](../../controller/billing_reconciliation.go)、[日志范围](../../model/billing_export_usage_logs.go)、[默认对账页](../../web/default/src/features/billing-exports/index.tsx)和[组织额度月份](../../model/organization.go)。
 
-账单导出取提交时的全站显示模式、汇率和额度基数。USD、人民币、自定义货币的换算与钱包一致，实际订阅 Tokens 保持原单位，旧版原始额度模式单列。历史订单的币种缺失时按笔数列示。L1 分开列示用量、钱包入账调整和订单，L2 按入账月份汇总，L3 按模型列示计费用量、扣费、退款及净消耗。2026-11-25 已用模拟 SQLite 账目核对三种货币模式和跨级净消耗，见[导出显示口径](../../service/billing_export_display.go)、[汇总账单](../../pkg/billexport/xlsx.go)和[CSV 账单](../../pkg/billexport/csv_rows.go)。
+个人人民币充值实付读取归属该用户及订单的已核实付款记录，以付款时间入账。钱包到账取资金流水，可按商户订单号在同一行核对实付与到账。支付退款按每次登记的时间、金额单列。余额购买订阅读取订单生成时保存的实扣额度。缺少凭证的旧订单仅列待核实笔数。钱包展示金额按账单的额度基数和汇率换算，其他币种、订阅 Tokens 和原始额度分别汇总。2026-12-01 已以 SQLite 回归核对活动充值、跨月退款及余额购买订阅。见[账单取数](../../model/billing_export_data.go)、[资金回归](../../service/billing_export_funds_test.go)和[总览与流水](../../pkg/billexport/overview.go)。
 
-管理员可在默认前端账单导出页搜索并选择用户，个人账单历史、生成和下载均以该用户为范围。任务记录同时保存发起管理员 ID，后台执行时重新验证管理员身份。组织账单仍按组织所有者或管理员权限校验。2026-11-25 已核对[控制器](../../controller/billing_export.go)、[任务授权](../../service/billing_export.go)和[账单导出页](../../web/default/src/features/billing-exports/index.tsx)。
+预览、翻页和从预览生成文件共用账户、账期、截止时间、显示单位及汇率。异步任务记录发起人，执行时复核权限。导出支持简体中文和英文，旧任务默认英文。L0 PDF、L1 Excel、L2 资源 CSV 和 L3 模型用量 CSV 文件保留七天，过期后保留任务和账期记录，用户可按原条件重新生成。升级前已清理的记录无法恢复；重生成以届时仍保有的账务和用量记录为准。用量按批次读取，25,000 条上限针对聚合组，财务流水及压缩归档另有上限。2026-12-01 核对[预览快照](../../service/billing_export_preview.go)、[归档与历史](../../model/billing_export.go)及[路由回归](../../router/billing_reconciliation_test.go)。生产数据库及大规模账期的耗时仍待验证。
 
 异步任务按任务 ID 关联提交日志与结算日志。后端在差额记录中保存 `pre_consumed_quota` 和 `actual_quota`，日志自身的额度是差额。无差额时既有通用结算仍只写服务日志。新版抽屉按记录类型显示这些金额。2026-11-24 已核对[后端任务计费](../../service/task_billing.go)和[详情组件](../../web/default/src/features/usage-logs/components/dialogs/details-dialog.tsx)。
 

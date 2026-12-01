@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 
-import { buildQueryParams } from './lib/utils'
+import { buildQueryParams } from './lib/filter'
 import type {
   GetLogsParams,
   GetLogsResponse,
@@ -53,6 +53,20 @@ async function fetchLogStats<T>(
 // ============================================================================
 // Common Log APIs
 // ============================================================================
+
+export async function getBillingUsageLogs(
+  params: GetLogsParams,
+  scope: {
+    user_id?: number
+    organization_id?: number
+    empty_model?: boolean
+  }
+): Promise<GetLogsResponse> {
+  const res = await api.get('/api/billing-exports/usage-logs', {
+    params: { ...params, ...scope },
+  })
+  return res.data
+}
 
 export const getAllLogs = (params: GetLogsParams = {}) =>
   fetchLogs('/api/log', params, true)

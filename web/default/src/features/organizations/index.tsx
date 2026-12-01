@@ -509,7 +509,10 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                 )}
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t('This month')}</CardTitle>
+                    <CardTitle>{t('This month (UTC)')}</CardTitle>
+                    <CardDescription>
+                      {t('Member quotas reset at 00:00 UTC on the first of each month.')}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className='text-2xl font-semibold'>
                     {formatQuota(

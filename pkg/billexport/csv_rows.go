@@ -15,6 +15,9 @@ const (
 	fundingCategory
 	adjustmentCategory
 	paymentCategory
+	paymentRefundCategory
+	walletPurchaseCategory
+	unknownCategory
 )
 
 func eventCategory(kind string) billingCategory {
@@ -25,13 +28,19 @@ func eventCategory(kind string) billingCategory {
 		return adjustmentCategory
 	case Payment:
 		return paymentCategory
-	default:
+	case PaymentRefund:
+		return paymentRefundCategory
+	case WalletPurchase:
+		return walletPurchaseCategory
+	case Charge, Precharge, AdditionalCharge, Refund, UnconfirmedUsage:
 		return usageCategory
+	default:
+		return unknownCategory
 	}
 }
 
 func (category billingCategory) label(statement Statement) string {
-	return statement.label([...]string{"Usage", "Funding", "Adjustment", "Payment"}[category])
+	return statement.label([...]string{"Usage", "Funding", "Adjustment", "Payment", "Payment refunds", "Wallet purchases", "Other"}[category])
 }
 
 func postedMonth(timestamp int64) string {
@@ -52,6 +61,7 @@ func resources(statement Statement) [][]cell {
 		"Charges", "Refunds", "Net usage", "Recorded savings", "Funding", "Adjustments", "Recorded payments", "Unverified payments (count)",
 		"Requests", "Unconfirmed usage (count)", "Input tokens", "Output tokens", "Cache read tokens", "Cache write tokens",
 		"First usage (UTC+08:00)", "Last usage (UTC+08:00)", "Last usage end (UTC+08:00)", "Latest posting (UTC+08:00)",
+		"Payment refunds", "Wallet purchases", "Unverified wallet purchases (count)",
 	)}
 	byScope := make(map[resourceScope][]Event)
 	for _, event := range statement.Events {
@@ -81,6 +91,7 @@ func resources(statement Statement) [][]cell {
 				amounts.charges, amounts.refunds, amounts.net, amounts.savings, amounts.funding, amounts.adjustments, amounts.payments, amounts.unverifiedPayments,
 				amounts.requests, amounts.unconfirmed, amounts.input, amounts.output, amounts.read, amounts.write,
 				str(postedTime(total.firstUsage)), str(postedTime(total.lastUsage)), str(postedTime(total.lastUsageEnd)), str(postedTime(total.latestPosting)),
+				amounts.paymentRefunds, amounts.walletPurchases, amounts.unverifiedPurchases,
 			})
 		}
 	}
@@ -90,6 +101,7 @@ func resources(statement Statement) [][]cell {
 type resourceCells struct {
 	charges, refunds, net, savings, funding, adjustments, payments, unverifiedPayments cell
 	requests, unconfirmed, input, output, read, write                                  cell
+	paymentRefunds, walletPurchases, unverifiedPurchases                               cell
 }
 
 func resourceAmounts(category billingCategory, unit string, total totals) resourceCells {
@@ -110,6 +122,14 @@ func resourceAmounts(category billingCategory, unit string, total totals) resour
 		cells.funding = amount(total.funding)
 	case adjustmentCategory:
 		cells.adjustments = amount(total.adjustments)
+	case paymentRefundCategory:
+		cells.paymentRefunds = amount(total.paymentRefunds)
+	case walletPurchaseCategory:
+		if unit == UnverifiedCurrency {
+			cells.unverifiedPurchases = num(total.unverifiedPurchases)
+		} else {
+			cells.walletPurchases = amount(total.walletPurchases)
+		}
 	case paymentCategory:
 		if unit == UnverifiedCurrency {
 			cells.unverifiedPayments = num(total.unverifiedPayments)
