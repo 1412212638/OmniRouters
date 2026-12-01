@@ -58,6 +58,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
   personal: {
     enabled: true,
     topup: true,
+    invoice: true,
     subscription: true,
     tiers: true,
     ticket: true,
@@ -72,6 +73,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     setting: true,
     subscription: true,
     email: true,
+    invoice: true,
     ticket: true,
   },
 }

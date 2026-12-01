@@ -18,32 +18,8 @@ import { useStatus } from '@/hooks/use-status'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getOrganizations } from '../api'
+import { clearWorkspaceQueries } from '../workspace-queries'
 import { useActiveOrganizationId, useWorkspaceStore } from '../workspace-store'
-
-const isWorkspaceQuery = (query: { queryKey: readonly unknown[] }) => {
-  const root = String(query.queryKey[0])
-  return (
-    root.startsWith('organization') ||
-    [
-      'keys',
-      'api-key',
-      'token',
-      'tokens',
-      'token-auto-groups',
-      'user-groups',
-      'user-models',
-      'usage',
-      'logs',
-      'tasks',
-      'dashboard',
-      'dashboard-overview',
-      'user-data',
-      'quota',
-      'wallet',
-      'topup',
-    ].includes(root)
-  )
-}
 
 export function WorkspaceSwitcher() {
   const { t } = useTranslation()
@@ -65,10 +41,10 @@ export function WorkspaceSwitcher() {
   const active = organizations.data?.find(
     (entry) => entry.organization.id === activeId
   )
-  const clearWorkspaceQueries = useCallback(async () => {
-    await queryClient.cancelQueries({ predicate: isWorkspaceQuery })
-    queryClient.removeQueries({ predicate: isWorkspaceQuery })
-  }, [queryClient])
+  const clearQueries = useCallback(
+    () => clearWorkspaceQueries(queryClient),
+    [queryClient]
+  )
 
   useEffect(() => {
     const unavailable =
@@ -76,7 +52,7 @@ export function WorkspaceSwitcher() {
       !organizations.data.some((entry) => entry.organization.id === activeId)
     if (!userId || activeId === null || (enabled && !unavailable)) return
     let cancelled = false
-    void clearWorkspaceQueries().then(() => {
+    void clearQueries().then(() => {
       if (!cancelled) selectOrganization(userId, null)
     })
     return () => {
@@ -84,7 +60,7 @@ export function WorkspaceSwitcher() {
     }
   }, [
     activeId,
-    clearWorkspaceQueries,
+    clearQueries,
     enabled,
     organizations.data,
     organizations.isSuccess,
@@ -94,7 +70,7 @@ export function WorkspaceSwitcher() {
 
   const switchWorkspace = async (organizationId: number | null) => {
     if (!userId) return
-    await clearWorkspaceQueries()
+    await clearQueries()
     selectOrganization(userId, organizationId)
     await navigate({ to: '/dashboard' })
   }

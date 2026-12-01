@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
+import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -31,6 +32,7 @@ type SectionDef = {
 
 export function SidebarModulesCard() {
   const { t } = useTranslation()
+  const { status } = useStatus()
   const [loading, setLoading] = useState(false)
   const [config, setConfig] = useState<SidebarModulesConfig>({})
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -100,6 +102,13 @@ export function SidebarModulesCard() {
           key: 'topup',
           title: t('Wallet Management'),
           description: t('Balance and top-up management'),
+        },
+        {
+          key: 'invoice',
+          title: t('Invoice issuance'),
+          description: t(
+            'Track your invoice applications and download issued invoices.'
+          ),
         },
         {
           key: 'subscription',
@@ -257,30 +266,36 @@ export function SidebarModulesCard() {
                 />
               </div>
               <div className='mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1'>
-                {section.modules.map((mod) => (
-                  <div
-                    key={mod.key}
-                    className={`flex min-h-16 items-center justify-between rounded-lg border p-3 ${
-                      sectionEnabled ? '' : 'opacity-50'
-                    }`}
-                  >
-                    <div className='mr-2 min-w-0'>
-                      <p className='truncate text-sm font-medium'>
-                        {mod.title}
-                      </p>
-                      <p className='text-muted-foreground truncate text-xs'>
-                        {mod.description}
-                      </p>
+                {section.modules
+                  .filter(
+                    (mod) =>
+                      mod.key !== 'invoice' ||
+                      status?.account_invoicing_enabled === true
+                  )
+                  .map((mod) => (
+                    <div
+                      key={mod.key}
+                      className={`flex min-h-16 items-center justify-between rounded-lg border p-3 ${
+                        sectionEnabled ? '' : 'opacity-50'
+                      }`}
+                    >
+                      <div className='mr-2 min-w-0'>
+                        <p className='truncate text-sm font-medium'>
+                          {mod.title}
+                        </p>
+                        <p className='text-muted-foreground truncate text-xs'>
+                          {mod.description}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={config[section.key]?.[mod.key] !== false}
+                        onCheckedChange={(v) =>
+                          toggleModule(section.key, mod.key, v)
+                        }
+                        disabled={!sectionEnabled}
+                      />
                     </div>
-                    <Switch
-                      checked={config[section.key]?.[mod.key] !== false}
-                      onCheckedChange={(v) =>
-                        toggleModule(section.key, mod.key, v)
-                      }
-                      disabled={!sectionEnabled}
-                    />
-                  </div>
-                ))}
+                  ))}
               </div>
             </div>
           )

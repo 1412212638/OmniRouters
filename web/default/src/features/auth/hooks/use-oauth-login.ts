@@ -8,12 +8,14 @@ import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getOAuthState, startTelegramOAuth } from '../api'
+import { rememberOAuthLoginRedirect } from '../lib/login-redirect'
 import {
   buildGitHubOAuthUrl,
   buildDiscordOAuthUrl,
   buildOIDCOAuthUrl,
   buildLinuxDOOAuthUrl,
 } from '../lib/oauth'
+import { getOAuthSessionStorage } from '../lib/oauth-callback-mode'
 import type { SystemStatus, CustomOAuthProviderInfo } from '../types'
 
 type LogoutRequestConfig = AxiosRequestConfig & {
@@ -23,7 +25,10 @@ type LogoutRequestConfig = AxiosRequestConfig & {
 /**
  * Hook for managing OAuth login
  */
-export function useOAuthLogin(status: SystemStatus | null) {
+export function useOAuthLogin(
+  status: SystemStatus | null,
+  redirectTo?: string
+) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [githubButtonText, setGithubButtonText] = useState('')
@@ -40,6 +45,20 @@ export function useOAuthLogin(status: SystemStatus | null) {
       }
     }
   }, [t])
+
+  const openLogin = (
+    provider: string,
+    state: string | undefined,
+    url: string
+  ) => {
+    rememberOAuthLoginRedirect(
+      getOAuthSessionStorage(window),
+      provider,
+      state,
+      redirectTo
+    )
+    window.open(url, '_self')
+  }
 
   const resetSession = async () => {
     try {
@@ -91,7 +110,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
       }
 
       const url = buildGitHubOAuthUrl(status.github_client_id, state)
-      window.open(url, '_self')
+      openLogin('github', state, url)
     } catch {
       toast.error(t('Failed to start GitHub login'))
       if (githubTimeoutRef.current) {
@@ -116,7 +135,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
       }
 
       const url = buildDiscordOAuthUrl(status.discord_client_id, state)
-      window.open(url, '_self')
+      openLogin('discord', state, url)
     } catch {
       toast.error(t('Failed to start Discord login'))
     } finally {
@@ -141,7 +160,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
         status.oidc_client_id,
         state
       )
-      window.open(url, '_self')
+      openLogin('oidc', state, url)
     } catch {
       toast.error(t('Failed to start OIDC login'))
     } finally {
@@ -162,7 +181,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
       }
 
       const url = buildLinuxDOOAuthUrl(status.linuxdo_client_id, state)
-      window.open(url, '_self')
+      openLogin('linuxdo', state, url)
     } catch {
       toast.error(t('Failed to start LinuxDO login'))
     } finally {
@@ -177,7 +196,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
       const res = await startTelegramOAuth('login', getAffiliateCode())
       const url = res.data?.authorization_url
       if (!res.success || !url) throw new Error('Telegram OAuth unavailable')
-      window.open(url, '_self')
+      openLogin('telegram', res.data?.state, url)
     } catch {
       toast.error(t('Failed to start Telegram login'))
     } finally {
@@ -207,7 +226,7 @@ export function useOAuthLogin(status: SystemStatus | null) {
         url.searchParams.set('scope', provider.scopes)
       }
 
-      window.open(url.toString(), '_self')
+      openLogin(provider.slug, state, url.toString())
     } catch {
       toast.error(
         t('Failed to start {{provider}} login', { provider: provider.name })

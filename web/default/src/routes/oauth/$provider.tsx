@@ -6,11 +6,15 @@ import {
 } from '@tanstack/react-router'
 import type { AxiosRequestConfig } from 'axios'
 import i18next from 'i18next'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { OAuthCallbackScreen } from '@/features/auth/components/oauth-callback-screen'
 import { OAUTH_BIND_STORAGE_KEY } from '@/features/auth/constants'
+import {
+  localLoginTarget,
+  takeOAuthLoginRedirect,
+} from '@/features/auth/lib/login-redirect'
 import {
   getOAuthSessionStorage,
   resolveOAuthCallbackMode,
@@ -31,11 +35,11 @@ function OAuthCallback() {
     code?: string
     state?: string
     redirect?: string
-    bind?: string
+    bind?: string | boolean
   }
   const callbackState = search.state ?? ''
   const resolveMode = (): 'login' | 'bind' => {
-    if (search.bind === 'true') return 'bind'
+    if (search.bind === 'true' || search.bind === true) return 'bind'
     if (typeof window === 'undefined') return 'login'
     return resolveOAuthCallbackMode(provider, callbackState, {
       opener: window.opener,
@@ -43,34 +47,57 @@ function OAuthCallback() {
     })
   }
   const mode = resolveMode()
+  const handledCallback = useRef<string | null>(null)
+  const callbackKey = JSON.stringify([
+    provider,
+    callbackState,
+    search.code,
+    mode,
+  ])
 
   useEffect(() => {
+    // Each authorization code is single use, including on StrictMode's second effect run.
+    if (handledCallback.current === callbackKey) return
+    handledCallback.current = callbackKey
     ;(async () => {
       const safeNavigate = (target: string) => {
-        navigate({ to: target as never, replace: true })
-        if (typeof window !== 'undefined') {
-          setTimeout(() => {
-            const normalizedTarget = target.startsWith('/')
-              ? target
-              : `/${target}`
-            const currentPath =
-              window.location.pathname + window.location.search
-            if (
-              currentPath !== normalizedTarget &&
-              currentPath !== `${normalizedTarget}/`
-            ) {
-              window.location.replace(target)
-            }
-          }, 100)
+        const from = window.location.href
+        const fallback = () => {
+          if (
+            window.location.href === from &&
+            new URL(target, from).href !== from
+          ) {
+            window.location.replace(target)
+          }
         }
+        void navigate({ href: target, replace: true }).catch(fallback)
+        setTimeout(fallback, 100)
       }
 
-      if (!search?.code) {
+      const isBindingFlow = mode === 'bind'
+      const takeLoginTarget = () => {
+        if (isBindingFlow) return undefined
+        return (
+          takeOAuthLoginRedirect(
+            getOAuthSessionStorage(window),
+            provider,
+            callbackState
+          ) ?? localLoginTarget(search.redirect)
+        )
+      }
+      const retryLogin = () => {
+        const redirect = takeLoginTarget()
+        safeNavigate(
+          redirect
+            ? `/sign-in?${new URLSearchParams({ redirect })}`
+            : '/sign-in'
+        )
+      }
+      if (!search.code) {
         toast.error(i18next.t('Missing code'))
-        safeNavigate('/sign-in')
+        retryLogin()
         return
       }
-      const isBindingFlow = mode === 'bind'
       const notifyBindingResult = (status: 'success' | 'error') => {
         if (typeof window === 'undefined') return
         try {
@@ -124,9 +151,8 @@ function OAuthCallback() {
         return false
       }
 
-      const redirectAfterLogin = (target?: string) => {
-        const to = target || search?.redirect || '/dashboard'
-        safeNavigate(to)
+      const redirectAfterLogin = () => {
+        safeNavigate(takeLoginTarget() ?? '/dashboard')
         toast.success(i18next.t('Signed in successfully!'))
       }
 
@@ -141,7 +167,7 @@ function OAuthCallback() {
           return
         }
         toast.error(message)
-        safeNavigate('/sign-in')
+        retryLogin()
       }
 
       try {
@@ -190,7 +216,7 @@ function OAuthCallback() {
             return
           }
           toast.error(res?.data?.message || i18next.t('OAuth failed'))
-          safeNavigate('/sign-in')
+          retryLogin()
           return
         }
         const message = res?.data?.message || 'OAuth failed'
@@ -226,7 +252,7 @@ function OAuthCallback() {
         return
       }
     })()
-  }, [mode, navigate, provider, search])
+  }, [callbackKey, callbackState, mode, navigate, provider, search])
 
   return <OAuthCallbackScreen provider={provider} mode={mode} />
 }

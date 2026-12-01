@@ -111,6 +111,18 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.GET("/self/groups", controller.GetUserGroups)
 				selfRoute.GET("/self", controller.GetSelf)
 				selfRoute.GET("/self/wallet/funding", controller.GetSelfWalletFunding)
+				invoiceSelf := selfRoute.Group("/self/account-invoices", middleware.DisableCache(), controller.AccountInvoiceUserEnabled)
+				{
+					invoiceSelf.GET("", controller.ListOwnAccountInvoices)
+					invoiceSelf.GET("/summary", controller.GetAccountInvoiceSummary)
+					invoiceSelf.GET("/funding", controller.ListAccountInvoiceFunding(false))
+					invoiceSelf.GET("/funding/export", controller.ExportAccountInvoiceFunding(false))
+					invoiceSelf.GET("/funding/:topup_id", controller.GetAccountInvoiceFundingDetail(false))
+					invoiceSelf.GET("/:id", controller.GetOwnAccountInvoice)
+					invoiceSelf.POST("", controller.ApplyForAccountInvoice)
+					invoiceSelf.POST("/:id/actions", controller.UpdateOwnAccountInvoice)
+					invoiceSelf.GET("/:id/document", controller.DownloadOwnAccountInvoice)
+				}
 				selfRoute.GET("/identity-verification", controller.GetIdentityVerification)
 				selfRoute.POST("/identity-verification/individual", middleware.CriticalRateLimit(), controller.SavePersonalVerification)
 				selfRoute.POST("/identity-verification/enterprise", middleware.CriticalRateLimit(), controller.SaveEnterpriseVerification)
@@ -443,6 +455,22 @@ func SetApiRouter(router *gin.Engine) {
 			billingExportRoute.GET("/", controller.ListBillingExports)
 			billingExportRoute.POST("/", controller.CreateBillingExport)
 			billingExportRoute.GET("/:task_id/:level", controller.DownloadBillingExport)
+		}
+
+		invoiceAdmin := apiRouter.Group("/account-invoices/admin", middleware.DisableCache(), middleware.AdminAuth(), controller.AccountInvoiceAdminEnabled)
+		{
+			invoiceAdmin.GET("", controller.ListAdminAccountInvoices)
+			invoiceAdmin.GET("/funding", controller.ListAccountInvoiceFunding(true))
+			invoiceAdmin.GET("/funding/export", controller.ExportAccountInvoiceFunding(true))
+			invoiceAdmin.GET("/funding/:topup_id", controller.GetAccountInvoiceFundingDetail(true))
+			invoiceAdmin.GET("/:id", controller.GetAdminAccountInvoice)
+			invoiceAdmin.GET("/:id/document", controller.DownloadAdminAccountInvoice)
+			invoiceAdmin.POST("/:id/actions", controller.UpdateAdminAccountInvoice)
+			invoiceAdmin.POST("/:id/email/retry", controller.RetryAdminAccountInvoiceEmail)
+			invoiceAdmin.POST("/payments/verify", controller.VerifyAdminAccountInvoicePayment)
+			invoiceAdmin.POST("/payments/refund", controller.RefundAdminAccountInvoicePayment)
+			invoiceAdmin.POST("/historical", controller.RegisterAdminHistoricalAccountInvoice)
+			invoiceAdmin.POST("/:id/red-letter", controller.RecordAdminAccountInvoiceRedLetter)
 		}
 
 		systemTaskRoute := apiRouter.Group("/system-task")

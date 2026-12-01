@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -20,13 +21,16 @@ type TopUp struct {
 	Money                  float64 `json:"money"`
 	TradeNo                string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
 	PaymentMethod          string  `json:"payment_method" gorm:"type:varchar(50)"`
-	PaymentProvider        string  `json:"payment_provider" gorm:"type:varchar(50);default:''"`
+	PaymentProvider        string  `json:"payment_provider" gorm:"type:varchar(50);default:'';index:idx_topup_epay_due,priority:1"`
 	StripeInvoiceID        string  `json:"-" gorm:"type:varchar(255)"`
 	InvoiceProfileSnapshot string  `json:"-" gorm:"type:text;column:invoice_profile_snapshot"`
+	EpayNextCheckAt        int64   `json:"-" gorm:"not null;default:0;index:idx_topup_epay_due,priority:3"`
+	EpayPollReceipt        string  `json:"-" gorm:"type:varchar(255)"`
+	InvoiceCheckoutFen     int64   `json:"-" gorm:"not null;default:0"`
 	InvoiceAvailable       bool    `json:"invoice_available" gorm:"-"`
 	CreateTime             int64   `json:"create_time"`
 	CompleteTime           int64   `json:"complete_time"`
-	Status                 string  `json:"status"`
+	Status                 string  `json:"status" gorm:"index:idx_topup_epay_due,priority:2"`
 }
 
 const (
@@ -271,8 +275,24 @@ func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentProvider string, ta
 // alreadyDone=true 表示订单此前已完成，本次为幂等重复回调。
 // 进程内的 LockOrder 只是优化，正确性由本函数的数据库行锁保证。
 func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (alreadyDone bool, err error) {
+	_, alreadyDone, err = rechargeEpay(tradeNo, actualPaymentMethod, callerIp, nil)
+	return alreadyDone, err
+}
+
+// RechargeEpayFromCallback settles the wallet before storing verified payment evidence.
+// Settlement errors and retryable evidence errors are returned separately so a
+// callback can request a retry after its wallet transaction has committed.
+func RechargeEpayFromCallback(tradeNo, actualPaymentMethod, callerIp string, paidFen int64, providerTradeNo string) (alreadyDone bool, evidenceErr, settlementErr error) {
+	topUp, alreadyDone, err := rechargeEpay(tradeNo, actualPaymentMethod, callerIp, &EpayConfirmation{PaidFen: paidFen, Receipt: providerTradeNo})
+	if err != nil {
+		return false, nil, err
+	}
+	return alreadyDone, recordEpayInvoiceFunding(topUp, paidFen, strings.TrimSpace(providerTradeNo)), nil
+}
+
+func rechargeEpay(tradeNo, actualPaymentMethod, callerIp string, confirmation *EpayConfirmation) (topUp *TopUp, alreadyDone bool, err error) {
 	if tradeNo == "" {
-		return false, errors.New("未提供支付单号")
+		return nil, false, errors.New("未提供支付单号")
 	}
 
 	refCol := "`trade_no`"
@@ -281,7 +301,7 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 	}
 
 	var quotaToAdd int
-	topUp := &TopUp{}
+	topUp = &TopUp{}
 	err = DB.Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).Where(refCol+" = ?", tradeNo).First(topUp).Error; err != nil {
 			return ErrTopUpNotFound
@@ -289,12 +309,29 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 		if topUp.PaymentProvider != PaymentProviderEpay {
 			return ErrPaymentMethodMismatch
 		}
+		queryEvidence := confirmation != nil && confirmation.FromQuery && confirmation.SaveEvidence && topUp.InvoiceCheckoutFen > 0 && topUp.OrganizationId == 0
+		// A callback may settle while the poll is waiting on the gateway. A
+		// matching query can still supply the missing invoice receipt.
 		if topUp.Status == common.TopUpStatusSuccess {
 			alreadyDone = true
+			if queryEvidence && topUp.EpayPollReceipt == "" && confirmation.PaidFen == topUp.InvoiceCheckoutFen && accountInvoiceReferenceValid(confirmation.Receipt, 255) {
+				return tx.Model(topUp).Updates(map[string]any{"epay_poll_receipt": confirmation.Receipt, "epay_next_check_at": common.GetTimestamp() + 60}).Error
+			}
 			return nil
 		}
-		if topUp.Status != common.TopUpStatusPending {
+		locallyExpired := topUp.Status == common.TopUpStatusExpired && topUp.EpayNextCheckAt != 0
+		if topUp.Status != common.TopUpStatusPending && !locallyExpired {
 			return ErrTopUpStatusInvalid
+		}
+		if locallyExpired || (confirmation != nil && confirmation.FromQuery) {
+			if confirmation == nil || !accountInvoiceReferenceValid(confirmation.Receipt, 255) || confirmation.PaidFen <= 0 || confirmation.PaidFen != EpayCheckoutFen(topUp) {
+				return ErrTopUpStatusInvalid
+			}
+		}
+		topUp.EpayNextCheckAt = 0
+		if queryEvidence {
+			topUp.EpayPollReceipt = confirmation.Receipt
+			topUp.EpayNextCheckAt = common.GetTimestamp() + 60
 		}
 		if actualPaymentMethod != "" && topUp.PaymentMethod != actualPaymentMethod {
 			topUp.PaymentMethod = actualPaymentMethod
@@ -320,16 +357,34 @@ func RechargeEpay(tradeNo string, actualPaymentMethod string, callerIp string) (
 		if !errors.Is(err, ErrTopUpNotFound) && !errors.Is(err, ErrPaymentMethodMismatch) && !errors.Is(err, ErrTopUpStatusInvalid) {
 			common.SysError("epay topup failed: " + err.Error())
 		}
-		return false, err
+		return nil, false, err
 	}
 	if alreadyDone {
-		return true, nil
+		return topUp, true, nil
 	}
 	syncTopUpWalletCache(topUp, quotaToAdd, "epay topup")
 
 	common.SysLog(fmt.Sprintf("易支付充值成功 trade_no=%s user_id=%d quota_to_add=%d money=%.2f", topUp.TradeNo, topUp.UserId, quotaToAdd, topUp.Money))
 	RecordTopupLog(topUp.UserId, fmt.Sprintf("使用在线充值成功，充值金额: %v，支付金额：%f", logger.LogQuota(quotaToAdd), topUp.Money), callerIp, topUp.PaymentMethod, PaymentProviderEpay, topUp.OrganizationId)
-	return false, nil
+	return topUp, false, nil
+}
+
+func recordEpayInvoiceFunding(topUp *TopUp, paidFen int64, providerTradeNo string) error {
+	if topUp.OrganizationId != 0 || topUp.InvoiceCheckoutFen <= 0 {
+		return nil
+	}
+	if paidFen != topUp.InvoiceCheckoutFen || providerTradeNo == "" {
+		common.SysLog(fmt.Sprintf("易支付实付待人工核验 trade_no=%s: 回调缺少有效的交易号或实付金额不匹配", topUp.TradeNo))
+		return nil
+	}
+	err := accountInvoiceDBError(DB.Transaction(func(tx *gorm.DB) error {
+		return RecordEpayAccountInvoiceFundingTx(tx, topUp, paidFen, providerTradeNo)
+	}))
+	if errors.Is(err, ErrAccountInvoiceInvalid) || errors.Is(err, ErrAccountInvoiceConflict) {
+		common.SysError(fmt.Sprintf("易支付实付待人工核验 trade_no=%s: %v", topUp.TradeNo, err))
+		return nil
+	}
+	return err
 }
 
 func Recharge(referenceId string, customerId string, callerIp string) (err error) {
@@ -389,14 +444,6 @@ func Recharge(referenceId string, customerId string, callerIp string) (err error
 	return nil
 }
 
-// topUpQueryWindowSeconds 限制充值记录查询的时间窗口（秒）。
-const topUpQueryWindowSeconds int64 = 30 * 24 * 60 * 60
-
-// topUpQueryCutoff 返回允许查询的最早 create_time（秒级 Unix 时间戳）。
-func topUpQueryCutoff() int64 {
-	return common.GetTimestamp() - topUpQueryWindowSeconds
-}
-
 func attachTopUpUsernames(topups []*TopUp) error {
 	if len(topups) == 0 {
 		return nil
@@ -443,6 +490,10 @@ func attachTopUpUsernames(topups []*TopUp) error {
 	return nil
 }
 
+func personalTopUpHistoryQuery(tx *gorm.DB, userId int) *gorm.DB {
+	return tx.Model(&TopUp{}).Where("user_id = ? AND COALESCE(organization_id, 0) = 0", userId)
+}
+
 func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
 	// Start transaction
 	tx := DB.Begin()
@@ -455,17 +506,17 @@ func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, tota
 		}
 	}()
 
-	cutoff := topUpQueryCutoff()
+	query := personalTopUpHistoryQuery(tx, userId)
 
 	// Get total count within transaction
-	err = tx.Model(&TopUp{}).Where("user_id = ? AND organization_id = 0 AND create_time >= ?", userId, cutoff).Count(&total).Error
+	err = query.Count(&total).Error
 	if err != nil {
 		tx.Rollback()
 		return nil, 0, err
 	}
 
 	// Get paginated topups within same transaction
-	err = tx.Where("user_id = ? AND organization_id = 0 AND create_time >= ?", userId, cutoff).Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error
+	err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error
 	if err != nil {
 		tx.Rollback()
 		return nil, 0, err
@@ -483,36 +534,44 @@ func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, tota
 	return topups, total, nil
 }
 
-// GetAllTopUps 获取全平台的充值记录（管理员使用，不限制时间窗口）
-func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
+type AdminTopUpFilter struct {
+	TradeNo  string
+	Username string
+	UserID   int
+}
+
+// GetAllTopUps lists personal and organization orders across the full admin history.
+func GetAllTopUps(filter AdminTopUpFilter, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
+	tradePattern, err := sanitizeLikePattern(filter.TradeNo)
+	if err != nil {
+		return nil, 0, err
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		query := tx.Model(&TopUp{})
+		if tradePattern != "" {
+			query = query.Where("trade_no LIKE ? ESCAPE '!'", tradePattern)
 		}
-	}()
-
-	if err = tx.Model(&TopUp{}).Count(&total).Error; err != nil {
-		tx.Rollback()
-		return nil, 0, err
+		if filter.UserID != 0 {
+			query = query.Where("user_id = ?", filter.UserID)
+		}
+		if username := strings.TrimSpace(filter.Username); username != "" {
+			literal := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(username)
+			userIDs := tx.Model(&User{}).Select("id").
+				Where("LOWER(username) LIKE LOWER(?) ESCAPE '!'", "%"+literal+"%")
+			query = query.Where("user_id IN (?)", userIDs)
+		}
+		if err := query.Count(&total).Error; err != nil {
+			return err
+		}
+		return query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error
+	})
+	if err != nil {
+		common.SysError("failed to list admin topups: " + err.Error())
+		return nil, 0, errors.New("搜索充值记录失败")
 	}
-
-	if err = tx.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
-		return nil, 0, err
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
 	if err = attachTopUpUsernames(topups); err != nil {
 		return nil, 0, err
 	}
-
 	return topups, total, nil
 }
 
@@ -532,51 +591,7 @@ func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (to
 		}
 	}()
 
-	query := tx.Model(&TopUp{}).Where("user_id = ? AND organization_id = 0 AND create_time >= ?", userId, topUpQueryCutoff())
-	if keyword != "" {
-		pattern, perr := sanitizeLikePattern(keyword)
-		if perr != nil {
-			tx.Rollback()
-			return nil, 0, perr
-		}
-		query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
-	}
-
-	if err = query.Limit(searchTopUpCountHardLimit).Count(&total).Error; err != nil {
-		tx.Rollback()
-		common.SysError("failed to count search topups: " + err.Error())
-		return nil, 0, errors.New("搜索充值记录失败")
-	}
-
-	if err = query.Order("id desc").Limit(pageInfo.GetPageSize()).Offset(pageInfo.GetStartIdx()).Find(&topups).Error; err != nil {
-		tx.Rollback()
-		common.SysError("failed to search topups: " + err.Error())
-		return nil, 0, errors.New("搜索充值记录失败")
-	}
-
-	if err = tx.Commit().Error; err != nil {
-		return nil, 0, err
-	}
-
-	if err = attachTopUpUsernames(topups); err != nil {
-		return nil, 0, err
-	}
-	return topups, total, nil
-}
-
-// SearchAllTopUps 按订单号搜索全平台充值记录（管理员使用，不限制时间窗口）
-func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
-	tx := DB.Begin()
-	if tx.Error != nil {
-		return nil, 0, tx.Error
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	query := tx.Model(&TopUp{})
+	query := personalTopUpHistoryQuery(tx, userId)
 	if keyword != "" {
 		pattern, perr := sanitizeLikePattern(keyword)
 		if perr != nil {

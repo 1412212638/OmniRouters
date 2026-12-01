@@ -135,11 +135,13 @@ func GetStatus(c *gin.Context) {
 		"default_use_auto_group":        setting.DefaultUseAutoGroup,
 		"organization_enabled":          common.OrganizationEnabled,
 
-		"usd_exchange_rate":       operation_setting.USDExchangeRate,
-		"price":                   operation_setting.Price,
-		"stripe_unit_price":       setting.StripeUnitPrice,
-		"public_billing":          publicBilling,
-		"invoice_profile_enabled": common.OptionMap["payment_setting.invoice_profile_enabled"] == "true" || common.OptionMap["payment_setting.invoice_profile_enabled"] == "1",
+		"usd_exchange_rate":               operation_setting.USDExchangeRate,
+		"price":                           operation_setting.Price,
+		"stripe_unit_price":               setting.StripeUnitPrice,
+		"public_billing":                  publicBilling,
+		"invoice_profile_enabled":         common.OptionMap["payment_setting.invoice_profile_enabled"] == "true" || common.OptionMap["payment_setting.invoice_profile_enabled"] == "1",
+		"account_invoicing_enabled":       operation_setting.IsAccountInvoicingEnabled(),
+		"account_invoicing_admin_enabled": operation_setting.IsAccountInvoicingAdminEnabled(),
 
 		// 面板启用开关
 		"api_info_enabled":      cs.ApiInfoEnabled,
@@ -278,6 +280,8 @@ func publicStatusData(data gin.H) gin.H {
 		"price":                           {},
 		"public_billing":                  {},
 		"invoice_profile_enabled":         {},
+		"account_invoicing_enabled":       {},
+		"account_invoicing_admin_enabled": {},
 		"demo_site_enabled":               {},
 		"self_use_mode_enabled":           {},
 		"register_enabled":                {},

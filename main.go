@@ -238,6 +238,13 @@ func main() {
 		Handler: server,
 	}
 
+	invoiceEmailCtx, stopInvoiceEmailWorker := context.WithCancel(context.Background())
+	doneInvoiceEmailWorker := service.StartAccountInvoiceEmailWorker(invoiceEmailCtx)
+	defer func() {
+		stopInvoiceEmailWorker()
+		<-doneInvoiceEmailWorker
+	}()
+
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			common.FatalLog("failed to start HTTP server: " + err.Error())
@@ -251,6 +258,7 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
+	stopInvoiceEmailWorker()
 	common.SysLog(fmt.Sprintf("received signal: %v, shutting down...", sig))
 
 	// SSE streams may run for minutes; give them time to finish before forced exit

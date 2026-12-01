@@ -6,10 +6,11 @@ import {
   ChevronRight,
   Download,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
+import { ErrorState } from '@/components/error-state'
 import { StatusBadge } from '@/components/status-badge'
 import {
   AlertDialog,
@@ -22,7 +23,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Field, FieldError } from '@/components/ui/field'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -39,6 +45,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useStatus } from '@/hooks/use-status'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatNumber } from '@/lib/format'
 
@@ -59,24 +66,41 @@ export function BillingHistoryDialog({
   onOpenChange,
 }: BillingHistoryDialogProps) {
   const { t } = useTranslation()
+  const { status } = useStatus()
   const {
     records,
     total,
     page,
     pageSize,
     keyword,
+    searchField,
+    invalidUserId,
+    error,
     loading,
     completing,
     isAdmin,
     handlePageChange,
     handlePageSizeChange,
     handleSearch,
+    handleSearchFieldChange,
     handleCompleteOrder,
     handleOpenInvoice,
+    refresh,
   } = useBillingHistory()
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
+  const searchErrorId = useId()
+  const searchFields = [
+    { value: 'keyword' as const, label: t('Order number') },
+    { value: 'username' as const, label: t('Username') },
+    { value: 'user_id' as const, label: t('User ID') },
+  ]
+  const searchPlaceholders = {
+    keyword: t('Search by order number...'),
+    username: t('Search by username...'),
+    user_id: t('Search by user ID...'),
+  }
 
   const totalPages = Math.ceil(total / pageSize)
 
@@ -95,25 +119,71 @@ export function BillingHistoryDialog({
         open={open}
         onOpenChange={onOpenChange}
         title={t('Billing History')}
-        description={t(
-          'View your topup transaction records and payment history'
-        )}
+        description={
+          isAdmin
+            ? t('View recharge orders for all users.')
+            : t('View your topup transaction records and payment history')
+        }
         contentClassName='flex max-h-[calc(100dvh-2rem)] flex-col max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:p-4 sm:max-w-4xl'
         contentHeight='auto'
         bodyClassName='space-y-3'
       >
         <div className='min-h-0 space-y-3'>
           {/* Search and Filter Bar */}
-          <div className='flex items-center gap-2'>
-            <div className='relative flex-1'>
-              <Search className='text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2' />
-              <Input
-                placeholder={t('Search by order number...')}
-                value={keyword}
-                onChange={(e) => handleSearch(e.target.value)}
-                className='h-9 pl-10'
-              />
-            </div>
+          <div className='flex flex-wrap items-start gap-2'>
+            <Field
+              className='min-w-[min(100%,17rem)] flex-1'
+              data-invalid={invalidUserId}
+            >
+              <div className='flex min-w-0 items-center gap-2'>
+                {isAdmin && (
+                  <Select
+                    items={searchFields}
+                    value={searchField}
+                    onValueChange={(field) =>
+                      field && handleSearchFieldChange(field)
+                    }
+                  >
+                    <SelectTrigger
+                      className='max-w-[44%] shrink-0'
+                      aria-label={t('Search by')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {searchFields.map((field) => (
+                          <SelectItem key={field.value} value={field.value}>
+                            {field.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+                <InputGroup className='flex-1'>
+                  <InputGroupAddon>
+                    <Search aria-hidden='true' />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    type='search'
+                    inputMode={searchField === 'user_id' ? 'numeric' : 'search'}
+                    autoComplete='off'
+                    aria-label={searchPlaceholders[searchField]}
+                    placeholder={searchPlaceholders[searchField]}
+                    aria-invalid={invalidUserId}
+                    aria-describedby={invalidUserId ? searchErrorId : undefined}
+                    value={keyword}
+                    onChange={(e) => handleSearch(e.target.value)}
+                  />
+                </InputGroup>
+              </div>
+              {invalidUserId && (
+                <FieldError id={searchErrorId}>
+                  {t('Enter a valid user ID.')}
+                </FieldError>
+              )}
+            </Field>
             <Select
               items={[
                 { value: '10', label: t('10 / page') },
@@ -123,10 +193,14 @@ export function BillingHistoryDialog({
               ]}
               value={pageSize.toString()}
               onValueChange={(value) =>
-                value !== null && handlePageSizeChange(parseInt(value))
+                value !== null &&
+                handlePageSizeChange(Number.parseInt(value, 10))
               }
             >
-              <SelectTrigger className='h-9 w-[92px] sm:w-32'>
+              <SelectTrigger
+                className='ml-auto w-[92px] sm:w-32'
+                aria-label={t('Rows per page')}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -142,10 +216,10 @@ export function BillingHistoryDialog({
 
           {/* Records List */}
           <div className='max-h-[min(54vh,520px)] overflow-y-auto pr-1'>
-            {loading ? (
+            {loading && (
               <div className='space-y-3'>
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className='rounded-lg border p-3 sm:p-4'>
+                {['first', 'second', 'third', 'fourth', 'fifth'].map((key) => (
+                  <div key={key} className='rounded-lg border p-3 sm:p-4'>
                     <div className='flex items-start justify-between'>
                       <div className='flex-1 space-y-2'>
                         <Skeleton className='h-4 w-48' />
@@ -161,7 +235,18 @@ export function BillingHistoryDialog({
                   </div>
                 ))}
               </div>
-            ) : records.length === 0 ? (
+            )}
+            {!loading && error && (
+              <div role='alert'>
+                <ErrorState
+                  title={t('Failed to load billing history')}
+                  description={error.message || undefined}
+                  onRetry={() => void refresh()}
+                  className='min-h-40'
+                />
+              </div>
+            )}
+            {!loading && !error && !invalidUserId && records.length === 0 && (
               <div className='text-muted-foreground flex min-h-40 flex-col items-center justify-center py-10 text-center'>
                 <p className='text-sm font-medium'>
                   {t('No billing records found')}
@@ -172,7 +257,8 @@ export function BillingHistoryDialog({
                     : t('Your transaction history will appear here')}
                 </p>
               </div>
-            ) : (
+            )}
+            {!loading && records.length > 0 && (
               <div className='space-y-3'>
                 {records.map((record) => {
                   const statusConfig = getStatusConfig(record.status)
@@ -183,15 +269,23 @@ export function BillingHistoryDialog({
                     >
                       {/* Header Row */}
                       <div className='flex items-start justify-between gap-2'>
-                        <div className='flex-1 space-y-1'>
+                        <div className='min-w-0 flex-1 space-y-1'>
                           <div className='flex min-w-0 items-center gap-2'>
-                            <code className='text-foreground truncate font-mono text-sm'>
+                            <code
+                              className='text-foreground truncate font-mono text-sm'
+                              title={record.trade_no}
+                            >
                               {record.trade_no}
                             </code>
                             <Button
                               variant='ghost'
                               size='sm'
                               className='h-5 w-5 p-0'
+                              aria-label={
+                                copiedText === record.trade_no
+                                  ? t('Copied')
+                                  : t('Copy')
+                              }
                               onClick={() => copyToClipboard(record.trade_no)}
                             >
                               {copiedText === record.trade_no ? (
@@ -200,14 +294,6 @@ export function BillingHistoryDialog({
                                 <Copy className='h-3 w-3' />
                               )}
                             </Button>
-                            {isAdmin && record.user_id != null && (
-                              <StatusBadge
-                                label={`${t('User ID')}: ${record.user_id}`}
-                                variant='neutral'
-                                size='sm'
-                                copyText={String(record.user_id)}
-                              />
-                            )}
                             {record.invoice_available &&
                               record.status === 'success' && (
                                 <Tooltip>
@@ -232,13 +318,39 @@ export function BillingHistoryDialog({
                                 </Tooltip>
                               )}
                           </div>
-                          <div className='text-muted-foreground text-xs'>
+                          <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs'>
                             {formatTimestamp(record.create_time)}
+                            {isAdmin && record.username && (
+                              <StatusBadge
+                                label={record.username}
+                                variant='neutral'
+                                size='sm'
+                                copyText={record.username}
+                              />
+                            )}
+                            {isAdmin && record.user_id != null && (
+                              <StatusBadge
+                                label={`${t('User ID')}: ${record.user_id}`}
+                                variant='neutral'
+                                size='sm'
+                                copyText={String(record.user_id)}
+                              />
+                            )}
+                            {isAdmin &&
+                              status?.account_invoicing_admin_enabled && (
+                                <StatusBadge
+                                  label={`${t('Recharge record ID')}: ${record.id}`}
+                                  variant='neutral'
+                                  size='sm'
+                                  copyText={String(record.id)}
+                                />
+                              )}
                           </div>
                         </div>
                         <StatusBadge
-                          label={statusConfig.label}
+                          label={t(statusConfig.label)}
                           variant={statusConfig.variant}
+                          className='max-w-[48%] shrink-0'
                           showDot
                           copyable={false}
                         />
@@ -268,7 +380,9 @@ export function BillingHistoryDialog({
                         </div>
                         <div className='space-y-1'>
                           <Label className='text-muted-foreground text-xs'>
-                            {t('Payment')}
+                            {record.status === 'pending'
+                              ? t('Checkout amount')
+                              : t('Payment')}
                           </Label>
                           <div className='text-sm font-semibold text-red-600'>
                             {formatNumber(record.money)}
@@ -307,6 +421,7 @@ export function BillingHistoryDialog({
                 <Button
                   variant='outline'
                   size='sm'
+                  aria-label={t('Previous page')}
                   onClick={() => handlePageChange(page - 1)}
                   disabled={page <= 1}
                   className='h-8 w-8 p-0'
@@ -321,6 +436,7 @@ export function BillingHistoryDialog({
                 <Button
                   variant='outline'
                   size='sm'
+                  aria-label={t('Next page')}
                   onClick={() => handlePageChange(page + 1)}
                   disabled={page >= totalPages}
                   className='h-8 w-8 p-0'

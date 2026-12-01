@@ -339,6 +339,26 @@ func rejectInvalidTopUpQuota(c *gin.Context, userId int, amount int64) bool {
 	return false
 }
 
+// parseEpayPaidFen accepts an exact positive currency amount with at most
+// two decimal places. The bound keeps the amount exact in the dashboard API.
+func parseEpayPaidFen(value string) int64 {
+	whole, fraction, hasDecimal := strings.Cut(value, ".")
+	if len(whole) == 0 || len(whole) > 14 || (hasDecimal && (len(fraction) == 0 || len(fraction) > 2)) {
+		return 0
+	}
+	for _, digit := range whole + fraction {
+		if digit < '0' || digit > '9' {
+			return 0
+		}
+	}
+	fen, err := strconv.ParseInt(whole+fraction+strings.Repeat("0", 2-len(fraction)), 10, 64)
+	const maxExactPaymentFen = 1<<53 - 1
+	if err != nil || fen > maxExactPaymentFen {
+		return 0
+	}
+	return fen
+}
+
 func RequestEpay(c *gin.Context) {
 	var req EpayRequest
 	err := c.ShouldBindJSON(&req)
@@ -381,11 +401,12 @@ func RequestEpay(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "当前管理员未配置支付信息"})
 		return
 	}
+	checkoutMoney := strconv.FormatFloat(payMoney, 'f', 2, 64)
 	uri, params, err := client.Purchase(&epay.PurchaseArgs{
 		Type:           req.PaymentMethod,
 		ServiceTradeNo: tradeNo,
 		Name:           fmt.Sprintf("TUC%d", req.Amount),
-		Money:          strconv.FormatFloat(payMoney, 'f', 2, 64),
+		Money:          checkoutMoney,
 		Device:         epay.PC,
 		NotifyUrl:      notifyUrl,
 		ReturnUrl:      returnUrl,
@@ -409,8 +430,15 @@ func RequestEpay(c *gin.Context) {
 		TradeNo:         tradeNo,
 		PaymentMethod:   req.PaymentMethod,
 		PaymentProvider: model.PaymentProviderEpay,
+		EpayNextCheckAt: time.Now().Add(epayInitialDelay).Unix(),
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
+	}
+	if topUp.OrganizationId == 0 && operation_setting.IsAccountInvoicingAdminEnabled() {
+		topUp.InvoiceCheckoutFen = parseEpayPaidFen(checkoutMoney)
+		if topUp.InvoiceCheckoutFen == 0 {
+			logger.LogWarn(c.Request.Context(), fmt.Sprintf("易支付开票金额无法记录 trade_no=%s", tradeNo))
+		}
 	}
 	err = topUp.Insert()
 	if err != nil {
@@ -525,12 +553,19 @@ func EpayNotify(c *gin.Context) {
 	}
 	logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 webhook 验签成功 trade_no=%s callback_type=%s trade_status=%s client_ip=%s verify_info=%q", verifyInfo.ServiceTradeNo, verifyInfo.Type, verifyInfo.TradeStatus, c.ClientIP(), common.GetJsonString(verifyInfo)))
 
+	acknowledgement := "success"
 	if verifyInfo.TradeStatus == epay.StatusTradeSuccess {
 		// 进程内锁只是优化；重复/并发回调的正确性由 RechargeEpay 的
 		// 数据库行锁 + 事务内状态校验保证（多实例部署下同样安全）。
 		LockOrder(verifyInfo.ServiceTradeNo)
 		defer UnlockOrder(verifyInfo.ServiceTradeNo)
-		alreadyDone, err := model.RechargeEpay(verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP())
+		var alreadyDone bool
+		var evidenceErr error
+		if operation_setting.IsAccountInvoicingAdminEnabled() {
+			alreadyDone, evidenceErr, err = model.RechargeEpayFromCallback(verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP(), parseEpayPaidFen(verifyInfo.Money), verifyInfo.TradeNo)
+		} else {
+			alreadyDone, err = model.ConfirmEpayPayment(verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP(), model.EpayConfirmation{PaidFen: parseEpayPaidFen(verifyInfo.Money), Receipt: verifyInfo.TradeNo})
+		}
 		if err != nil {
 			switch {
 			case errors.Is(err, model.ErrTopUpNotFound):
@@ -548,19 +583,19 @@ func EpayNotify(c *gin.Context) {
 			return
 		}
 		if alreadyDone {
-			logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 重复回调幂等忽略 trade_no=%s callback_type=%s client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP()))
+			logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 跳过重复充值 trade_no=%s callback_type=%s client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP()))
 		} else {
 			logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 充值成功 trade_no=%s callback_type=%s client_ip=%s", verifyInfo.ServiceTradeNo, verifyInfo.Type, c.ClientIP()))
-			if topUp := model.GetTopUpByTradeNo(verifyInfo.ServiceTradeNo); topUp != nil {
-				quotaToAdd := int(model.CalculateTopUpCreditedQuota(topUp))
-				service.TryNotifyTopUpSuccess(topUp, quotaToAdd)
-				service.CheckMemberTierUpgradeAfterTopUp(topUp.UserId)
-			}
+			notifyEpaySettlement(verifyInfo.ServiceTradeNo)
+		}
+		if evidenceErr != nil {
+			logger.LogError(c.Request.Context(), fmt.Sprintf("易支付 发票实付凭证写入失败，等待回调重试 trade_no=%s client_ip=%s error=%q", verifyInfo.ServiceTradeNo, c.ClientIP(), evidenceErr.Error()))
+			acknowledgement = "fail"
 		}
 	} else {
 		logger.LogInfo(c.Request.Context(), fmt.Sprintf("易支付 webhook 忽略事件 trade_no=%s callback_type=%s trade_status=%s client_ip=%s verify_info=%q", verifyInfo.ServiceTradeNo, verifyInfo.Type, verifyInfo.TradeStatus, c.ClientIP(), common.GetJsonString(verifyInfo)))
 	}
-	if _, writeErr := c.Writer.Write([]byte("success")); writeErr != nil {
+	if _, writeErr := c.Writer.Write([]byte(acknowledgement)); writeErr != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("易支付 webhook 响应写入失败 trade_no=%s client_ip=%s error=%q", verifyInfo.ServiceTradeNo, c.ClientIP(), writeErr.Error()))
 	}
 }
@@ -629,19 +664,18 @@ func GetUserTopUps(c *gin.Context) {
 
 // GetAllTopUps 管理员获取全平台充值记录
 func GetAllTopUps(c *gin.Context) {
-	pageInfo := common.GetPageQuery(c)
-	keyword := c.Query("keyword")
-
-	var (
-		topups []*model.TopUp
-		total  int64
-		err    error
-	)
-	if keyword != "" {
-		topups, total, err = model.SearchAllTopUps(keyword, pageInfo)
-	} else {
-		topups, total, err = model.GetAllTopUps(pageInfo)
+	userID, err := requestedBillingUserID(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "invalid user id"})
+		return
 	}
+	pageInfo := common.GetPageQuery(c)
+	filter := model.AdminTopUpFilter{
+		TradeNo:  c.Query("keyword"),
+		Username: c.Query("username"),
+		UserID:   userID,
+	}
+	topups, total, err := model.GetAllTopUps(filter, pageInfo)
 	if err != nil {
 		common.ApiError(c, err)
 		return

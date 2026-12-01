@@ -1,8 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import i18next from 'i18next'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
 
+import { useActiveOrganizationId } from '@/features/organizations/workspace-store'
 import { useIsAdmin } from '@/hooks/use-admin'
+import { useDebounce } from '@/hooks/use-debounce'
+import { useAuthStore } from '@/stores/auth-store'
 
 import {
   getUserBillingHistory,
@@ -11,7 +16,7 @@ import {
   completeOrder,
   isApiSuccess,
 } from '../api'
-import type { TopupRecord } from '../types'
+import type { ApiResponse, BillingHistorySearchField } from '../types'
 
 // ============================================================================
 // Billing History Hook
@@ -33,46 +38,68 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     personalOnly = false,
     revision = 0,
   } = options
-  const isAdmin = useIsAdmin() && !personalOnly
+  const viewerId = useAuthStore((state) => state.auth.user?.id)
+  const organizationId = useActiveOrganizationId()
+  const isAdmin = useIsAdmin() && !personalOnly && organizationId === null
 
-  const [records, setRecords] = useState<TopupRecord[]>([])
-  const [total, setTotal] = useState(0)
   const [page, setPage] = useState(initialPage)
   const [pageSize, setPageSize] = useState(initialPageSize)
+  const [searchField, setSearchField] =
+    useState<BillingHistorySearchField>('keyword')
   const [keyword, setKeyword] = useState('')
-  const [loading, setLoading] = useState(false)
   const [completing, setCompleting] = useState(false)
+  const field = isAdmin ? searchField : 'keyword'
+  const term = keyword.trim()
+  const invalidUserId =
+    field === 'user_id' &&
+    term !== '' &&
+    (!/^\d+$/.test(term) ||
+      !Number.isSafeInteger(Number(term)) ||
+      Number(term) <= 0)
+  const debouncedTerm = useDebounce(term, 250)
+  const waitingForInput = debouncedTerm !== term
+  const ready = !invalidUserId && !waitingForInput && viewerId != null
 
-  /**
-   * Fetch billing history
-   */
-  const fetchBillingHistory = useCallback(async () => {
-    setLoading(true)
-    try {
-      const response = isAdmin
-        ? await getAllBillingHistory(page, pageSize, keyword)
-        : await getUserBillingHistory(page, pageSize, keyword)
-
-      if (isApiSuccess(response) && response.data) {
-        setRecords(response.data.items || [])
-        setTotal(response.data.total || 0)
-      } else {
-        toast.error(
-          response.message || i18next.t('Failed to load billing history')
-        )
-        setRecords([])
-        setTotal(0)
+  const history = useQuery({
+    queryKey: [
+      'topup',
+      'history',
+      viewerId,
+      organizationId,
+      isAdmin,
+      page,
+      pageSize,
+      field,
+      debouncedTerm,
+      revision,
+    ],
+    enabled: ready,
+    networkMode: 'always',
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      try {
+        const response = isAdmin
+          ? await getAllBillingHistory(page, pageSize, debouncedTerm, field)
+          : await getUserBillingHistory(page, pageSize, debouncedTerm)
+        if (!isApiSuccess(response) || !response.data) {
+          throw new Error(response.message)
+        }
+        return response.data
+      } catch (error) {
+        if (
+          isAxiosError<ApiResponse>(error) &&
+          error.response?.status !== 401
+        ) {
+          // Keep lookup failures within the list and allow the user to retry.
+          throw new Error(error.response?.data?.message, { cause: error })
+        }
+        throw error
       }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to fetch billing history:', error)
-      toast.error(i18next.t('Failed to load billing history'))
-      setRecords([])
-      setTotal(0)
-    } finally {
-      setLoading(false)
-    }
-  }, [isAdmin, page, pageSize, keyword])
+    },
+  })
+  const { refetch } = history
+  const data = ready && !history.isError ? history.data : undefined
 
   /**
    * Complete a pending order (admin only)
@@ -90,7 +117,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
         if (isApiSuccess(response)) {
           toast.success(i18next.t('Order completed successfully'))
           // Refresh the list
-          await fetchBillingHistory()
+          await refetch()
           return true
         } else {
           toast.error(response.message || i18next.t('Failed to complete order'))
@@ -105,7 +132,7 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
         setCompleting(false)
       }
     },
-    [isAdmin, fetchBillingHistory]
+    [isAdmin, refetch]
   )
 
   const handleOpenInvoice = useCallback(async (topUpId: number) => {
@@ -159,25 +186,29 @@ export function useBillingHistory(options: UseBillingHistoryOptions = {}) {
     setPage(1) // Reset to first page when searching
   }, [])
 
-  // Fetch data when dependencies change
-  useEffect(() => {
-    fetchBillingHistory()
-  }, [fetchBillingHistory, revision])
+  function handleSearchFieldChange(newField: BillingHistorySearchField) {
+    setSearchField(newField)
+    handleSearch('')
+  }
 
   return {
-    records,
-    total,
+    records: data?.items ?? [],
+    total: data?.total ?? 0,
     page,
     pageSize,
     keyword,
-    loading,
+    searchField: field,
+    invalidUserId,
+    error: ready ? history.error : null,
+    loading: !invalidUserId && (waitingForInput || history.isFetching),
     completing,
     isAdmin,
     handlePageChange,
     handlePageSizeChange,
     handleSearch,
+    handleSearchFieldChange,
     handleCompleteOrder,
     handleOpenInvoice,
-    refresh: fetchBillingHistory,
+    refresh: refetch,
   }
 }

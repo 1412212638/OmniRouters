@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link2, Settings, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -12,14 +11,18 @@ import { cn } from '@/lib/utils'
 import { getIdentityVerification } from '../api'
 import type { UserProfile } from '../types'
 import { AccountBindingsTab } from './tabs/account-bindings-tab'
-import { NotificationTab } from './tabs/notification-tab'
 import { IdentityVerificationTab } from './tabs/identity-verification-tab'
+import { NotificationTab } from './tabs/notification-tab'
 
 // ============================================================================
 // Profile Settings Card Component
 // ============================================================================
 
+export type ProfileSettingsTab = 'bindings' | 'settings' | 'identity'
+
 interface ProfileSettingsCardProps {
+  activeTab: ProfileSettingsTab
+  onTabChange: (tab: ProfileSettingsTab) => void
   profile: UserProfile | null
   loading: boolean
   onProfileUpdate: () => void
@@ -29,9 +32,10 @@ export function ProfileSettingsCard({
   profile,
   loading,
   onProfileUpdate,
+  activeTab,
+  onTabChange,
 }: ProfileSettingsCardProps) {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState('bindings')
   const identityVerification = useQuery({
     queryKey: ['identity-verification'],
     queryFn: getIdentityVerification,
@@ -54,9 +58,9 @@ export function ProfileSettingsCard({
         </CardHeader>
         <CardContent className='space-y-4 p-3 sm:p-5'>
           <Skeleton className='h-10 w-full' />
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className='h-20 w-full' />
-          ))}
+          <Skeleton className='h-20 w-full' />
+          <Skeleton className='h-20 w-full' />
+          <Skeleton className='h-20 w-full' />
         </CardContent>
       </Card>
     )
@@ -69,7 +73,14 @@ export function ProfileSettingsCard({
       icon={<Settings className='h-4 w-4' />}
       disableHoverEffect
     >
-      <Tabs value={visibleTab} onValueChange={setActiveTab}>
+      <Tabs
+        value={visibleTab}
+        onValueChange={(tab) => {
+          if (tab === 'bindings' || tab === 'settings' || tab === 'identity') {
+            onTabChange(tab)
+          }
+        }}
+      >
         <TabsList
           className={cn(
             'grid w-full items-stretch gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-10',
@@ -100,7 +111,9 @@ export function ProfileSettingsCard({
               className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
             >
               <ShieldCheck className='h-4 w-4' />
-              <span className='hidden sm:inline'>{t('Real-name Verification')}</span>
+              <span className='hidden sm:inline'>
+                {t('Real-name Verification')}
+              </span>
               <span className='sm:hidden'>{t('Identity')}</span>
             </TabsTrigger>
           )}

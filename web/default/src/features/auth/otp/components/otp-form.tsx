@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -29,7 +30,6 @@ import {
   OTP_LENGTH,
   BACKUP_CODE_LENGTH,
 } from '@/features/auth/constants'
-import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { saveUserId } from '@/features/auth/lib/storage'
 import {
   isValidOTP,
@@ -37,19 +37,20 @@ import {
   formatBackupCode,
   cleanBackupCode,
 } from '@/features/auth/lib/validation'
-import type { User } from '@/features/users/types'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-type OtpFormProps = React.HTMLAttributes<HTMLFormElement>
+type OtpFormProps = React.HTMLAttributes<HTMLFormElement> & {
+  redirectTo?: string
+}
 
-export function OtpForm({ className, ...props }: OtpFormProps) {
+export function OtpForm({ className, redirectTo, ...props }: OtpFormProps) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [useBackupCode, setUseBackupCode] = useState(false)
 
   const { auth } = useAuthStore()
-  const { redirectToLogin } = useAuthRedirect()
+  const navigate = useNavigate()
 
   const form = useForm<z.infer<typeof otpFormSchema>>({
     resolver: zodResolver(otpFormSchema),
@@ -83,22 +84,19 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
         return
       }
 
-      // Handle user data from 2FA login response
-      const userData = res.data
-      if (!userData) {
-        throw new Error('No user data received from login')
-      }
-
-      // Update auth store
-      auth.setUser(userData as User)
-
-      // Store user ID in localStorage for compatibility
-      if (userData.id) {
-        saveUserId(userData.id)
-      }
-
+      if (!res.data) throw new Error('No user data received from login')
+      const {
+        access_token: _token,
+        token_type: _type,
+        access_expires_at: _expiry,
+        ...account
+      } = res.data
+      const user = account.user ?? ('id' in account ? account : undefined)
+      if (!user?.id) throw new Error('No user data received from login')
+      auth.setUser(user)
+      saveUserId(user.id)
       toast.success(t('Signed in'))
-      redirectToLogin() // This will redirect to dashboard via the redirect logic
+      await navigate({ href: redirectTo ?? '/dashboard', replace: true })
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error('2FA verification error:', error)
@@ -116,7 +114,11 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
   }
 
   function handleBackToLogin() {
-    redirectToLogin()
+    void navigate({
+      to: '/sign-in',
+      search: { redirect: redirectTo },
+      replace: true,
+    })
   }
 
   const isFormValid = useBackupCode

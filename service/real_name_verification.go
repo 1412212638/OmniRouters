@@ -149,10 +149,15 @@ func DecryptRealName(value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(decoded) < gcm.NonceSize() {
+	if len(decoded) < gcm.NonceSize()+gcm.Overhead() {
 		return "", errors.New("invalid encrypted identity value")
 	}
-	return string(decoded[gcm.NonceSize():]), nil
+	nonceSize := gcm.NonceSize()
+	plaintext, err := gcm.Open(nil, decoded[:nonceSize], decoded[nonceSize:], nil)
+	if err != nil {
+		return "", errors.New("invalid encrypted identity value")
+	}
+	return string(plaintext), nil
 }
 
 type personalProviderResponse struct {

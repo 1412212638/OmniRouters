@@ -58,7 +58,7 @@ export interface LoginResponse {
 export interface Login2FAResponse {
   success: boolean
   message: string
-  data?: User & {
+  data?: ({ user: User } | (User & { user?: undefined })) & {
     access_token?: string
     token_type?: string
     access_expires_at?: number
@@ -110,6 +110,8 @@ export interface SystemStatus {
     email_verification?: boolean
     self_use_mode_enabled?: boolean
     organization_enabled?: boolean
+    account_invoicing_enabled?: boolean
+    account_invoicing_admin_enabled?: boolean
     display_in_currency?: boolean
     display_token_stat_enabled?: boolean
     quota_per_unit?: number
@@ -163,6 +165,8 @@ export interface SystemStatus {
   email_verification?: boolean
   self_use_mode_enabled?: boolean
   organization_enabled?: boolean
+  account_invoicing_enabled?: boolean
+  account_invoicing_admin_enabled?: boolean
   display_in_currency?: boolean
   display_token_stat_enabled?: boolean
   quota_per_unit?: number

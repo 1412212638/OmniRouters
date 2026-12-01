@@ -23,6 +23,7 @@ import {
   UserRoundPlus,
   Building2,
   FileDown,
+  ReceiptText,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -131,6 +132,16 @@ export function useSidebarData(): SidebarData {
             url: '/billing-exports',
             icon: FileDown,
           },
+          ...(activeOrganizationId === null &&
+          status?.account_invoicing_enabled === true
+            ? [
+                {
+                  title: t('Invoice issuance'),
+                  url: '/account-invoices' as const,
+                  icon: ReceiptText,
+                },
+              ]
+            : []),
           ...(activeOrganizationId
             ? []
             : [
@@ -215,6 +226,15 @@ export function useSidebarData(): SidebarData {
             url: '/subscriptions',
             icon: CreditCard,
           },
+          ...(status?.account_invoicing_admin_enabled === true
+            ? [
+                {
+                  title: t('Invoice management'),
+                  url: '/invoice-management' as const,
+                  icon: ReceiptText,
+                },
+              ]
+            : []),
           {
             title: t('Email Settings'),
             url: '/email-settings',

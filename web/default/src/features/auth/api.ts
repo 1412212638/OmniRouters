@@ -112,7 +112,10 @@ export async function startTelegramOAuth(
   const res = await api.get('/api/oauth/telegram/start', {
     params: { intent, ...(intent === 'login' ? { aff: affCode } : {}) },
   })
-  return res.data as { success: boolean; data?: { authorization_url?: string } }
+  return res.data as {
+    success: boolean
+    data?: { state?: string; authorization_url?: string }
+  }
 }
 
 // WeChat login by authorization code

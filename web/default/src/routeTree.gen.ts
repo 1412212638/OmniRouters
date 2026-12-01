@@ -53,6 +53,7 @@ import { Route as AuthenticatedOrganizationsIndexRouteImport } from './routes/_a
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedMemberTiersIndexRouteImport } from './routes/_authenticated/member-tiers/index'
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
+import { Route as AuthenticatedInvoiceManagementIndexRouteImport } from './routes/_authenticated/invoice-management/index'
 import { Route as AuthenticatedImagePlaygroundIndexRouteImport } from './routes/_authenticated/image-playground/index'
 import { Route as AuthenticatedFriendsHubIndexRouteImport } from './routes/_authenticated/friends-hub/index'
 import { Route as AuthenticatedEmailSettingsIndexRouteImport } from './routes/_authenticated/email-settings/index'
@@ -61,6 +62,7 @@ import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedBillingExportsIndexRouteImport } from './routes/_authenticated/billing-exports/index'
 import { Route as AuthenticatedAuditLogsIndexRouteImport } from './routes/_authenticated/audit-logs/index'
 import { Route as AuthenticatedAdminTicketsIndexRouteImport } from './routes/_authenticated/admin-tickets/index'
+import { Route as AuthenticatedAccountInvoicesIndexRouteImport } from './routes/_authenticated/account-invoices/index'
 import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_authenticated/usage-logs/$section'
 import { Route as AuthenticatedOrganizationsManageRouteImport } from './routes/_authenticated/organizations/manage'
 import { Route as AuthenticatedModelsSectionRouteImport } from './routes/_authenticated/models/$section'
@@ -316,6 +318,12 @@ const AuthenticatedKeysIndexRoute = AuthenticatedKeysIndexRouteImport.update({
   path: '/keys/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInvoiceManagementIndexRoute =
+  AuthenticatedInvoiceManagementIndexRouteImport.update({
+    id: '/invoice-management/',
+    path: '/invoice-management/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedImagePlaygroundIndexRoute =
   AuthenticatedImagePlaygroundIndexRouteImport.update({
     id: '/image-playground/',
@@ -362,6 +370,12 @@ const AuthenticatedAdminTicketsIndexRoute =
   AuthenticatedAdminTicketsIndexRouteImport.update({
     id: '/admin-tickets/',
     path: '/admin-tickets/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAccountInvoicesIndexRoute =
+  AuthenticatedAccountInvoicesIndexRouteImport.update({
+    id: '/account-invoices/',
+    path: '/account-invoices/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedUsageLogsSectionRoute =
@@ -522,6 +536,7 @@ export interface FileRoutesByFullPath {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/account-invoices/': typeof AuthenticatedAccountInvoicesIndexRoute
   '/admin-tickets/': typeof AuthenticatedAdminTicketsIndexRoute
   '/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/billing-exports/': typeof AuthenticatedBillingExportsIndexRoute
@@ -530,6 +545,7 @@ export interface FileRoutesByFullPath {
   '/email-settings/': typeof AuthenticatedEmailSettingsIndexRoute
   '/friends-hub/': typeof AuthenticatedFriendsHubIndexRoute
   '/image-playground/': typeof AuthenticatedImagePlaygroundIndexRoute
+  '/invoice-management/': typeof AuthenticatedInvoiceManagementIndexRoute
   '/keys/': typeof AuthenticatedKeysIndexRoute
   '/member-tiers/': typeof AuthenticatedMemberTiersIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
@@ -594,6 +610,7 @@ export interface FileRoutesByTo {
   '/models/$section': typeof AuthenticatedModelsSectionRoute
   '/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/account-invoices': typeof AuthenticatedAccountInvoicesIndexRoute
   '/admin-tickets': typeof AuthenticatedAdminTicketsIndexRoute
   '/audit-logs': typeof AuthenticatedAuditLogsIndexRoute
   '/billing-exports': typeof AuthenticatedBillingExportsIndexRoute
@@ -602,6 +619,7 @@ export interface FileRoutesByTo {
   '/email-settings': typeof AuthenticatedEmailSettingsIndexRoute
   '/friends-hub': typeof AuthenticatedFriendsHubIndexRoute
   '/image-playground': typeof AuthenticatedImagePlaygroundIndexRoute
+  '/invoice-management': typeof AuthenticatedInvoiceManagementIndexRoute
   '/keys': typeof AuthenticatedKeysIndexRoute
   '/member-tiers': typeof AuthenticatedMemberTiersIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
@@ -670,6 +688,7 @@ export interface FileRoutesById {
   '/_authenticated/models/$section': typeof AuthenticatedModelsSectionRoute
   '/_authenticated/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
+  '/_authenticated/account-invoices/': typeof AuthenticatedAccountInvoicesIndexRoute
   '/_authenticated/admin-tickets/': typeof AuthenticatedAdminTicketsIndexRoute
   '/_authenticated/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/_authenticated/billing-exports/': typeof AuthenticatedBillingExportsIndexRoute
@@ -678,6 +697,7 @@ export interface FileRoutesById {
   '/_authenticated/email-settings/': typeof AuthenticatedEmailSettingsIndexRoute
   '/_authenticated/friends-hub/': typeof AuthenticatedFriendsHubIndexRoute
   '/_authenticated/image-playground/': typeof AuthenticatedImagePlaygroundIndexRoute
+  '/_authenticated/invoice-management/': typeof AuthenticatedInvoiceManagementIndexRoute
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
   '/_authenticated/member-tiers/': typeof AuthenticatedMemberTiersIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
@@ -745,6 +765,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/organizations/manage'
     | '/usage-logs/$section'
+    | '/account-invoices/'
     | '/admin-tickets/'
     | '/audit-logs/'
     | '/billing-exports/'
@@ -753,6 +774,7 @@ export interface FileRouteTypes {
     | '/email-settings/'
     | '/friends-hub/'
     | '/image-playground/'
+    | '/invoice-management/'
     | '/keys/'
     | '/member-tiers/'
     | '/models/'
@@ -817,6 +839,7 @@ export interface FileRouteTypes {
     | '/models/$section'
     | '/organizations/manage'
     | '/usage-logs/$section'
+    | '/account-invoices'
     | '/admin-tickets'
     | '/audit-logs'
     | '/billing-exports'
@@ -825,6 +848,7 @@ export interface FileRouteTypes {
     | '/email-settings'
     | '/friends-hub'
     | '/image-playground'
+    | '/invoice-management'
     | '/keys'
     | '/member-tiers'
     | '/models'
@@ -892,6 +916,7 @@ export interface FileRouteTypes {
     | '/_authenticated/models/$section'
     | '/_authenticated/organizations/manage'
     | '/_authenticated/usage-logs/$section'
+    | '/_authenticated/account-invoices/'
     | '/_authenticated/admin-tickets/'
     | '/_authenticated/audit-logs/'
     | '/_authenticated/billing-exports/'
@@ -900,6 +925,7 @@ export interface FileRouteTypes {
     | '/_authenticated/email-settings/'
     | '/_authenticated/friends-hub/'
     | '/_authenticated/image-playground/'
+    | '/_authenticated/invoice-management/'
     | '/_authenticated/keys/'
     | '/_authenticated/member-tiers/'
     | '/_authenticated/models/'
@@ -1266,6 +1292,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKeysIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/invoice-management/': {
+      id: '/_authenticated/invoice-management/'
+      path: '/invoice-management'
+      fullPath: '/invoice-management/'
+      preLoaderRoute: typeof AuthenticatedInvoiceManagementIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/image-playground/': {
       id: '/_authenticated/image-playground/'
       path: '/image-playground'
@@ -1320,6 +1353,13 @@ declare module '@tanstack/react-router' {
       path: '/admin-tickets'
       fullPath: '/admin-tickets/'
       preLoaderRoute: typeof AuthenticatedAdminTicketsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/account-invoices/': {
+      id: '/_authenticated/account-invoices/'
+      path: '/account-invoices'
+      fullPath: '/account-invoices/'
+      preLoaderRoute: typeof AuthenticatedAccountInvoicesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/usage-logs/$section': {
@@ -1562,6 +1602,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModelsSectionRoute: typeof AuthenticatedModelsSectionRoute
   AuthenticatedOrganizationsManageRoute: typeof AuthenticatedOrganizationsManageRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
+  AuthenticatedAccountInvoicesIndexRoute: typeof AuthenticatedAccountInvoicesIndexRoute
   AuthenticatedAdminTicketsIndexRoute: typeof AuthenticatedAdminTicketsIndexRoute
   AuthenticatedAuditLogsIndexRoute: typeof AuthenticatedAuditLogsIndexRoute
   AuthenticatedBillingExportsIndexRoute: typeof AuthenticatedBillingExportsIndexRoute
@@ -1570,6 +1611,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEmailSettingsIndexRoute: typeof AuthenticatedEmailSettingsIndexRoute
   AuthenticatedFriendsHubIndexRoute: typeof AuthenticatedFriendsHubIndexRoute
   AuthenticatedImagePlaygroundIndexRoute: typeof AuthenticatedImagePlaygroundIndexRoute
+  AuthenticatedInvoiceManagementIndexRoute: typeof AuthenticatedInvoiceManagementIndexRoute
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
   AuthenticatedMemberTiersIndexRoute: typeof AuthenticatedMemberTiersIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
@@ -1597,6 +1639,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModelsSectionRoute: AuthenticatedModelsSectionRoute,
   AuthenticatedOrganizationsManageRoute: AuthenticatedOrganizationsManageRoute,
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
+  AuthenticatedAccountInvoicesIndexRoute:
+    AuthenticatedAccountInvoicesIndexRoute,
   AuthenticatedAdminTicketsIndexRoute: AuthenticatedAdminTicketsIndexRoute,
   AuthenticatedAuditLogsIndexRoute: AuthenticatedAuditLogsIndexRoute,
   AuthenticatedBillingExportsIndexRoute: AuthenticatedBillingExportsIndexRoute,
@@ -1606,6 +1650,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFriendsHubIndexRoute: AuthenticatedFriendsHubIndexRoute,
   AuthenticatedImagePlaygroundIndexRoute:
     AuthenticatedImagePlaygroundIndexRoute,
+  AuthenticatedInvoiceManagementIndexRoute:
+    AuthenticatedInvoiceManagementIndexRoute,
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
   AuthenticatedMemberTiersIndexRoute: AuthenticatedMemberTiersIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,

@@ -22,7 +22,11 @@ export const STATUS_CONFIG: Record<TopupStatus, StatusConfig> = {
   },
   pending: {
     variant: 'warning',
-    label: 'Pending',
+    label: 'Awaiting payment confirmation',
+  },
+  failed: {
+    variant: 'danger',
+    label: 'Failed',
   },
   expired: {
     variant: 'danger',
@@ -34,7 +38,9 @@ export const STATUS_CONFIG: Record<TopupStatus, StatusConfig> = {
  * Get status badge configuration
  */
 export function getStatusConfig(status: TopupStatus): StatusConfig {
-  return STATUS_CONFIG[status] || STATUS_CONFIG.pending
+  return Object.hasOwn(STATUS_CONFIG, status)
+    ? STATUS_CONFIG[status]
+    : { variant: 'neutral', label: 'Unknown' }
 }
 
 /**

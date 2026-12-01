@@ -264,6 +264,8 @@ func isKnownWebRoute(path string) bool {
 	switch path {
 	case "/", "/setup", "/forbidden", "/login", "/register", "/sign-in", "/sign-up", "/reset", "/otp", "/oauth", "/forgot-password", "/about", "/user-agreement", "/privacy-policy", "/pricing", "/rankings", "/openai-compatible-api", "/multi-provider-ai-api", "/console", "/console/models", "/console/deployment", "/console/subscription", "/console/channel", "/console/token", "/console/playground", "/console/redemption", "/console/user", "/console/personal", "/console/topup", "/console/log", "/console/midjourney", "/console/task", "/chat2link", "/401", "/403", "/404", "/500", "/503":
 		return true
+	case "/account-invoices", "/invoice-management":
+		return true
 	}
 
 	for _, prefix := range []string{
@@ -342,8 +344,8 @@ func getPageSEO(c *gin.Context, systemName string, defaultDescription string) pa
 }
 
 type sitemapURLSet struct {
-	XMLName xml.Name    `xml:"urlset"`
-	XMLNS   string      `xml:"xmlns,attr"`
+	XMLName xml.Name     `xml:"urlset"`
+	XMLNS   string       `xml:"xmlns,attr"`
 	URLs    []sitemapURL `xml:"url"`
 }
 

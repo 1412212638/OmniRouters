@@ -2,6 +2,7 @@ package common
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
@@ -369,7 +370,7 @@ func TestSMTPPlainAuthRejectsRemotePlaintextConnection(t *testing.T) {
 	client, err := smtp.NewClient(conn, SMTPServer)
 	require.NoError(t, err)
 
-	err = client.Auth(getSMTPAuth())
+	err = client.Auth(smtpEmailSettings().auth())
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "unencrypted connection")
 
@@ -391,9 +392,11 @@ func TestNewSMTPClientHonorsExplicitStartTLSWhenPortIs465(t *testing.T) {
 	SMTPStartTLSEnabled = true
 	SMTPInsecureSkipVerify = true
 
-	client, err := newSMTPClient(fmt.Sprintf("%s:%d", server.host, server.port))
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, closeConn, err := newSMTPClient(ctx, fmt.Sprintf("%s:%d", server.host, server.port), smtpEmailSettings())
 	require.NoError(t, err)
-	defer client.Close()
+	defer closeConn()
 
 	select {
 	case command := <-server.startTLSCommands:
@@ -414,9 +417,11 @@ func TestNewSMTPClientKeepsImplicitTLSForLegacyPort465(t *testing.T) {
 	SMTPStartTLSEnabled = false
 	SMTPInsecureSkipVerify = true
 
-	client, err := newSMTPClient(fmt.Sprintf("%s:%d", server.host, server.port))
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, closeConn, err := newSMTPClient(ctx, fmt.Sprintf("%s:%d", server.host, server.port), smtpEmailSettings())
 	require.NoError(t, err)
-	defer client.Close()
+	defer closeConn()
 }
 
 func TestSendEmailSkipsAuthWhenCredentialsAreEmpty(t *testing.T) {

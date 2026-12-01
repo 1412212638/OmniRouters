@@ -192,7 +192,8 @@ func aggregate(events []Event, dimension func(Event) (string, string)) (map[grou
 }
 
 // CSV text may be interpreted as a formula by a spreadsheet application.
-func csvText(value string) string {
+// CSVText makes an untrusted text cell safe for spreadsheet applications.
+func CSVText(value string) string {
 	if strings.HasPrefix(value, "\t") || strings.HasPrefix(value, "\r") || strings.HasPrefix(value, "\n") ||
 		strings.HasPrefix(value, "\uFEFF") || strings.ContainsAny(firstRune(strings.TrimSpace(value)), "=+-@＝＋－＠") {
 		return "'" + value
@@ -217,7 +218,7 @@ func writeCSV(out io.Writer, rows [][]cell) error {
 		for i, column := range row {
 			values[i] = column.value
 			if !column.numeric {
-				values[i] = csvText(column.value)
+				values[i] = CSVText(column.value)
 			}
 		}
 		if err := writer.Write(values); err != nil {

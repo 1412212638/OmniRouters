@@ -286,7 +286,9 @@ export interface InvoiceProfile {
 /**
  * Topup record status
  */
-export type TopupStatus = 'success' | 'pending' | 'expired'
+export type TopupStatus = 'success' | 'pending' | 'failed' | 'expired'
+
+export type BillingHistorySearchField = 'keyword' | 'username' | 'user_id'
 
 /**
  * Topup billing record
@@ -296,9 +298,11 @@ export interface TopupRecord {
   id: number
   /** User ID */
   user_id: number
+  /** Current username, when available */
+  username?: string
   /** Topup amount (quota) */
   amount: number
-  /** Payment amount (actual money paid) */
+  /** Checkout amount recorded when the order was created */
   money: number
   /** Trade/order number */
   trade_no: string

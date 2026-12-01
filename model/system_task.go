@@ -22,8 +22,9 @@ const (
 	SystemTaskTypeModelUpdate                    = "model_update"
 	SystemTaskTypeMidjourneyPoll                 = "midjourney_poll"
 	SystemTaskTypeAsyncTaskPoll                  = "async_task_poll"
+	SystemTaskTypeEpayPoll                       = "epay_topup_poll"
 	SystemTaskTypeOrganizationInvitationReminder = "organization_invitation_reminder"
-	SystemTaskTypeMarketingEmailSend              = "marketing_email_send"
+	SystemTaskTypeMarketingEmailSend             = "marketing_email_send"
 )
 
 var ErrSystemTaskLockLost = errors.New("system task lock lost")

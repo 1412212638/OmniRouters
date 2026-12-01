@@ -66,6 +66,7 @@ const TYPE_LABEL: Record<string, string> = {
   model_update: 'Batch upstream model update',
   midjourney_poll: 'Drawing task polling',
   async_task_poll: 'Async task polling',
+  epay_topup_poll: 'Epay recharge order reconciliation',
   organization_invitation_reminder: 'Organization invitation reminders',
   billing_export: 'Billing export',
   billing_export_cleanup: 'Billing export cleanup',

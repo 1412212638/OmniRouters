@@ -9,6 +9,7 @@ import {
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ErrorState } from '@/components/error-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -80,7 +81,7 @@ export function RechargeHistory(props: {
           {t('Recharge records')}
         </h2>
         <div className='flex max-w-full flex-wrap items-center gap-2'>
-          {(history.total > 0 || history.keyword) && (
+          {(history.total > 0 || history.keyword || history.loading) && (
             <InputGroup className='h-8 w-full sm:w-56'>
               <InputGroupAddon>
                 <Search />
@@ -130,16 +131,30 @@ export function RechargeHistory(props: {
                 </TableCell>
               </TableRow>
             )}
-            {!history.loading && history.records.length === 0 && (
+            {!history.loading && history.error && (
               <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className='text-muted-foreground h-16 px-4 text-center'
-                >
-                  {t('No billing records found')}
+                <TableCell colSpan={5} role='alert'>
+                  <ErrorState
+                    title={t('Failed to load billing history')}
+                    description={history.error.message || undefined}
+                    onRetry={() => void history.refresh()}
+                    className='min-h-32'
+                  />
                 </TableCell>
               </TableRow>
             )}
+            {!history.loading &&
+              !history.error &&
+              history.records.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={5}
+                    className='text-muted-foreground h-16 px-4 text-center'
+                  >
+                    {t('No billing records found')}
+                  </TableCell>
+                </TableRow>
+              )}
             {!history.loading &&
               history.records.map((record) => {
                 const status = getStatusConfig(record.status)

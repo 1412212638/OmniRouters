@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 import { wechatLoginByCode } from '@/features/auth/api'
+import { localLoginTarget } from '@/features/auth/lib/login-redirect'
 import { getAffiliateCode } from '@/features/auth/lib/storage'
 import { getSelf } from '@/lib/api'
 import { useAuthStore, type AuthUser } from '@/stores/auth-store'
@@ -19,6 +20,7 @@ function OAuthComponent() {
 
   useEffect(() => {
     ;(async () => {
+      const redirect = localLoginTarget(search.redirect)
       try {
         if (search?.provider === 'wechat' && search.code) {
           await wechatLoginByCode(search.code, getAffiliateCode())
@@ -26,15 +28,14 @@ function OAuthComponent() {
         const res = await getSelf()
         if (res?.success) {
           useAuthStore.getState().auth.setUser(res.data as AuthUser)
-          const target = search?.redirect || '/dashboard'
-          navigate({ to: target, replace: true })
+          navigate({ href: redirect ?? '/dashboard', replace: true })
           return
         }
       } catch {
         /* empty */
       }
       toast.error(i18next.t('OAuth failed'))
-      navigate({ to: '/sign-in', replace: true })
+      navigate({ to: '/sign-in', search: { redirect }, replace: true })
     })()
   }, [navigate, search])
 

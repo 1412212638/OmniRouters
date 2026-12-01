@@ -38,6 +38,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     enabled: true,
     topup: true,
     billing_export: true,
+    invoice: true,
     subscription: true,
     tiers: true,
     ticket: true,
@@ -52,6 +53,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     setting: true,
     subscription: true,
     email: true,
+    invoice: true,
     ticket: true,
   },
 }
@@ -97,6 +99,7 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/usage-logs/drawing': { section: 'console', module: 'midjourney' },
   '/usage-logs/task': { section: 'console', module: 'task' },
   '/wallet': { section: 'personal', module: 'topup' },
+  '/account-invoices': { section: 'personal', module: 'invoice' },
   '/billing-exports': { section: 'personal', module: 'billing_export' },
   '/subscription-plans': { section: 'personal', module: 'subscription' },
   '/friends-hub': { section: 'personal', module: 'topup' },
@@ -112,6 +115,7 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/redemption-codes': { section: 'admin', module: 'redemption' },
   '/subscriptions': { section: 'admin', module: 'subscription' },
   '/email-settings': { section: 'admin', module: 'email' },
+  '/invoice-management': { section: 'admin', module: 'invoice' },
   '/system-settings': { section: 'admin', module: 'setting' },
   '/system-settings/site': { section: 'admin', module: 'setting' },
 }

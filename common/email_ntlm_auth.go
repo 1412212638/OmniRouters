@@ -9,10 +9,12 @@ import (
 )
 
 type smtpAutoAuth struct {
-	username string
-	password string
-	host     string
-	mech     string
+	username    string
+	password    string
+	host        string
+	mech        string
+	forceLogin  bool
+	preferLogin bool
 }
 
 func AutoSMTPAuth(username, password string) smtp.Auth {
@@ -21,12 +23,13 @@ func AutoSMTPAuth(username, password string) smtp.Auth {
 
 func (a *smtpAutoAuth) Start(server *smtp.ServerInfo) (string, []byte, error) {
 	host := a.host
-	useLoginAuth := false
+	useLoginAuth, preferLogin := a.forceLogin, a.preferLogin
 	if host == "" {
 		host = SMTPServer
 		useLoginAuth = SMTPForceAuthLogin
+		preferLogin = shouldUseSMTPLoginAuth(host, a.username)
 	}
-	if a.host == "" && !useLoginAuth && shouldUseSMTPLoginAuth() {
+	if !useLoginAuth && preferLogin {
 		useLoginAuth = !(server != nil && len(server.Auth) == 1 && smtpServerSupportsAuth(server, "NTLM"))
 	}
 	if useLoginAuth {

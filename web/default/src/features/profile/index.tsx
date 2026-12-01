@@ -12,12 +12,21 @@ import { LanguagePreferencesCard } from './components/language-preferences-card'
 import { PasskeyCard } from './components/passkey-card'
 import { ProfileHeader } from './components/profile-header'
 import { ProfileSecurityCard } from './components/profile-security-card'
-import { ProfileSettingsCard } from './components/profile-settings-card'
+import {
+  ProfileSettingsCard,
+  type ProfileSettingsTab,
+} from './components/profile-settings-card'
 import { SidebarModulesCard } from './components/sidebar-modules-card'
 import { TwoFACard } from './components/two-fa-card'
 import { useProfile } from './hooks'
 
-export function Profile() {
+export function Profile({
+  settingsTab,
+  onSettingsTabChange,
+}: {
+  settingsTab: ProfileSettingsTab
+  onSettingsTabChange: (tab: ProfileSettingsTab) => void
+}) {
   const { profile, loading, refreshProfile } = useProfile()
   const { status } = useStatus()
   const permissions = useAuthStore((s) => s.auth.user?.permissions)
@@ -47,6 +56,8 @@ export function Profile() {
                   profile={profile}
                   loading={loading}
                   onProfileUpdate={refreshProfile}
+                  activeTab={settingsTab}
+                  onTabChange={onSettingsTabChange}
                 />
                 <LanguagePreferencesCard
                   profile={profile}

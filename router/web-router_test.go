@@ -228,6 +228,23 @@ func TestUnknownWebRoutesAreNotKnown(t *testing.T) {
 	}
 }
 
+func TestInvoiceWebRoutesServePrivateSPA(t *testing.T) {
+	engine := gin.New()
+	page := []byte(`<!doctype html><html><head></head><body><div id="root"></div></body></html>`)
+	SetWebRouter(engine, ThemeAssets{DefaultIndexPage: page, ClassicIndexPage: page})
+	for _, path := range []string{"/account-invoices", "/invoice-management"} {
+		t.Run(path, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+			if response.Code != http.StatusOK {
+				t.Fatalf("expected status 200, got %d", response.Code)
+			}
+			assertContains(t, response.Body.String(), `<div id="root"></div>`)
+			assertContains(t, response.Body.String(), `<meta name="robots" content="noindex, nofollow" />`)
+		})
+	}
+}
+
 func TestBuildBrandedIndexPageAddsStructuredData(t *testing.T) {
 	c := newIndexPageTestContext("https://omnirouters.com/openai-compatible-api")
 	restore := setIndexPageBranding("OmniRouters", "https://cdn.example.test/logo.png")

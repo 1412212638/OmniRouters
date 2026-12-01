@@ -10,6 +10,7 @@ import {
   FormLabel,
 } from '@/components/ui/form'
 import { Switch } from '@/components/ui/switch'
+import { useStatus } from '@/hooks/use-status'
 
 import {
   SettingsControlChildren,
@@ -44,6 +45,7 @@ export function SidebarModulesSection({
   initialSerialized,
 }: SidebarModulesSectionProps) {
   const { t } = useTranslation()
+  const { status } = useStatus()
   const updateOption = useUpdateOption()
 
   const sectionMeta: Record<string, { title: string; description: string }> = {
@@ -110,6 +112,12 @@ export function SidebarModulesSection({
         title: t('Wallet'),
         description: t('Top up balance and view billing history.'),
       },
+      invoice: {
+        title: t('Invoice issuance'),
+        description: t(
+          'Track your invoice applications and download issued invoices.'
+        ),
+      },
       subscription: {
         title: t('Subscription Plans'),
         description: t('Browse and purchase user subscription plans.'),
@@ -156,6 +164,12 @@ export function SidebarModulesSection({
         title: t('Email Settings'),
         description: t(
           'Configure SMTP, sender templates, and marketing emails.'
+        ),
+      },
+      invoice: {
+        title: t('Invoice management'),
+        description: t(
+          'Review invoice requests and reconcile the payments used to issue them.'
         ),
       },
       ticket: {
@@ -208,8 +222,14 @@ export function SidebarModulesSection({
               title: toTitleCase(sectionKey),
               description: t('Custom sidebar section'),
             }
+            const invoiceEnabled =
+              sectionKey === 'admin'
+                ? status?.account_invoicing_admin_enabled === true
+                : status?.account_invoicing_enabled === true
             const modules = Object.entries(sectionConfig).filter(
-              ([moduleKey]) => moduleKey !== 'enabled'
+              ([moduleKey]) =>
+                moduleKey !== 'enabled' &&
+                (moduleKey !== 'invoice' || invoiceEnabled)
             )
 
             return (

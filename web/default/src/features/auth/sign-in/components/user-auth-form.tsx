@@ -138,7 +138,7 @@ export function UserAuthForm({
 
       if (res.success) {
         if (res.data?.require_2fa) {
-          redirectTo2FA()
+          redirectTo2FA(redirectTo)
           return
         }
 
@@ -259,6 +259,7 @@ export function UserAuthForm({
       >
         {!emailLoginExpanded && (
           <OAuthProviders
+            redirectTo={redirectTo}
             status={status}
             disabled={isLoading}
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
