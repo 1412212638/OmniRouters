@@ -5,7 +5,8 @@
 - Fixed the 27 diagnostics reproduced by a forced TypeScript build. Added the UI tests' missing development dependencies and a Vitest entry point. Aligned model pricing defaults, conversion snapshots and nullable selections, and kept the existing normalization for historical channel test modes. Existing backend pricing and payment paths are preserved.
 - Older image models now use the default reference image configuration. The code editor honors its autofocus and placeholder settings. The searchable combobox forwards its accessible name and required state and positions the option list within the active drawer or in the document body.
 - The authenticated header keeps its home and search controls compact and lets workspace names shrink on phones. A Chrome fixture with long site and organization names reproduced a 624px header on a 375px viewport before the fix. Tested the statement and profile pages at nine widths from 320 to 1440px after the fix, including opening the workspace menu and search dialog.
-- Forced full frontend type checking, production build, targeted lint, 28 Vitest checks, 25 targeted Bun regressions and a frozen offline Bun installation passed locally. Browser measurements used emulation and synthetic data. Source and publication pending.
+- Forced full frontend type checking, production build, targeted lint, 28 Vitest checks, 25 targeted Bun regressions and a frozen offline Bun installation passed locally. Browser measurements used emulation and synthetic data.
+- Published in `bd9fae7c3` on `origin/main`.
 
 ## 2026-12-01 - Reconcile cash payments, wallet activity and API usage on the statement page
 
