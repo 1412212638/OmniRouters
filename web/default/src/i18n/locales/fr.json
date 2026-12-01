@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Checked {{checked}} · No new payments or expirations": "Commandes vérifiées : {{checked}} · Aucun nouveau paiement ni aucune nouvelle expiration",
     "Reminders sent: {{sent}}": "Rappels envoyés : {{sent}}",
     "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Vérifiées : {{checked}} · Payées : {{paid}} · Expirées : {{expired}} · Erreurs : {{errors}}",
     "Recharge invoicing": "Facturation des recharges",

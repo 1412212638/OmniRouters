@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Checked {{checked}} · No new payments or expirations": "Проверено: {{checked}} · Новых оплат и истёкших заказов нет",
     "Reminders sent: {{sent}}": "Отправлено напоминаний: {{sent}}",
     "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Проверено: {{checked}} · Оплачено: {{paid}} · Просрочено: {{expired}} · Ошибок: {{errors}}",
     "Recharge invoicing": "Счета за пополнение баланса",

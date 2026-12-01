@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Checked {{checked}} · No new payments or expirations": "Đã kiểm tra {{checked}} đơn · Không có đơn mới thanh toán hoặc hết hạn",
     "Reminders sent: {{sent}}": "Đã gửi {{sent}} lời nhắc",
     "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Đã kiểm tra {{checked}} · Đã thanh toán {{paid}} · Hết hạn {{expired}} · Lỗi {{errors}}",
     "Recharge invoicing": "Hóa đơn nạp tiền",

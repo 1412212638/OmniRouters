@@ -82,6 +82,7 @@ function isActiveStatus(status: SystemTaskStatus) {
 }
 
 function getProgress(task: SystemTask): number | null {
+  if (task.status === 'succeeded') return 100
   const progress = (task.state as { progress?: unknown } | undefined)?.progress
   if (typeof progress !== 'number' || Number.isNaN(progress)) return null
   return Math.min(100, Math.max(0, progress))
@@ -104,6 +105,16 @@ function taskSummary(task: SystemTask, t: TFunction) {
       typeof expired === 'number' &&
       typeof errors === 'number'
     ) {
+      if (
+        task.status === 'succeeded' &&
+        paid === 0 &&
+        expired === 0 &&
+        errors === 0
+      ) {
+        return t('Checked {{checked}} · No new payments or expirations', {
+          checked,
+        })
+      }
       return t(
         'Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}',
         { checked, paid, expired, errors }
@@ -178,9 +189,7 @@ function SystemTasksTable(props: SystemTasksTableProps) {
                 </TableCell>
                 <TableCell className='py-3 align-middle'>
                   {progress === null ? (
-                    <span className='text-muted-foreground text-xs'>
-                      {task.status === 'succeeded' ? t('Completed') : '—'}
-                    </span>
+                    <span className='text-muted-foreground text-xs'>—</span>
                   ) : (
                     <div className='flex items-center gap-2'>
                       <Progress

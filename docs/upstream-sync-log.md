@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-01 - Unify completion bars in system task history
+
+- The default system task panel shows successful runs with the same full progress bar and percentage, including historical runs with no saved percentage. Other states continue to use reported progress only. A successful Epay poll with zero payments, expirations and errors now reports how many orders it checked and that there were no new payments or expirations. Other outcomes keep their detailed counters. All seven locale entries were checked. Order polling and payment settlement are unchanged.
+- Local React rendering checks passed for historical success, reported live progress, waiting and failed states, zero reminders and both Epay summaries. The default frontend production build and targeted frontend lint passed.
+
 ## 2026-12-01 - Clarify task outcomes and expire missing Epay orders
 
 - System task history displays completion for successful tasks without percentage reports and renders recorded Epay reconciliation counts and invitation reminder totals, including zero. Partial results and errors can appear together. Tasks that report a percentage retain their progress bars. All seven default UI locales were updated.

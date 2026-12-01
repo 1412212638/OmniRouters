@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Checked {{checked}} · No new payments or expirations": "照会 {{checked}} 件 · 新たな入金・期限切れなし",
     "Reminders sent: {{sent}}": "送信したリマインダー：{{sent}} 件",
     "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "照会 {{checked}} 件 · 入金確認 {{paid}} 件 · 期限切れ {{expired}} 件 · エラー {{errors}} 件",
     "Recharge invoicing": "チャージの請求書発行",
