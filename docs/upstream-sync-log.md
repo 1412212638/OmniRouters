@@ -5,7 +5,7 @@
 - System task history displays completion for successful tasks without percentage reports and renders recorded Epay reconciliation counts and invitation reminder totals, including zero. Partial results and errors can appear together. Tasks that report a percentage retain their progress bars. All seven default UI locales were updated.
 - Pending Epay top-ups expire on their next eligible check when the configured gateway explicitly reports an unknown order. Existing unpaid orders retain the 24-hour threshold. Query errors retain the retry policy, and late verified payments remain idempotent. No gateway deletion is performed by the poller.
 - The SQLite and mock HTTPS controller regressions passed with the existing test overlay: a seven-hour-old missing order expired, an existing unpaid order stayed pending, delayed callbacks credited once and V2 query failures remained distinct from a missing order. Local React rendering checked counts, partial failures, completion, real progress and missing historical summaries. Default frontend production build, targeted lint and whitespace checks passed. The live order and merchant response have not been inspected.
-- Publication status recorded following push.
+- Published in `618e8e4c7` on `origin/main`.
 
 ## 2026-12-01 - Describe the invoice ledger without naming the payment provider
 
