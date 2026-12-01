@@ -5,7 +5,7 @@
 - Added a three-mode recharge invoicing control to the default payment gateway settings and localized all seven supported catalogs. Root users can save the mode with the existing system options API. Each cluster uses its saved setting, with the existing environment variable as the initial default. Customer and finance routes, payment evidence capture and email delivery follow the selected mode. The wallet invoice-information card retains its independent visibility control.
 - The invoice delivery worker stays idle while issuance is disabled and resumes polling when enabled. Existing invoice eligibility, balance accounting and PDF permissions are preserved.
 - Verified root option updates, invalid-value rejection, SQLite persistence and route access across all modes. The email worker resumed after starting disabled. Targeted service and controller tests used the existing test overlay for unrelated compilation errors. Router regression also passed directly. Default frontend production build, targeted frontend lint and whitespace checks passed. Live multi-node propagation and production email delivery remain unverified.
-- Publication tracked in the follow-up entry for this release.
+- Published in `973a71f25` on `origin/main`.
 
 ## 2026-12-01 - Reconcile pending Epay wallet orders
 
