@@ -55,6 +55,11 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  getCurrencyDisplay,
+  getCurrencyLabel,
+  formatQuotaWithCurrency,
+} from '@/lib/currency'
+import {
   formatQuota,
   formatTimestampToDate,
   parseQuotaFromDollars,
@@ -63,6 +68,8 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  type OrganizationFilters,
+  apiFilters,
   acceptOrganizationInvitation,
   createOrganization,
   createOrganizationToken,
@@ -83,21 +90,64 @@ import {
   updateOrganizationToken,
   deleteOrganizationToken,
   getOrganizationLogs,
+  getOrganizationActivity,
   leaveOrganization,
   transferOrganizationOwnership,
 } from './api'
+import { ActivityRow, ListFilters, Pager, QueryState } from './list-controls'
 import type { OrganizationMember } from './types'
 import { useActiveOrganizationId, useWorkspaceStore } from './workspace-store'
 
-export function Organizations(props: { manageCurrent?: boolean }) {
+function useBalanceUnit() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
+  return getCurrencyDisplay().meta.kind === 'tokens'
+    ? t('Tokens')
+    : getCurrencyLabel()
+}
+
+export function Organizations(props: { manageCurrent?: boolean }) {
   const userId = useAuthStore((state) => state.auth.user?.id)
   const activeId = useActiveOrganizationId()
   const selectOrganization = useWorkspaceStore(
     (state) => state.selectOrganization
   )
   const selectorEntry = useRef(false)
+  useEffect(() => {
+    if (props.manageCurrent) return
+    if (selectorEntry.current) return
+    selectorEntry.current = true
+    if (userId && activeId !== null) selectOrganization(userId, null)
+  }, [activeId, props.manageCurrent, selectOrganization, userId])
+  return <OrganizationWorkspacePage key={`${userId}-${activeId}`} />
+}
+function OrganizationWorkspacePage() {
+  const { t } = useTranslation()
+  const unit = useBalanceUnit()
+  const username = useAuthStore((state) => state.auth.user?.username)
+  const [tab, setTab] = useState('overview')
+  const [inviteRole, setInviteRole] = useState<'admin' | 'member'>('member')
+  const [memberSearch, setMemberSearch] = useState('')
+  const [sortUsage, setSortUsage] = useState(false)
+  const [keyPage, setKeyPage] = useState(1)
+  const [walletPage, setWalletPage] = useState(1)
+  const [activityPage, setActivityPage] = useState(1)
+  const [keyFilters, setKeyFilters] = useState<OrganizationFilters>({})
+  const [walletFilters, setWalletFilters] = useState<OrganizationFilters>({})
+  const [logFilters, setLogFilters] = useState<OrganizationFilters>({})
+  const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(
+    null
+  )
+  const [transferring, setTransferring] = useState(false)
+  const transferLock = useRef(false)
+  const requestKey = useRef('')
+
+  const queryClient = useQueryClient()
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const activeId = useActiveOrganizationId()
+  const selectOrganization = useWorkspaceStore(
+    (state) => state.selectOrganization
+  )
+
   const [organizationName, setOrganizationName] = useState('')
   const [organizationSearch, setOrganizationSearch] = useState('')
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -114,12 +164,9 @@ export function Organizations(props: { manageCurrent?: boolean }) {
   const organizations = useQuery({
     queryKey: ['organizations', userId],
     queryFn: getOrganizations,
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && activeId === null,
   })
-  const selectedId = organizations.isSuccess
-    ? (organizations.data.find((entry) => entry.organization.id === activeId)
-        ?.organization.id ?? null)
-    : null
+  const selectedId = activeId
   const filteredOrganizations = useMemo(() => {
     const query = organizationSearch.trim().toLocaleLowerCase()
     if (!query) return organizations.data ?? []
@@ -127,12 +174,6 @@ export function Organizations(props: { manageCurrent?: boolean }) {
       entry.organization.name.toLocaleLowerCase().includes(query)
     )
   }, [organizationSearch, organizations.data])
-  useEffect(() => {
-    if (props.manageCurrent) return
-    if (selectorEntry.current) return
-    selectorEntry.current = true
-    if (userId && activeId !== null) selectOrganization(userId, null)
-  }, [activeId, props.manageCurrent, selectOrganization, userId])
   const organization = useQuery({
     queryKey: ['organization', userId, selectedId],
     queryFn: () => getOrganization(selectedId as number),
@@ -145,32 +186,53 @@ export function Organizations(props: { manageCurrent?: boolean }) {
   const members = useQuery({
     queryKey: ['organization-members', userId, selectedId],
     queryFn: () => getOrganizationMembers(selectedId as number),
-    enabled: selectedId !== null && canManage,
+    enabled: selectedId !== null && canManage && tab === 'members',
   })
   const invitations = useQuery({
     queryKey: ['organization-invitations', userId, selectedId],
     queryFn: () => getOrganizationInvitations(selectedId as number),
-    enabled: selectedId !== null && canManage,
+    enabled: selectedId !== null && canManage && tab === 'members',
   })
   const pendingInvitations = useQuery({
     queryKey: ['organization-invitations-pending', userId],
     queryFn: getMyOrganizationInvitations,
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && activeId === null,
   })
   const tokens = useQuery({
-    queryKey: ['organization-tokens', userId, selectedId, membershipRole],
-    queryFn: () => getOrganizationTokens(selectedId as number),
-    enabled: selectedId !== null && membershipRole !== undefined,
+    queryKey: [
+      'organization-tokens',
+      userId,
+      selectedId,
+      membershipRole,
+      keyPage,
+      keyFilters,
+    ],
+    queryFn: () =>
+      getOrganizationTokens(selectedId as number, keyPage, keyFilters),
+    enabled:
+      selectedId !== null && membershipRole !== undefined && tab === 'keys',
   })
   const usage = useQuery({
     queryKey: ['organization-usage', userId, selectedId, membershipRole],
     queryFn: () => getOrganizationUsage(selectedId as number),
-    enabled: selectedId !== null && membershipRole !== undefined,
+    enabled:
+      selectedId !== null && membershipRole !== undefined && tab === 'overview',
   })
   const transactions = useQuery({
-    queryKey: ['organization-wallet-transactions', userId, selectedId],
-    queryFn: () => getOrganizationWalletTransactions(selectedId as number),
-    enabled: selectedId !== null && canManage,
+    queryKey: [
+      'organization-wallet-transactions',
+      userId,
+      selectedId,
+      walletPage,
+      walletFilters,
+    ],
+    queryFn: () =>
+      getOrganizationWalletTransactions(
+        selectedId as number,
+        walletPage,
+        apiFilters(walletFilters)
+      ),
+    enabled: selectedId !== null && canManage && tab === 'wallet',
   })
 
   const logs = useQuery({
@@ -180,10 +242,43 @@ export function Organizations(props: { manageCurrent?: boolean }) {
       selectedId,
       membershipRole,
       logPage,
+      logFilters,
     ],
-    queryFn: () => getOrganizationLogs(selectedId as number, logPage),
-    enabled: selectedId !== null && membershipRole !== undefined,
+    queryFn: () =>
+      getOrganizationLogs(
+        selectedId as number,
+        logPage,
+        apiFilters(logFilters)
+      ),
+    enabled:
+      selectedId !== null && membershipRole !== undefined && tab === 'logs',
   })
+  const activity = useQuery({
+    queryKey: ['organization-activity', userId, selectedId, activityPage],
+    queryFn: () => getOrganizationActivity(selectedId as number, activityPage),
+    enabled: !!selectedId && canManage && tab === 'activity',
+  })
+  const openLogs = (filter: OrganizationFilters) => {
+    setLogFilters(filter)
+    setLogPage(1)
+    setTab('logs')
+  }
+  const visibleMembers = (members.data || []).filter((m) =>
+    [m.username, m.display_name].some((name) =>
+      name.toLocaleLowerCase().includes(memberSearch.trim().toLocaleLowerCase())
+    )
+  )
+  if (sortUsage) {
+    const share = (m: OrganizationMember) =>
+      m.monthly_quota_limit ? m.monthly_used_quota / m.monthly_quota_limit : -1
+    visibleMembers.sort((a, b) => share(b) - share(a))
+  }
+  const monthUsage =
+    canManage && usage.data?.members
+      ? usage.data.members.reduce((sum, member) => sum + member.used_quota, 0)
+      : usage.data?.monthly_used_quota
+  const formattedMonthUsage =
+    typeof monthUsage === 'number' ? formatQuota(monthUsage) : '—'
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['organizations'] })
     void queryClient.invalidateQueries({ queryKey: ['organization'] })
@@ -216,7 +311,12 @@ export function Organizations(props: { manageCurrent?: boolean }) {
   const invite = () => {
     if (!selectedId || !inviteEmail.trim()) return
     action(
-      () => inviteOrganizationMember(selectedId, inviteEmail.trim(), 'member'),
+      () =>
+        inviteOrganizationMember(
+          selectedId,
+          inviteEmail.trim(),
+          membershipRole === 'owner' ? inviteRole : 'member'
+        ),
       'Invitation sent'
     )
     setInviteEmail('')
@@ -241,11 +341,52 @@ export function Organizations(props: { manageCurrent?: boolean }) {
     ) {
       return
     }
-    action(
-      () => transferToOrganization(selectedId, quota),
-      'Organization balance updated'
-    )
-    setTransferAmount('')
+    if (
+      organization.data?.organization.quota === undefined ||
+      transferLock.current
+    ) {
+      return
+    }
+    if (!requestKey.current) requestKey.current = crypto.randomUUID()
+    setConfirmation({
+      title: t('Confirm transfer'),
+      description: t(
+        'Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.',
+        {
+          amount: formatQuotaWithCurrency(quota, {
+            abbreviate: false,
+            digitsSmall: 8,
+            digitsLarge: 8,
+          }),
+          account: username || `#${userId}`,
+          organization: organization.data.organization.name,
+          balance: formatQuotaWithCurrency(
+            organization.data.organization.quota + quota,
+            { abbreviate: false, digitsSmall: 8, digitsLarge: 8 }
+          ),
+        }
+      ),
+      run: async () => {
+        if (transferLock.current) return
+        transferLock.current = true
+        setTransferring(true)
+        try {
+          await transferToOrganization(selectedId, quota, requestKey.current)
+          requestKey.current = ''
+          setTransferAmount('')
+          setWalletPage(1)
+          refresh()
+          toast.success(t('Organization balance updated'))
+        } catch (error) {
+          toast.error(
+            error instanceof Error ? error.message : t('Request failed')
+          )
+        } finally {
+          transferLock.current = false
+          setTransferring(false)
+        }
+      },
+    })
   }
   const copyKey = async (tokenId: number) => {
     if (!selectedId) return
@@ -454,8 +595,19 @@ export function Organizations(props: { manageCurrent?: boolean }) {
               </Card>
             ))}
 
-          {selectedId ? (
-            <Tabs defaultValue='overview' className='flex flex-col gap-4'>
+          {activeId === null && (
+            <>
+              <QueryState query={organizations} />
+              <QueryState query={pendingInvitations} />
+            </>
+          )}
+          {selectedId && <QueryState query={organization} />}
+          {selectedId && organization.isSuccess ? (
+            <Tabs
+              value={tab}
+              onValueChange={(value) => setTab(value as string)}
+              className='flex flex-col gap-4'
+            >
               <TabsList className='w-full justify-start overflow-x-auto'>
                 <TabsTrigger value='overview'>{t('Overview')}</TabsTrigger>
                 {canManage && (
@@ -467,6 +619,11 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                 <TabsTrigger value='keys'>
                   {t('Organization API Keys')}
                 </TabsTrigger>
+                {canManage && (
+                  <TabsTrigger value='activity'>
+                    {t('Activity log')}
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value='logs'>{t('Usage Logs')}</TabsTrigger>
               </TabsList>
               {organization.data?.membership.role !== 'owner' && (
@@ -503,38 +660,40 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                       <CardTitle>{t('Organization balance')}</CardTitle>
                     </CardHeader>
                     <CardContent className='text-2xl font-semibold'>
-                      {formatQuota(organization.data?.organization.quota ?? 0)}
+                      {organization.data.organization.quota === undefined
+                        ? '—'
+                        : formatQuota(organization.data.organization.quota)}
                     </CardContent>
                   </Card>
                 )}
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t('This month (UTC)')}</CardTitle>
+                    <CardTitle>
+                      {canManage
+                        ? t('Organization usage this month (UTC)')
+                        : t('This month (UTC)')}
+                    </CardTitle>
                     <CardDescription>
-                      {t('Member quotas reset at 00:00 UTC on the first of each month.')}
+                      {t(
+                        'Member quotas reset at 00:00 UTC on the first of each month.'
+                      )}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className='text-2xl font-semibold'>
-                    {formatQuota(
-                      usage.data?.members?.reduce(
-                        (total, member) => total + member.used_quota,
-                        0
-                      ) ??
-                        usage.data?.monthly_used_quota ??
-                        organization.data?.monthly_used_quota ??
-                        0
+                    {usage.isSuccess ? (
+                      formattedMonthUsage
+                    ) : (
+                      <QueryState query={usage} />
                     )}
                   </CardContent>
                 </Card>
                 {canManage && (
                   <Card>
                     <CardHeader>
-                      <CardTitle>{t('Requests')}</CardTitle>
+                      <CardTitle>{t('Lifetime requests')}</CardTitle>
                     </CardHeader>
                     <CardContent className='text-2xl font-semibold'>
-                      {usage.data?.request_count ??
-                        organization.data?.organization.request_count ??
-                        0}
+                      {organization.data.organization.request_count ?? '—'}
                     </CardContent>
                   </Card>
                 )}
@@ -551,6 +710,21 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                         : t('Unlimited')}
                     </CardContent>
                   </Card>
+                )}
+                {canManage && (
+                  <div className='flex flex-wrap items-center gap-2 md:col-span-3'>
+                    <Button
+                      variant='outline'
+                      render={<Link to='/billing-exports' />}
+                    >
+                      {t('Reconciliation Center')}
+                    </Button>
+                    <span className='text-muted-foreground text-sm'>
+                      {t(
+                        'Statements use calendar months in Beijing time (UTC+8).'
+                      )}
+                    </span>
+                  </div>
                 )}
                 {canManage && (
                   <Card className='md:col-span-3'>
@@ -577,6 +751,24 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                             }
                           />
                         </Field>
+                        {membershipRole === 'owner' && (
+                          <NativeSelect
+                            aria-label={t('Role')}
+                            value={inviteRole}
+                            onChange={(e) =>
+                              setInviteRole(
+                                e.target.value as 'member' | 'admin'
+                              )
+                            }
+                          >
+                            <NativeSelectOption value='member'>
+                              {t('member')}
+                            </NativeSelectOption>
+                            <NativeSelectOption value='admin'>
+                              {t('admin')}
+                            </NativeSelectOption>
+                          </NativeSelect>
+                        )}
                         <Button onClick={invite} disabled={!inviteEmail.trim()}>
                           <MailPlus data-icon='inline-start' />
                           {t('Send invitation')}
@@ -593,118 +785,230 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                       <CardTitle>{t('Members')}</CardTitle>
                     </CardHeader>
                     <CardContent className='flex flex-col gap-2'>
-                      {(members.data ?? []).map((member) => (
-                        <div
-                          key={member.user_id}
-                          className='flex flex-wrap items-center justify-between gap-3 border-b py-3 last:border-0'
+                      <div className='flex flex-wrap gap-2'>
+                        <Input
+                          className='max-w-xs'
+                          aria-label={t('Search members')}
+                          placeholder={t('Search members')}
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                        />
+                        <Button
+                          variant='outline'
+                          aria-pressed={sortUsage}
+                          onClick={() => setSortUsage(!sortUsage)}
                         >
-                          <div>
-                            <div className='font-medium'>
-                              {member.display_name || member.username}
+                          {t('Sort by quota usage')}
+                        </Button>
+                      </div>
+                      <QueryState
+                        query={members}
+                        empty={!visibleMembers.length}
+                      />
+                      {members.isSuccess &&
+                        visibleMembers.map((member) => (
+                          <div
+                            key={member.user_id}
+                            className='flex flex-wrap items-center justify-between gap-3 border-b py-3 last:border-0'
+                          >
+                            <div>
+                              <div className='font-medium'>
+                                {member.display_name || member.username}
+                              </div>
+                              <div className='text-muted-foreground text-xs'>
+                                #{member.user_id} · {member.email}
+                              </div>
                             </div>
-                            <div className='text-muted-foreground text-xs'>
-                              {member.email}
-                            </div>
-                          </div>
-                          <div className='flex items-center gap-2'>
-                            <Badge variant='outline'>{t(member.role)}</Badge>
-                            <span className='text-muted-foreground text-xs'>
-                              {formatQuota(member.monthly_used_quota)}
-                            </span>
-                            {member.role !== 'owner' &&
-                              (organization.data?.membership.role === 'owner' ||
-                                member.role === 'member') && (
-                                <MemberControls
-                                  key={`${member.user_id}-${member.monthly_quota_limit}-${member.role}`}
-                                  member={member}
-                                  owner={
-                                    organization.data?.membership.role ===
-                                    'owner'
-                                  }
-                                  onSave={(data) =>
-                                    selectedId &&
-                                    action(
-                                      () =>
-                                        updateOrganizationMember(
-                                          selectedId,
-                                          member.user_id,
-                                          data
+                            <div className='flex flex-wrap items-center gap-2'>
+                              <Badge variant='outline'>{t(member.role)}</Badge>
+                              <span className='text-muted-foreground text-xs'>
+                                {formatQuota(member.monthly_used_quota)} /{' '}
+                                {member.monthly_quota_limit
+                                  ? formatQuota(member.monthly_quota_limit)
+                                  : t('Unlimited')}
+                                {member.monthly_quota_limit > 0 && (
+                                  <>
+                                    <progress
+                                      className='block w-28'
+                                      aria-label={t('Usage')}
+                                      max={member.monthly_quota_limit}
+                                      value={Math.min(
+                                        member.monthly_used_quota,
+                                        member.monthly_quota_limit
+                                      )}
+                                    />
+                                    {t('Remaining')} ·{' '}
+                                    {formatQuota(
+                                      Math.max(
+                                        0,
+                                        member.monthly_quota_limit -
+                                          member.monthly_used_quota
+                                      )
+                                    )}
+                                  </>
+                                )}
+                              </span>
+                              <Button
+                                size='sm'
+                                variant='ghost'
+                                onClick={() =>
+                                  openLogs({ user_id: String(member.user_id) })
+                                }
+                              >
+                                {t('Usage Logs')}
+                              </Button>
+                              {member.role !== 'owner' &&
+                                (organization.data?.membership.role ===
+                                  'owner' ||
+                                  member.role === 'member') && (
+                                  <MemberControls
+                                    key={`${member.user_id}-${member.monthly_quota_limit}-${member.role}`}
+                                    member={member}
+                                    owner={
+                                      organization.data?.membership.role ===
+                                      'owner'
+                                    }
+                                    onSave={(data) =>
+                                      selectedId &&
+                                      action(
+                                        () =>
+                                          updateOrganizationMember(
+                                            selectedId,
+                                            member.user_id,
+                                            data
+                                          ),
+                                        'Member updated'
+                                      )
+                                    }
+                                    onRemove={() =>
+                                      setConfirmation({
+                                        title: t('Remove member'),
+                                        description: t(
+                                          'Removing {{name}} will disable {{count}} active keys.',
+                                          {
+                                            name:
+                                              member.display_name ||
+                                              member.username,
+                                            count: member.active_keys,
+                                          }
                                         ),
-                                      'Member updated'
-                                    )
-                                  }
-                                  onRemove={() =>
-                                    setConfirmation({
-                                      title: t('Remove member'),
-                                      description: t(
-                                        'The member will lose organization access and their organization keys will be disabled.'
-                                      ),
-                                      run: () =>
-                                        selectedId &&
-                                        action(
-                                          () =>
-                                            removeOrganizationMember(
-                                              selectedId,
-                                              member.user_id
-                                            ),
-                                          'Member removed'
-                                        ),
-                                    })
-                                  }
-                                  onTransfer={
-                                    organization.data?.membership.role ===
-                                    'owner'
-                                      ? () =>
-                                          setConfirmation({
-                                            title: t('Transfer ownership'),
-                                            description: t(
-                                              'This member will become the owner. Your role will change to administrator.'
-                                            ),
-                                            run: () =>
-                                              selectedId &&
-                                              action(
-                                                () =>
-                                                  transferOrganizationOwnership(
-                                                    selectedId,
-                                                    member.user_id
-                                                  ),
-                                                'Ownership transferred'
+                                        run: () =>
+                                          selectedId &&
+                                          action(
+                                            () =>
+                                              removeOrganizationMember(
+                                                selectedId,
+                                                member.user_id
                                               ),
-                                          })
-                                      : undefined
-                                  }
-                                />
-                              )}
+                                            'Member removed'
+                                          ),
+                                      })
+                                    }
+                                    onTransfer={
+                                      organization.data?.membership.role ===
+                                      'owner'
+                                        ? () =>
+                                            setConfirmation({
+                                              title: t('Transfer ownership'),
+                                              description: t(
+                                                'This member will become the owner. Your role will change to administrator.'
+                                              ),
+                                              run: () =>
+                                                selectedId &&
+                                                action(
+                                                  () =>
+                                                    transferOrganizationOwnership(
+                                                      selectedId,
+                                                      member.user_id
+                                                    ),
+                                                  'Ownership transferred'
+                                                ),
+                                            })
+                                        : undefined
+                                    }
+                                  />
+                                )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                      {(invitations.data ?? [])
-                        .filter((invitation) => invitation.status === 'pending')
-                        .map((invitation) => (
+                        ))}
+                      <h3 className='font-medium'>{t('Invitations')}</h3>
+                      <QueryState
+                        query={invitations}
+                        empty={!invitations.data?.length}
+                      />
+                      {invitations.isSuccess &&
+                        invitations.data.map((invitation) => (
                           <div
                             key={`invitation-${invitation.id}`}
-                            className='text-muted-foreground flex items-center gap-2 border-b py-3 text-sm last:border-0'
+                            className='text-muted-foreground flex flex-wrap items-center gap-2 border-b py-3 text-sm last:border-0'
                           >
                             <MailPlus className='size-4' />
                             {invitation.email}
-                            <Badge variant='outline'>{t('Pending')}</Badge>
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              onClick={() =>
-                                selectedId &&
-                                action(
-                                  () =>
-                                    revokeOrganizationInvitation(
-                                      selectedId,
-                                      invitation.id
-                                    ),
-                                  'Invitation revoked'
-                                )
+                            <Badge variant='outline'>
+                              {
+                                (
+                                  {
+                                    pending: t('Pending'),
+                                    revoked: t('Revoked'),
+                                    accepted: t('Accepted'),
+                                    expired: t('Expired'),
+                                  } as Record<string, string>
+                                )[invitation.status]
                               }
-                            >
-                              {t('Revoke')}
-                            </Button>
+                            </Badge>
+                            <span>
+                              {t(invitation.role)} · {t('Invited by')}{' '}
+                              {invitation.inviter ||
+                                `#${invitation.invited_by}`}{' '}
+                              · {t('Created at')}{' '}
+                              {formatTimestampToDate(invitation.created_at)} ·{' '}
+                              {t('Expires at')}{' '}
+                              {formatTimestampToDate(invitation.expires_at)}
+                            </span>
+                            {invitation.status === 'expired' &&
+                              (membershipRole === 'owner' ||
+                                invitation.role === 'member') && (
+                                <Button
+                                  variant='outline'
+                                  size='sm'
+                                  onClick={() =>
+                                    action(
+                                      () =>
+                                        inviteOrganizationMember(
+                                          selectedId,
+                                          invitation.email,
+                                          invitation.role === 'admin'
+                                            ? 'admin'
+                                            : 'member'
+                                        ),
+                                      'Invitation sent'
+                                    )
+                                  }
+                                >
+                                  {t('Invite again')}
+                                </Button>
+                              )}
+                            {invitation.status === 'pending' &&
+                              (membershipRole === 'owner' ||
+                                invitation.role === 'member') && (
+                                <Button
+                                  variant='ghost'
+                                  size='sm'
+                                  onClick={() =>
+                                    selectedId &&
+                                    action(
+                                      () =>
+                                        revokeOrganizationInvitation(
+                                          selectedId,
+                                          invitation.id
+                                        ),
+                                      'Invitation revoked'
+                                    )
+                                  }
+                                >
+                                  {t('Revoke')}
+                                </Button>
+                              )}
                           </div>
                         ))}
                     </CardContent>
@@ -729,7 +1033,7 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                       <FieldGroup className='sm:flex-row sm:items-end'>
                         <Field>
                           <FieldLabel htmlFor='transferAmount'>
-                            {t('Transfer amount')}
+                            {t('Transfer amount')} ({unit})
                           </FieldLabel>
                           <Input
                             id='transferAmount'
@@ -737,60 +1041,85 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                             min='0'
                             step='any'
                             value={transferAmount}
-                            onChange={(event) =>
+                            disabled={transferring}
+                            onChange={(event) => {
+                              requestKey.current = ''
                               setTransferAmount(event.target.value)
-                            }
+                            }}
                           />
                         </Field>
                         <Button
                           onClick={transfer}
-                          disabled={!(Number(transferAmount) > 0)}
+                          disabled={
+                            transferring || !(Number(transferAmount) > 0)
+                          }
                         >
                           {t('Transfer to organization')}
                         </Button>
                       </FieldGroup>
-                      {(transactions.data ?? []).map((transaction) => (
-                        <div
-                          key={transaction.id}
-                          className='flex justify-between gap-3 border-b py-2 text-sm last:border-0'
-                        >
-                          <div className='min-w-0 flex-1'>
-                            <div className='flex flex-wrap gap-x-3 gap-y-1'>
-                              <span>
-                                {new Date(
-                                  transaction.created_at * 1000
-                                ).toLocaleString()}
-                              </span>
-                              <span>
-                                {transaction.user_name || t('System')}
-                              </span>
-                              <span>
-                                {(
-                                  {
-                                    transfer_in: t('Transfer in'),
-                                    topup: t('Add funds'),
-                                  } as Record<string, string>
-                                )[transaction.type] ?? transaction.type}
-                              </span>
-                            </div>
-                            {transaction.description && (
-                              <div className='text-muted-foreground truncate text-xs'>
-                                {transaction.description ===
-                                'Personal wallet transfer'
-                                  ? t('Transfer from personal balance')
-                                  : transaction.description}
+                      <ListFilters
+                        key={JSON.stringify(walletFilters)}
+                        section='wallet'
+                        manager={canManage}
+                        initial={walletFilters}
+                        apply={(f) => {
+                          setWalletFilters(f)
+                          setWalletPage(1)
+                        }}
+                      />
+                      <QueryState
+                        query={transactions}
+                        empty={!transactions.data?.items.length}
+                      />
+                      <Pager
+                        page={walletPage}
+                        total={transactions.data?.total ?? 0}
+                        change={setWalletPage}
+                      />
+                      {transactions.isSuccess &&
+                        transactions.data.items.map((transaction) => (
+                          <div
+                            key={transaction.id}
+                            className='flex justify-between gap-3 border-b py-2 text-sm last:border-0'
+                          >
+                            <div className='min-w-0 flex-1'>
+                              <div className='flex flex-wrap gap-x-3 gap-y-1'>
+                                <span>
+                                  {new Date(
+                                    transaction.created_at * 1000
+                                  ).toLocaleString()}
+                                </span>
+                                <span>
+                                  #{transaction.id} ·{' '}
+                                  {transaction.user_name || t('System')}
+                                </span>
+                                <span>
+                                  {(
+                                    {
+                                      transfer_in: t('Transfer in'),
+                                      topup: t('Add funds'),
+                                    } as Record<string, string>
+                                  )[transaction.type] ?? transaction.type}
+                                </span>
                               </div>
-                            )}
-                          </div>
-                          <div className='text-right'>
-                            <div>{formatQuota(transaction.amount)}</div>
-                            <div className='text-muted-foreground text-xs'>
-                              {t('Balance')}:{' '}
-                              {formatQuota(transaction.balance_after)}
+                              {transaction.description && (
+                                <div className='text-muted-foreground truncate text-xs'>
+                                  {transaction.description ===
+                                  'Personal wallet transfer'
+                                    ? t('Transfer from personal balance')
+                                    : transaction.description}
+                                </div>
+                              )}
+                            </div>
+                            <div className='text-right'>
+                              <div>{formatQuota(transaction.amount)}</div>
+                              <div className='text-muted-foreground text-xs'>
+                                {t('Balance')}:{' '}
+                                {formatQuota(transaction.balance_after)}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -823,117 +1152,205 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                         {t('Create key')}
                       </Button>
                     </FieldGroup>
-                    {(tokens.data ?? []).map((token) => (
-                      <div
-                        key={token.id}
-                        className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3'
-                      >
-                        <div>
-                          <div className='font-medium'>{token.name}</div>
-                          <div className='mb-1 flex flex-wrap gap-1'>
-                            <Badge variant='secondary'>
-                              {t('Organization key')}
-                            </Badge>
-                            <Badge
-                              variant={
-                                token.status === 1 ? 'default' : 'outline'
-                              }
-                            >
-                              {token.status === 1
-                                ? t('Enabled')
-                                : t('Disabled')}
-                            </Badge>
+                    <ListFilters
+                      section='keys'
+                      manager={canManage}
+                      initial={keyFilters}
+                      apply={(f) => {
+                        setKeyFilters(f)
+                        setKeyPage(1)
+                      }}
+                    />
+                    <QueryState
+                      query={tokens}
+                      empty={!tokens.data?.items.length}
+                    />
+                    <Pager
+                      page={keyPage}
+                      total={tokens.data?.total ?? 0}
+                      change={setKeyPage}
+                    />
+                    {tokens.isSuccess &&
+                      tokens.data.items.map((token) => (
+                        <div
+                          key={token.id}
+                          className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3'
+                        >
+                          <div>
+                            <div className='font-medium'>
+                              {token.name}{' '}
+                              <span className='text-muted-foreground text-xs'>
+                                #{token.id}
+                              </span>
+                            </div>
+                            <div className='mb-1 flex flex-wrap gap-1'>
+                              <Badge variant='secondary'>
+                                {t('Organization key')}
+                              </Badge>
+                              <Badge
+                                variant={
+                                  token.status === 1 ? 'default' : 'outline'
+                                }
+                              >
+                                {token.status === 1
+                                  ? t('Enabled')
+                                  : t('Disabled')}
+                              </Badge>
+                            </div>
+                            <div className='text-muted-foreground font-mono text-xs'>
+                              {token.key}
+                            </div>
+                            <div className='text-muted-foreground text-xs'>
+                              {t('Created by')}:{' '}
+                              {token.creator_name || t('Unknown')} · #
+                              {token.user_id}
+                            </div>
+                            <div className='text-muted-foreground text-xs'>
+                              {organization.data?.organization.name} ·{' '}
+                              {t('Last used')}:{' '}
+                              {token.accessed_time > 0
+                                ? new Date(
+                                    token.accessed_time * 1000
+                                  ).toLocaleString()
+                                : t('Never used')}
+                            </div>
+                            <div className='text-muted-foreground text-xs'>
+                              {t('Created at')}:{' '}
+                              {new Date(
+                                token.created_time * 1000
+                              ).toLocaleString()}{' '}
+                              ·{' '}
+                              {token.expired_time <= 0
+                                ? t('Never expires')
+                                : new Date(
+                                    token.expired_time * 1000
+                                  ).toLocaleString()}
+                            </div>
                           </div>
-                          <div className='text-muted-foreground font-mono text-xs'>
-                            {token.key}
-                          </div>
-                          <div className='text-muted-foreground text-xs'>
-                            {t('Created by')}:{' '}
-                            {token.creator_name || t('Unknown')}
-                          </div>
-                          <div className='text-muted-foreground text-xs'>
-                            {organization.data?.organization.name} ·{' '}
-                            {t('Last used')}:{' '}
-                            {token.accessed_time > 0
-                              ? new Date(
-                                  token.accessed_time * 1000
-                                ).toLocaleString()
-                              : t('Never used')}
-                          </div>
-                          <div className='text-muted-foreground text-xs'>
-                            {t('Created at')}:{' '}
-                            {new Date(
-                              token.created_time * 1000
-                            ).toLocaleString()}{' '}
-                            ·{' '}
-                            {token.expired_time <= 0
-                              ? t('Never expires')
-                              : new Date(
-                                  token.expired_time * 1000
-                                ).toLocaleString()}
-                          </div>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() =>
+                              setRenaming({ id: token.id, name: token.name })
+                            }
+                          >
+                            {t('Rename')}
+                          </Button>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() =>
+                              openLogs({ token_id: String(token.id) })
+                            }
+                          >
+                            {t('Usage Logs')}
+                          </Button>
+                          <Button
+                            variant='ghost'
+                            size='icon'
+                            aria-label={t('Copy')}
+                            onClick={() => void copyKey(token.id)}
+                          >
+                            <Copy />
+                          </Button>
+                          <Button
+                            variant='outline'
+                            size='sm'
+                            onClick={() =>
+                              selectedId &&
+                              action(
+                                () =>
+                                  updateOrganizationToken(
+                                    selectedId,
+                                    token.id,
+                                    { status: token.status === 1 ? 2 : 1 }
+                                  ),
+                                'Key updated'
+                              )
+                            }
+                          >
+                            {token.status === 1 ? t('Disable') : t('Enable')}
+                          </Button>
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() =>
+                              setConfirmation({
+                                title: t('Delete key'),
+                                description: t(
+                                  'This key will stop working immediately.'
+                                ),
+                                run: () =>
+                                  selectedId &&
+                                  action(
+                                    () =>
+                                      deleteOrganizationToken(
+                                        selectedId,
+                                        token.id
+                                      ),
+                                    'Key deleted'
+                                  ),
+                              })
+                            }
+                          >
+                            {t('Delete')}
+                          </Button>
                         </div>
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          aria-label={t('Copy')}
-                          onClick={() => void copyKey(token.id)}
-                        >
-                          <Copy />
-                        </Button>
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          onClick={() =>
-                            selectedId &&
-                            action(
-                              () =>
-                                updateOrganizationToken(
-                                  selectedId,
-                                  token.id,
-                                  token.status === 1 ? 2 : 1
-                                ),
-                              'Key updated'
-                            )
-                          }
-                        >
-                          {token.status === 1 ? t('Disable') : t('Enable')}
-                        </Button>
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          onClick={() =>
-                            setConfirmation({
-                              title: t('Delete key'),
-                              description: t(
-                                'This key will stop working immediately.'
-                              ),
-                              run: () =>
-                                selectedId &&
-                                action(
-                                  () =>
-                                    deleteOrganizationToken(
-                                      selectedId,
-                                      token.id
-                                    ),
-                                  'Key deleted'
-                                ),
-                            })
-                          }
-                        >
-                          {t('Delete')}
-                        </Button>
-                      </div>
-                    ))}
+                      ))}
                   </CardContent>
                 </Card>
               </TabsContent>
+              {canManage && (
+                <TabsContent value='activity'>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>{t('Activity log')}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <QueryState
+                        query={activity}
+                        empty={!activity.data?.items.length}
+                      />
+                      {activity.isSuccess &&
+                        activity.data.items.map((row) => (
+                          <ActivityRow
+                            key={row.id}
+                            row={row}
+                            openTransfer={() => {
+                              setWalletFilters({
+                                transaction_id: String(row.target_id),
+                              })
+                              setWalletPage(1)
+                              setTab('wallet')
+                            }}
+                          />
+                        ))}
+                      <Pager
+                        page={activityPage}
+                        total={activity.data?.total ?? 0}
+                        change={setActivityPage}
+                      />
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              )}
               <TabsContent value='logs'>
                 <Card>
                   <CardHeader>
                     <CardTitle>{t('Usage Logs')}</CardTitle>
                   </CardHeader>
                   <CardContent>
+                    <ListFilters
+                      key={JSON.stringify(logFilters)}
+                      section='logs'
+                      manager={canManage}
+                      initial={logFilters}
+                      apply={(f) => {
+                        setLogFilters(f)
+                        setLogPage(1)
+                      }}
+                    />
+                    <QueryState query={logs} empty={!logs.data?.items.length} />
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -946,20 +1363,23 @@ export function Organizations(props: { manageCurrent?: boolean }) {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {(logs.data?.items ?? []).map((log) => (
-                          <TableRow key={log.id}>
-                            <TableCell>
-                              {new Date(log.created_at * 1000).toLocaleString()}
-                            </TableCell>
-                            <TableCell>{log.username}</TableCell>
-                            <TableCell>{log.model_name}</TableCell>
-                            <TableCell>{log.token_name}</TableCell>
-                            <TableCell>
-                              {log.prompt_tokens + log.completion_tokens}
-                            </TableCell>
-                            <TableCell>{formatQuota(log.quota)}</TableCell>
-                          </TableRow>
-                        ))}
+                        {logs.isSuccess &&
+                          logs.data.items.map((log) => (
+                            <TableRow key={log.id}>
+                              <TableCell>
+                                {new Date(
+                                  log.created_at * 1000
+                                ).toLocaleString()}
+                              </TableCell>
+                              <TableCell>{log.username}</TableCell>
+                              <TableCell>{log.model_name}</TableCell>
+                              <TableCell>{log.token_name}</TableCell>
+                              <TableCell>
+                                {log.prompt_tokens + log.completion_tokens}
+                              </TableCell>
+                              <TableCell>{formatQuota(log.quota)}</TableCell>
+                            </TableRow>
+                          ))}
                       </TableBody>
                     </Table>
                     <div className='mt-3 flex items-center justify-end gap-2'>
@@ -997,6 +1417,50 @@ export function Organizations(props: { manageCurrent?: boolean }) {
           ) : null}
         </div>
       </div>
+      <Dialog
+        open={renaming !== null}
+        onOpenChange={(open) => !open && setRenaming(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('Rename')}</DialogTitle>
+            <DialogDescription>{t('Organization API Keys')}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!selectedId || !renaming?.name.trim()) return
+              try {
+                await updateOrganizationToken(selectedId, renaming.id, {
+                  name: renaming.name.trim(),
+                })
+                refresh()
+                setRenaming(null)
+                toast.success(t('Key updated'))
+              } catch (error) {
+                toast.error(
+                  error instanceof Error ? error.message : t('Request failed')
+                )
+              }
+            }}
+          >
+            <Field>
+              <FieldLabel htmlFor='editOrgKey'>{t('Key name')}</FieldLabel>
+              <Input
+                id='editOrgKey'
+                maxLength={50}
+                value={renaming?.name ?? ''}
+                onChange={(e) =>
+                  renaming && setRenaming({ ...renaming, name: e.target.value })
+                }
+              />
+            </Field>
+            <DialogFooter>
+              <Button disabled={!renaming?.name.trim()}>{t('Save')}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <AlertDialog
         open={confirmation !== null}
         onOpenChange={(open) => !open && setConfirmation(null)}
@@ -1036,6 +1500,8 @@ function MemberControls(props: {
   onTransfer?: () => void
 }) {
   const { t } = useTranslation()
+  const unit = useBalanceUnit()
+  const [limited, setLimited] = useState(props.member.monthly_quota_limit > 0)
   const [role, setRole] = useState<'admin' | 'member'>(
     props.member.role === 'admin' ? 'admin' : 'member'
   )
@@ -1056,19 +1522,40 @@ function MemberControls(props: {
           <NativeSelectOption value='admin'>{t('admin')}</NativeSelectOption>
         </NativeSelect>
       )}
-      <Input
-        type='number'
-        min='0'
-        className='w-28'
+      <NativeSelect
         aria-label={t('Monthly limit')}
-        value={limit}
-        onChange={(event) => setLimit(event.target.value)}
-      />
+        value={limited ? 'limit' : 'unlimited'}
+        onChange={(e) => setLimited(e.target.value === 'limit')}
+      >
+        <NativeSelectOption value='unlimited'>
+          {t('Unlimited')}
+        </NativeSelectOption>
+        <NativeSelectOption value='limit'>{t('Set amount')}</NativeSelectOption>
+      </NativeSelect>
+      {limited && (
+        <label className='flex items-center gap-1'>
+          {unit}
+          <Input
+            type='number'
+            step='any'
+            min='0'
+            className='w-28'
+            aria-label={t('Monthly limit')}
+            value={limit}
+            onChange={(event) => setLimit(event.target.value)}
+          />
+        </label>
+      )}
       <Button
         variant='outline'
         size='sm'
+        disabled={
+          limited &&
+          (!Number.isSafeInteger(parseQuotaFromDollars(Number(limit))) ||
+            parseQuotaFromDollars(Number(limit)) <= 0)
+        }
         onClick={() => {
-          const quota = parseQuotaFromDollars(Number(limit))
+          const quota = limited ? parseQuotaFromDollars(Number(limit)) : 0
           if (Number.isSafeInteger(quota) && quota >= 0) {
             props.onSave({ role, monthly_quota_limit: quota })
           }

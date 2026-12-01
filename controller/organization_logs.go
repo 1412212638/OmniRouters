@@ -27,7 +27,8 @@ func GetOrganizationLogs(c *gin.Context) {
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
-	logs, total, err := model.GetOrganizationLogs(organizationId, userId, logType, startTimestamp, endTimestamp, c.Query("model_name"), c.Query("token_name"), page.GetStartIdx(), page.GetPageSize())
+	tokenId, _ := strconv.Atoi(c.Query("token_id"))
+	logs, total, err := model.GetOrganizationLogs(organizationId, userId, logType, startTimestamp, endTimestamp, c.Query("model_name"), c.Query("token_name"), page.GetStartIdx(), page.GetPageSize(), tokenId)
 	if err != nil {
 		common.ApiError(c, err)
 		return

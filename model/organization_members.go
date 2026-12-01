@@ -43,6 +43,13 @@ func UpdateOrganizationMember(organizationId, actorUserId, targetUserId int, rol
 		if monthlyQuotaLimit != nil {
 			updates["monthly_quota_limit"] = *monthlyQuotaLimit
 		}
-		return tx.Model(&target).Updates(updates).Error
+		beforeRole, beforeLimit := target.Role, target.MonthlyQuotaLimit
+		if err := tx.Model(&target).Updates(updates).Error; err != nil {
+			return err
+		}
+		if beforeRole == target.Role && beforeLimit == target.MonthlyQuotaLimit {
+			return nil
+		}
+		return RecordOrganizationActivity(tx, organizationId, actorUserId, "member_updated", targetUserId, map[string]any{"old_role": beforeRole, "role": target.Role, "old_limit": beforeLimit, "limit": target.MonthlyQuotaLimit})
 	})
 }

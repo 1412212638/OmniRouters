@@ -10,6 +10,8 @@ import type {
   OrganizationWalletTransaction,
   OrganizationWorkspace,
   OrganizationLogPage,
+  OrganizationActivity,
+  OrganizationPage,
 } from './types'
 
 async function getData<T>(url: string): Promise<T> {
@@ -75,15 +77,34 @@ export const revokeOrganizationInvitation = (
   id: number,
   invitationId: number
 ) => mutate('delete', `/api/organizations/${id}/invitations/${invitationId}`)
-export const getOrganizationTokens = (id: number) =>
-  getData<OrganizationToken[]>(`/api/organizations/${id}/tokens`)
+export type OrganizationFilters = Record<string, string>
+function pageUrl(
+  id: number,
+  section: string,
+  page: number,
+  filters: OrganizationFilters = {}
+) {
+  const params = new URLSearchParams({ p: String(page), page_size: '20' })
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value)
+  }
+  return `/api/organizations/${id}/${section}?${params}`
+}
+export const getOrganizationTokens = (
+  id: number,
+  page: number,
+  filters: OrganizationFilters
+) =>
+  getData<OrganizationPage<OrganizationToken>>(
+    pageUrl(id, 'tokens', page, filters)
+  )
 export const createOrganizationToken = (id: number, name: string) =>
   mutate<OrganizationToken>('post', `/api/organizations/${id}/tokens`, { name })
 export const updateOrganizationToken = (
   id: number,
   tokenId: number,
-  status: number
-) => mutate('patch', `/api/organizations/${id}/tokens/${tokenId}`, { status })
+  data: { status?: number; name?: string }
+) => mutate('patch', `/api/organizations/${id}/tokens/${tokenId}`, data)
 export const deleteOrganizationToken = (id: number, tokenId: number) =>
   mutate('delete', `/api/organizations/${id}/tokens/${tokenId}`)
 export const revealOrganizationToken = (id: number, tokenId: number) =>
@@ -91,15 +112,43 @@ export const revealOrganizationToken = (id: number, tokenId: number) =>
     'post',
     `/api/organizations/${id}/tokens/${tokenId}/key`
   )
-export const transferToOrganization = (id: number, quota: number) =>
-  mutate('post', `/api/organizations/${id}/wallet/transfer`, { quota })
-export const getOrganizationWalletTransactions = (id: number) =>
-  getData<OrganizationWalletTransaction[]>(
-    `/api/organizations/${id}/wallet/transactions`
+export const transferToOrganization = (
+  id: number,
+  quota: number,
+  requestId: string
+) =>
+  mutate('post', `/api/organizations/${id}/wallet/transfer`, {
+    quota,
+    request_id: requestId,
+  })
+export const getOrganizationWalletTransactions = (
+  id: number,
+  page: number,
+  filters: OrganizationFilters
+) =>
+  getData<OrganizationPage<OrganizationWalletTransaction>>(
+    pageUrl(id, 'wallet/transactions', page, filters)
   )
+export const getOrganizationActivity = (id: number, page: number) =>
+  getData<OrganizationPage<OrganizationActivity>>(pageUrl(id, 'activity', page))
 export const getOrganizationUsage = (id: number) =>
   getData<OrganizationUsage>(`/api/organizations/${id}/usage`)
-export const getOrganizationLogs = (id: number, page: number) =>
-  getData<OrganizationLogPage>(
-    `/api/organizations/${id}/logs?p=${page}&page_size=20`
-  )
+export const getOrganizationLogs = (
+  id: number,
+  page: number,
+  filters: OrganizationFilters
+) => getData<OrganizationLogPage>(pageUrl(id, 'logs', page, filters))
+
+export function apiFilters({ from, until, ...filters }: OrganizationFilters) {
+  if (from) {
+    filters.start_timestamp = String(
+      new Date(`${from}T00:00:00`).getTime() / 1000
+    )
+  }
+  if (until) {
+    filters.end_timestamp = String(
+      new Date(`${until}T23:59:59`).getTime() / 1000
+    )
+  }
+  return filters
+}

@@ -590,7 +590,7 @@ func UpdateToken(c *gin.Context) {
 			}
 			status = &token.Status
 		}
-		updated, err := model.UpdateOrganizationToken(cleanToken.OrganizationId, cleanToken.Id, name, status)
+		updated, err := model.UpdateOrganizationToken(cleanToken.OrganizationId, cleanToken.Id, userId, name, status)
 		if err != nil {
 			common.ApiError(c, err)
 			return

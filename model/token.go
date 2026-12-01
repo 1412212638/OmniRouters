@@ -483,6 +483,9 @@ func DeleteTokenById(id int, userId int, organizationId ...int) (err error) {
 	if err != nil {
 		return err
 	}
+	if token.OrganizationId > 0 {
+		return DeleteOrganizationToken(token.OrganizationId, token.Id, userId)
+	}
 	return token.Delete()
 }
 
@@ -575,6 +578,14 @@ func BatchDeleteTokens(ids []int, userId int, organizationId ...int) (int, error
 		return 0, err
 	}
 
+	for _, token := range tokens {
+		if token.OrganizationId > 0 {
+			if err := RecordOrganizationActivity(tx, token.OrganizationId, userId, "key_deleted", token.Id, map[string]any{"name": token.Name}); err != nil {
+				tx.Rollback()
+				return 0, err
+			}
+		}
+	}
 	if err := tx.Commit().Error; err != nil {
 		return 0, err
 	}

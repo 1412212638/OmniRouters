@@ -239,6 +239,7 @@ func SetApiRouter(router *gin.Engine) {
 			organizationRoute.DELETE("/:organization_id/tokens/:token_id", controller.DeleteOrganizationToken)
 			organizationRoute.POST("/:organization_id/tokens/:token_id/key", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.GetOrganizationTokenKey)
 			organizationRoute.GET("/:organization_id/usage", controller.GetOrganizationUsage)
+			organizationRoute.GET("/:organization_id/activity", controller.GetOrganizationActivity)
 			organizationRoute.GET("/:organization_id/logs", controller.GetOrganizationLogs)
 			organizationRoute.POST("/:organization_id/wallet/transfer", middleware.CriticalRateLimit(), controller.TransferOrganizationWallet)
 			organizationRoute.GET("/:organization_id/wallet/transactions", controller.GetOrganizationWalletTransactions)

@@ -8,7 +8,7 @@ import (
 
 // GetOrganizationLogs returns organization-scoped usage with the same public
 // field visibility as personal usage logs. userId=0 is reserved for managers.
-func GetOrganizationLogs(organizationId, userId, logType int, startTimestamp, endTimestamp int64, modelName, tokenName string, startIdx, num int) (logs []*Log, total int64, err error) {
+func GetOrganizationLogs(organizationId, userId, logType int, startTimestamp, endTimestamp int64, modelName, tokenName string, startIdx, num int, tokenIds ...int) (logs []*Log, total int64, err error) {
 	if organizationId <= 0 {
 		return nil, 0, errors.New("organization id is required")
 	}
@@ -33,6 +33,9 @@ func GetOrganizationLogs(organizationId, userId, logType int, startTimestamp, en
 	}
 	if tx, err = applyExplicitLogTextFilter(tx, "model_name", modelName); err != nil {
 		return nil, 0, err
+	}
+	if len(tokenIds) > 0 && tokenIds[0] > 0 {
+		tx = tx.Where("token_id = ?", tokenIds[0])
 	}
 	if tokenName != "" {
 		tx = tx.Where("token_name = ?", tokenName)

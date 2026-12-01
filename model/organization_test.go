@@ -11,7 +11,7 @@ import (
 
 func setupOrganizationTest(t *testing.T) (*Organization, *OrganizationMember) {
 	t.Helper()
-	require.NoError(t, DB.AutoMigrate(&Organization{}, &OrganizationMember{}, &OrganizationMemberUsage{}, &OrganizationInvitation{}, &OrganizationWalletTransaction{}))
+	require.NoError(t, DB.AutoMigrate(&Organization{}, &OrganizationMember{}, &OrganizationMemberUsage{}, &OrganizationInvitation{}, &OrganizationWalletTransaction{}, &OrganizationActivity{}, &Token{}))
 	for _, table := range []string{"organization_wallet_transactions", "organization_member_usages", "organization_invitations", "organization_members", "organizations"} {
 		require.NoError(t, DB.Exec("DELETE FROM "+table).Error)
 	}
@@ -108,8 +108,10 @@ func TestRemovedOrganizationMemberKeyCannotBeReenabled(t *testing.T) {
 	require.NoError(t, DB.Create(&token).Error)
 	t.Cleanup(func() { DB.Unscoped().Delete(&token) })
 	require.NoError(t, RemoveOrganizationMembership(organization.Id, member.UserId, member.UserId))
+	actor := OrganizationMember{OrganizationId: organization.Id, UserId: 91002, Role: OrganizationMemberAdmin, Status: OrganizationMemberActive}
+	require.NoError(t, DB.Create(&actor).Error)
 	enabled := common.TokenStatusEnabled
-	_, err := UpdateOrganizationToken(organization.Id, token.Id, nil, &enabled)
+	_, err := UpdateOrganizationToken(organization.Id, token.Id, actor.UserId, nil, &enabled)
 	require.ErrorContains(t, err, "no longer an active organization member")
 	stored, err := GetOrganizationToken(organization.Id, token.Id)
 	require.NoError(t, err)
@@ -123,7 +125,13 @@ func TestOrganizationWalletTransferConservesBalanceAndRecordsLedger(t *testing.T
 	t.Cleanup(func() { DB.Unscoped().Delete(&user) })
 	require.Error(t, TransferUserQuotaToOrganization(organization.Id, member.UserId, 200), "ordinary members cannot fund the organization")
 	require.NoError(t, DB.Model(member).Update("role", OrganizationMemberOwner).Error)
-	require.NoError(t, TransferUserQuotaToOrganization(organization.Id, member.UserId, 200))
+	for i := 0; i < 2; i++ {
+		require.NoError(t, TransferOrganizationQuotaOnce(organization.Id, member.UserId, 200, "retry"))
+	}
+	require.Error(t, TransferOrganizationQuotaOnce(organization.Id, member.UserId, 199, "retry"))
+	var audit []OrganizationActivity
+	require.NoError(t, DB.Where("organization_id = ? AND action = ?", organization.Id, "wallet_transfer").Find(&audit).Error)
+	require.Len(t, audit, 1)
 	storedUser, err := GetUserById(member.UserId, false)
 	require.NoError(t, err)
 	storedOrganization, err := GetOrganizationById(organization.Id)

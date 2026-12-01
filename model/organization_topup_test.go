@@ -219,7 +219,7 @@ func TestOrganizationTopUpDoesNotConsumePersonalFirstTopUpReferral(t *testing.T)
 	provider := organizationTopUpProviders()[0]
 	_, member, order := setupOrganizationTopUpTest(t, provider)
 	resetReferralRewardRows(t)
-	inviter := User{Id: member.UserId + 1, Username: "organization-topup-inviter", Status: common.UserStatusEnabled}
+	inviter := User{Id: member.UserId + 1, AffCode: "org-test-inviter", Username: "organization-topup-inviter", Status: common.UserStatusEnabled}
 	require.NoError(t, DB.Create(&inviter).Error)
 	require.NoError(t, DB.Model(&User{}).Where("id = ?", member.UserId).Update("inviter_id", inviter.Id).Error)
 	oldRate := common.ReferralFirstTopUpCashbackRate

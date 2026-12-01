@@ -389,6 +389,7 @@ func migrateDB() error {
 		&OrganizationMember{},
 		&OrganizationMemberUsage{},
 		&OrganizationInvitation{},
+		&OrganizationActivity{},
 		&OrganizationWalletTransaction{},
 	)
 	if err != nil {
@@ -480,6 +481,7 @@ func migrateDBFast() error {
 		{&OrganizationMember{}, "OrganizationMember"},
 		{&OrganizationMemberUsage{}, "OrganizationMemberUsage"},
 		{&OrganizationInvitation{}, "OrganizationInvitation"},
+		{&OrganizationActivity{}, "OrganizationActivity"},
 		{&OrganizationWalletTransaction{}, "OrganizationWalletTransaction"},
 	}
 	// 动态计算migration数量，确保errChan缓冲区足够大

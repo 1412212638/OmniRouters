@@ -69,14 +69,15 @@ type OrganizationInvitation struct {
 }
 
 type OrganizationWalletTransaction struct {
-	Id             int    `json:"id"`
-	OrganizationId int    `json:"organization_id" gorm:"index;not null"`
-	UserId         int    `json:"user_id" gorm:"index;not null"`
-	Amount         int    `json:"amount"`
-	BalanceAfter   int    `json:"balance_after"`
-	Type           string `json:"type" gorm:"type:varchar(32);index"`
-	Description    string `json:"description" gorm:"type:text"`
-	CreatedAt      int64  `json:"created_at" gorm:"bigint;index"`
+	RequestKey     *string `json:"-" gorm:"size:128;uniqueIndex"`
+	Id             int     `json:"id"`
+	OrganizationId int     `json:"organization_id" gorm:"index;not null"`
+	UserId         int     `json:"user_id" gorm:"index;not null"`
+	Amount         int     `json:"amount"`
+	BalanceAfter   int     `json:"balance_after"`
+	Type           string  `json:"type" gorm:"type:varchar(32);index"`
+	Description    string  `json:"description" gorm:"type:text"`
+	CreatedAt      int64   `json:"created_at" gorm:"bigint;index"`
 }
 
 func OrganizationUsagePeriod(at time.Time) string { return at.UTC().Format("2006-01") }
@@ -264,6 +265,9 @@ func TransferOrganizationOwnership(organizationId, actorUserId, targetUserId int
 		if err := tx.Model(&target).Updates(map[string]interface{}{"role": OrganizationMemberOwner, "updated_at": common.GetTimestamp()}).Error; err != nil {
 			return err
 		}
-		return tx.Model(organization).Updates(map[string]interface{}{"owner_user_id": targetUserId, "updated_at": common.GetTimestamp()}).Error
+		if err := tx.Model(organization).Updates(map[string]interface{}{"owner_user_id": targetUserId, "updated_at": common.GetTimestamp()}).Error; err != nil {
+			return err
+		}
+		return RecordOrganizationActivity(tx, organizationId, actorUserId, "ownership_transferred", targetUserId, nil)
 	})
 }

@@ -13,8 +13,8 @@ func TestWorkspaceUsageQueriesKeepPersonalAndOrganizationDataSeparate(t *testing
 	truncateTables(t)
 	for _, log := range []*Log{
 		{UserId: 1, OrganizationId: 0, Type: LogTypeConsume, ModelName: "personal", Quota: 10},
-		{UserId: 1, OrganizationId: 7, Type: LogTypeConsume, ModelName: "team", Quota: 20},
-		{UserId: 2, OrganizationId: 7, Type: LogTypeConsume, ModelName: "teammate", Quota: 30},
+		{UserId: 1, OrganizationId: 7, Type: LogTypeConsume, ModelName: "team", TokenId: 22, TokenName: "shared", Quota: 20},
+		{UserId: 2, OrganizationId: 7, Type: LogTypeConsume, ModelName: "teammate", TokenId: 23, TokenName: "shared", Quota: 30},
 		{UserId: 1, OrganizationId: 8, Type: LogTypeConsume, ModelName: "other-team", Quota: 40},
 	} {
 		require.NoError(t, createLog(log))
@@ -39,6 +39,14 @@ func TestWorkspaceUsageQueriesKeepPersonalAndOrganizationDataSeparate(t *testing
 	require.Len(t, member, 1)
 	require.Equal(t, "team", member[0].ModelName)
 
+	selected, total, err := GetOrganizationLogs(7, 0, LogTypeConsume, 0, 0, "", "", 0, 20, 23)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	require.Equal(t, 23, selected[0].TokenId)
+	hidden, total, err := GetOrganizationLogs(7, 1, LogTypeConsume, 0, 0, "", "", 0, 20, 23)
+	require.NoError(t, err)
+	require.Zero(t, total)
+	require.Empty(t, hidden)
 	for _, row := range []QuotaData{
 		{UserID: 1, OrganizationID: 0, ModelName: "personal", UseGroup: "default", CreatedAt: 1000, Quota: 10, Count: 1},
 		{UserID: 1, OrganizationID: 7, ModelName: "team", UseGroup: "default", CreatedAt: 1000, Quota: 20, Count: 1},

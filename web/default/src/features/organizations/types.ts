@@ -29,6 +29,7 @@ export interface OrganizationWorkspace {
 }
 
 export interface OrganizationMember extends OrganizationMembership {
+  active_keys: number
   username: string
   display_name: string
   email: string
@@ -38,6 +39,8 @@ export interface OrganizationMember extends OrganizationMembership {
 export interface OrganizationInvitation {
   id: number
   organization_id: number
+  inviter?: string
+  invited_by: number
   organization_name?: string
   email: string
   role: OrganizationRole
@@ -97,5 +100,20 @@ export interface OrganizationLogPage {
     prompt_tokens: number
     completion_tokens: number
   }>
+  total: number
+}
+
+export interface OrganizationActivity {
+  id: number
+  actor_id: number
+  actor_name: string
+  target_id: number
+  target_name: string
+  action: string
+  changes: string
+  created_at: number
+}
+export interface OrganizationPage<T> {
+  items: T[]
   total: number
 }

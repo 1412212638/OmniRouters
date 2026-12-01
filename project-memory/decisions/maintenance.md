@@ -139,3 +139,9 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 异步任务按任务 ID 关联提交日志与结算日志。后端在差额记录中保存 `pre_consumed_quota` 和 `actual_quota`，日志自身的额度是差额。无差额时既有通用结算仍只写服务日志。新版抽屉按记录类型显示这些金额。2026-11-24 已核对[后端任务计费](../../service/task_billing.go)和[详情组件](../../web/default/src/features/usage-logs/components/dialogs/details-dialog.tsx)。
 
 新版模型详情和通用使用日志共用阶梯文案，优先展示可解析的计费条件。日志匹配继续读取原始档位名，复杂条件只展示能可靠从现有详情推导出的信息。2026-11-24 已核对[展示逻辑](../../web/default/src/features/pricing/lib/tier-display-label.ts)，并用本地模拟数据验证两个入口。线上版本尚未核对。
+
+## 组织管理、转入重试与操作记录
+
+2026-12-02 核对默认前端、组织接口与 SQLite 回归。组织成员月限额按 UTC 月重置，组织对账按北京时间（UTC+8）的自然月切分。组织管理员和所有者可查组织操作记录，普通成员的密钥与使用日志仅限本人。管理操作与操作记录在同一事务提交，操作记录从上线起产生。资金转入以组织、转出用户及请求标识去重，同标识同金额可安全重试，金额冲突会拒绝；旧客户端可省略请求标识。钱包和密钥列表显式传分页时返回带总数的页，保留旧客户端的数组响应。默认控制台按当前标签加载明细。生产集群和外部数据库本次未实测。
+
+来源：[组织钱包与密钥](../../model/organization_token.go)、[管理操作记录](../../model/organization_activity.go)、[组织接口](../../controller/organization.go)、[组织管理页面](../../web/default/src/features/organizations/index.tsx)。

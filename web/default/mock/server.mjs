@@ -1510,7 +1510,7 @@ const server = http.createServer((req, res) => {
         return json(res, 200, {
           success: true,
           data: [
-            { ...workspace.membership, ...demoUser, monthly_used_quota: 0 },
+            { ...workspace.membership, ...demoUser, active_keys:0, monthly_used_quota: 0 },
           ],
         })
       }
@@ -1525,7 +1525,7 @@ const server = http.createServer((req, res) => {
           },
         })
       }
-      if (section === 'logs') {
+      if (section === 'logs' || section === 'activity' || (['tokens','wallet/transactions'].includes(section) && url.searchParams.has('p'))) {
         return json(res, 200, { success: true, data: { items: [], total: 0 } })
       }
       if (['invitations', 'tokens', 'wallet/transactions'].includes(section)) {

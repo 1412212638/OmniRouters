@@ -44,7 +44,9 @@ func organizationOverview(organizationId, userId int) (*organizationMembershipRe
 	}
 	period := model.CurrentOrganizationUsagePeriod()
 	var usage model.OrganizationMemberUsage
-	_ = model.DB.Where("organization_id = ? AND user_id = ? AND period = ?", organizationId, userId, period).First(&usage).Error
+	if err := model.DB.Where("organization_id = ? AND user_id = ? AND period = ?", organizationId, userId, period).Take(&usage).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
 	var memberCount int64
 	if err := model.DB.Model(&model.OrganizationMember{}).
 		Where("organization_id = ? AND status = ?", organizationId, model.OrganizationMemberActive).
@@ -179,6 +181,7 @@ func UpdateOrganization(c *gin.Context) {
 }
 
 type organizationMemberResponse struct {
+	ActiveKeys int `json:"active_keys"`
 	model.OrganizationMember
 	Username         string `json:"username"`
 	DisplayName      string `json:"display_name"`
@@ -198,21 +201,21 @@ func GetOrganizationMembers(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization manager permission required")
 		return
 	}
-	var members []model.OrganizationMember
-	if err := model.DB.Where("organization_id = ? AND status = ?", id, model.OrganizationMemberActive).Order("id asc").Find(&members).Error; err != nil {
+	period := model.CurrentOrganizationUsagePeriod()
+	result := []organizationMemberResponse{}
+	keys := model.DB.Model(&model.Token{}).Select("user_id, COUNT(*) AS active_keys").Where("organization_id = ? AND status = ?", id, common.TokenStatusEnabled).Group("user_id")
+	err = model.DB.Table("organization_members AS m").
+		Select("m.*, u.username, u.email, u.display_name, COALESCE(usage_row.used_quota, 0) AS monthly_used_quota, COALESCE(k.active_keys, 0) AS active_keys").
+		Joins("LEFT JOIN users AS u ON u.id = m.user_id AND u.deleted_at IS NULL").
+		Joins("LEFT JOIN organization_member_usages AS usage_row ON usage_row.organization_id = m.organization_id AND usage_row.user_id = m.user_id AND usage_row.period = ?", period).
+		Joins("LEFT JOIN (?) AS k ON k.user_id = m.user_id", keys).
+		Where("m.organization_id = ? AND m.status = ?", id, model.OrganizationMemberActive).Order("m.id ASC").Scan(&result).Error
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	period := model.CurrentOrganizationUsagePeriod()
-	result := make([]organizationMemberResponse, 0, len(members))
-	for _, member := range members {
-		var user model.User
-		if err := model.DB.Select("username", "display_name", "email").First(&user, member.UserId).Error; err != nil {
-			continue
-		}
-		var usage model.OrganizationMemberUsage
-		_ = model.DB.Where("organization_id = ? AND user_id = ? AND period = ?", id, member.UserId, period).First(&usage).Error
-		result = append(result, organizationMemberResponse{OrganizationMember: member, Username: user.Username, DisplayName: user.DisplayName, Email: user.Email, MonthlyUsedQuota: usage.UsedQuota, Period: period})
+	for i := range result {
+		result[i].Period = period
 	}
 	common.ApiSuccess(c, result)
 }
@@ -372,7 +375,10 @@ func CreateOrganizationInvitation(c *gin.Context) {
 			return err
 		}
 		invitation = model.OrganizationInvitation{OrganizationId: id, Email: req.Email, Role: req.Role, InvitedBy: c.GetInt("id"), Status: model.OrganizationInvitationPending, ExpiresAt: now + 7*24*60*60, CreatedAt: now}
-		return tx.Create(&invitation).Error
+		if err := tx.Create(&invitation).Error; err != nil {
+			return err
+		}
+		return model.RecordOrganizationActivity(tx, id, c.GetInt("id"), "invitation_sent", invitation.Id, map[string]any{"email": invitation.Email, "role": invitation.Role})
 	})
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
@@ -453,7 +459,7 @@ func AcceptOrganizationInvitation(c *gin.Context) {
 		if result.RowsAffected != 1 {
 			return errors.New("invitation is no longer available")
 		}
-		return nil
+		return model.RecordOrganizationActivity(tx, invitation.OrganizationId, user.Id, "invitation_accepted", invitation.Id, map[string]any{"email": invitation.Email, "role": invitation.Role})
 	})
 	if err != nil {
 		common.ApiError(c, err)
@@ -499,7 +505,7 @@ func RevokeOrganizationInvitation(c *gin.Context) {
 		if result.RowsAffected != 1 {
 			return errors.New("invitation is no longer available")
 		}
-		return nil
+		return model.RecordOrganizationActivity(tx, organizationId, c.GetInt("id"), "invitation_revoked", invitation.Id, map[string]any{"email": invitation.Email, "role": invitation.Role})
 	})
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
@@ -519,10 +525,18 @@ func GetOrganizationInvitations(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization manager permission required")
 		return
 	}
-	var invitations []model.OrganizationInvitation
-	if err := model.DB.Where("organization_id = ?", id).Order("id desc").Find(&invitations).Error; err != nil {
+	invitations := []struct {
+		model.OrganizationInvitation
+		Inviter string `json:"inviter"`
+	}{}
+	if err := model.DB.Table("organization_invitations AS i").Select("i.*, u.username AS inviter").Joins("LEFT JOIN users AS u ON u.id = i.invited_by").Where("i.organization_id = ?", id).Order("i.id desc").Scan(&invitations).Error; err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	for i := range invitations {
+		if invitations[i].Status == model.OrganizationInvitationPending && invitations[i].ExpiresAt <= common.GetTimestamp() {
+			invitations[i].Status = "expired"
+		}
 	}
 	common.ApiSuccess(c, invitations)
 }
@@ -546,7 +560,10 @@ func GetOrganizationUsage(c *gin.Context) {
 	period := model.CurrentOrganizationUsagePeriod()
 	if !model.OrganizationCanManage(actor.Role) {
 		var own model.OrganizationMemberUsage
-		_ = model.DB.Where("organization_id = ? AND user_id = ? AND period = ?", id, c.GetInt("id"), period).First(&own).Error
+		if err := model.DB.Where("organization_id = ? AND user_id = ? AND period = ?", id, c.GetInt("id"), period).Take(&own).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			common.ApiError(c, err)
+			return
+		}
 		common.ApiSuccess(c, gin.H{"organization_id": id, "period": period, "monthly_used_quota": own.UsedQuota, "monthly_quota_limit": actor.MonthlyQuotaLimit})
 		return
 	}
@@ -565,13 +582,14 @@ func TransferOrganizationWallet(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Quota int `json:"quota"`
+		Quota     int    `json:"quota"`
+		RequestId string `json:"request_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.Quota <= 0 {
 		common.ApiErrorMsg(c, "quota must be positive")
 		return
 	}
-	if err := model.TransferUserQuotaToOrganization(id, c.GetInt("id"), req.Quota); err != nil {
+	if err := model.TransferOrganizationQuotaOnce(id, c.GetInt("id"), req.Quota, req.RequestId); err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
 	}
@@ -590,7 +608,25 @@ func GetOrganizationWalletTransactions(c *gin.Context) {
 		return
 	}
 	var transactions []model.OrganizationWalletTransaction
-	if err := model.DB.Where("organization_id = ?", id).Order("id desc").Limit(100).Find(&transactions).Error; err != nil {
+	query := model.DB.Model(&model.OrganizationWalletTransaction{}).Where("organization_id = ?", id)
+	if kind := c.Query("type"); kind != "" {
+		query = query.Where("type = ?", kind)
+	}
+	if row, _ := strconv.Atoi(c.Query("transaction_id")); row > 0 {
+		query = query.Where("id = ?", row)
+	}
+	if from, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64); from > 0 {
+		query = query.Where("created_at >= ?", from)
+	}
+	if until, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64); until > 0 {
+		query = query.Where("created_at <= ?", until)
+	}
+	query, page, err := organizationPage(c, query, 100)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if err := query.Order("id desc").Find(&transactions).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -628,7 +664,7 @@ func GetOrganizationWalletTransactions(c *gin.Context) {
 			UserName:                      userNames[transaction.UserId],
 		})
 	}
-	common.ApiSuccess(c, result)
+	sendOrganizationPage(c, page, result)
 }
 
 type organizationTokenResponse struct {
@@ -687,12 +723,23 @@ func GetOrganizationTokens(c *gin.Context) {
 	if !model.OrganizationCanManage(actor.Role) {
 		query = query.Where("user_id = ?", c.GetInt("id"))
 	}
-	var tokens []*model.Token
-	if err := query.Order("id desc").Limit(1000).Find(&tokens).Error; err != nil {
+	if creator, _ := strconv.Atoi(c.Query("user_id")); creator > 0 {
+		query = query.Where("user_id = ?", creator)
+	}
+	if status, _ := strconv.Atoi(c.Query("status")); status > 0 {
+		query = query.Where("status = ?", status)
+	}
+	query, page, err := organizationPage(c, query.Model(&model.Token{}), 1000)
+	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, buildOrganizationMaskedTokenResponses(tokens))
+	var tokens []*model.Token
+	if err := query.Order("id desc").Find(&tokens).Error; err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	sendOrganizationPage(c, page, buildOrganizationMaskedTokenResponses(tokens))
 }
 
 func CreateOrganizationToken(c *gin.Context) {
@@ -753,7 +800,7 @@ func UpdateOrganizationToken(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid token status")
 		return
 	}
-	token, err = model.UpdateOrganizationToken(id, tokenId, req.Name, req.Status)
+	token, err = model.UpdateOrganizationToken(id, tokenId, c.GetInt("id"), req.Name, req.Status)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -787,7 +834,7 @@ func DeleteOrganizationToken(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization token permission required")
 		return
 	}
-	if err := model.DeleteOrganizationToken(id, tokenId); err != nil {
+	if err := model.DeleteOrganizationToken(id, tokenId, c.GetInt("id")); err != nil {
 		common.ApiError(c, err)
 		return
 	}

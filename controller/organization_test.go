@@ -17,10 +17,10 @@ import (
 func setupOrganizationControllerTest(t *testing.T) {
 	t.Helper()
 	db := setupTokenControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Organization{}, &model.OrganizationMember{}, &model.OrganizationMemberUsage{}, &model.OrganizationInvitation{}, &model.OrganizationWalletTransaction{}))
-	require.NoError(t, db.Create(&model.User{Id: 1, Username: "owner", DisplayName: "Owner"}).Error)
-	require.NoError(t, db.Create(&model.User{Id: 2, Username: "member", DisplayName: "Member"}).Error)
-	require.NoError(t, db.Create(&model.User{Id: 3, Username: "admin", DisplayName: "Administrator"}).Error)
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Organization{}, &model.OrganizationMember{}, &model.OrganizationMemberUsage{}, &model.OrganizationInvitation{}, &model.OrganizationWalletTransaction{}, &model.OrganizationActivity{}))
+	require.NoError(t, db.Create(&model.User{Id: 1, AffCode: "test-owner", Username: "owner", DisplayName: "Owner"}).Error)
+	require.NoError(t, db.Create(&model.User{Id: 2, AffCode: "test-member", Username: "member", DisplayName: "Member"}).Error)
+	require.NoError(t, db.Create(&model.User{Id: 3, AffCode: "test-admin", Username: "admin", DisplayName: "Administrator"}).Error)
 	require.NoError(t, db.Create(&model.Organization{Id: 1, Name: "Team", OwnerUserId: 1, Quota: 1000}).Error)
 	require.NoError(t, db.Create(&model.OrganizationMember{OrganizationId: 1, UserId: 1, Role: model.OrganizationMemberOwner, Status: model.OrganizationMemberActive}).Error)
 	require.NoError(t, db.Create(&model.OrganizationMember{OrganizationId: 1, UserId: 2, Role: model.OrganizationMemberMember, Status: model.OrganizationMemberActive}).Error)
@@ -178,6 +178,67 @@ func TestOrganizationInvitationRevocationIsPendingAndWorkspaceScoped(t *testing.
 	RevokeOrganizationInvitation(ctx)
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 	require.False(t, response.Success)
+	stored = model.OrganizationInvitation{}
 	require.NoError(t, model.DB.First(&stored, accepted.Id).Error)
 	require.Equal(t, model.OrganizationInvitationAccepted, stored.Status)
+}
+
+func TestOrganizationActivityWalletAndMemberFilters(t *testing.T) {
+	setupOrganizationControllerTest(t)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 1).Update("quota", 100).Error)
+	require.NoError(t, model.TransferOrganizationQuotaOnce(1, 1, 100, "order"))
+	require.NoError(t, model.TransferOrganizationQuotaOnce(1, 1, 100, "order"))
+	ctx, out := organizationTestContext(1, "")
+	GetOrganizationActivity(ctx)
+	var activity struct {
+		Success bool
+		Data    struct {
+			Items []struct {
+				ActorName string `json:"actor_name"`
+				model.OrganizationActivity
+			}
+			Total int
+		}
+	}
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &activity))
+	require.True(t, activity.Success, out.Body.String())
+	require.Equal(t, 1, activity.Data.Total)
+	item := activity.Data.Items[0]
+	require.Equal(t, "owner", item.ActorName)
+	require.Equal(t, "wallet_transfer", item.Action)
+	ctx, out = organizationTestContext(2, "")
+	GetOrganizationActivity(ctx)
+	var response struct{ Success bool }
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &response))
+	require.False(t, response.Success)
+	ctx, out = organizationTestContext(1, "")
+	ctx.Request.URL.RawQuery = "p=1&transaction_id=" + strconv.Itoa(item.TargetId)
+	GetOrganizationWalletTransactions(ctx)
+	var wallet struct {
+		Data struct {
+			Items []model.OrganizationWalletTransaction
+			Total int
+		}
+	}
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &wallet))
+	require.Equal(t, 1, wallet.Data.Total)
+	require.Equal(t, 100, wallet.Data.Items[0].Amount)
+	require.NoError(t, model.DB.Create(&model.Token{UserId: 2, OrganizationId: 1, Name: "test", Key: "never-log-this-key", Status: common.TokenStatusEnabled}).Error)
+	ctx, out = organizationTestContext(1, "")
+	GetOrganizationMembers(ctx)
+	var members struct{ Data []organizationMemberResponse }
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &members))
+	require.Len(t, members.Data, 3)
+	require.Equal(t, 1, members.Data[1].ActiveKeys)
+	ctx, out = organizationTestContext(2, "")
+	ctx.Request.URL.RawQuery = "p=1&user_id=1&status=1"
+	GetOrganizationTokens(ctx)
+	var keys struct{ Data struct{ Total int } }
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &keys))
+	require.Zero(t, keys.Data.Total)
+	require.NoError(t, model.DB.Migrator().DropTable(&model.OrganizationMemberUsage{}))
+	ctx, out = organizationTestContext(2, "")
+	GetOrganizationUsage(ctx)
+	require.NoError(t, common.Unmarshal(out.Body.Bytes(), &response))
+	require.False(t, response.Success)
 }
