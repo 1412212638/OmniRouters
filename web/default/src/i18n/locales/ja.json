@@ -11,7 +11,7 @@
     "Search by user ID...": "ユーザー ID で検索...",
     "View recharge orders for all users.": "すべてのユーザーのチャージ注文を確認できます。",
     "Original checkout amount": "注文時の金額",
-    "Successful CNY recharges to personal wallets through Epay appear here.": "Epay 経由で個人ウォレットに入金された人民元のチャージが表示されます。",
+    "View amounts paid and available to invoice for personal wallet top-ups in CNY.": "個人ウォレットへの人民元チャージについて、支払額と請求書を発行できる金額を確認できます。",
     "This payment will count towards your invoice balance after verification.": "実際の支払額が確認されると、このチャージが請求書の発行可能額に加算されます。",
     "The export exceeds 10,000 rows. Choose a shorter date range.": "出力結果が 10,000 行を超えています。期間を短くしてください。",
     "Enter a valid date range.": "有効な期間を指定してください。",

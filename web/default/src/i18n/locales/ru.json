@@ -11,7 +11,7 @@
     "Search by user ID...": "Поиск по ID пользователя...",
     "View recharge orders for all users.": "Здесь показаны заказы на пополнение счёта всех пользователей.",
     "Original checkout amount": "Сумма при оформлении заказа",
-    "Successful CNY recharges to personal wallets through Epay appear here.": "Здесь показаны успешные пополнения личного кошелька в юанях через Epay.",
+    "View amounts paid and available to invoice for personal wallet top-ups in CNY.": "Здесь указаны уплаченные суммы и суммы, на которые можно запросить счёт, для пополнений личного кошелька в юанях.",
     "This payment will count towards your invoice balance after verification.": "После подтверждения платежа его сумма станет доступна для выставления счёта.",
     "The export exceeds 10,000 rows. Choose a shorter date range.": "В выгрузке больше 10 000 строк. Выберите более короткий период.",
     "Enter a valid date range.": "Укажите допустимый диапазон дат.",

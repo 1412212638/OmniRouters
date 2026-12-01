@@ -11,7 +11,7 @@
     "Search by user ID...": "Tìm theo ID người dùng...",
     "View recharge orders for all users.": "Xem các đơn nạp tiền của tất cả người dùng.",
     "Original checkout amount": "Số tiền khi đặt đơn",
-    "Successful CNY recharges to personal wallets through Epay appear here.": "Sổ này hiển thị các giao dịch nạp nhân dân tệ thành công vào ví cá nhân qua Epay.",
+    "View amounts paid and available to invoice for personal wallet top-ups in CNY.": "Xem số tiền thực trả và số tiền có thể xuất hóa đơn cho các giao dịch nạp nhân dân tệ vào ví cá nhân.",
     "This payment will count towards your invoice balance after verification.": "Khoản nạp này sẽ được tính vào số tiền có thể xuất hóa đơn sau khi xác minh số tiền thực trả.",
     "The export exceeds 10,000 rows. Choose a shorter date range.": "Dữ liệu xuất vượt quá 10.000 dòng. Vui lòng chọn khoảng thời gian ngắn hơn.",
     "Enter a valid date range.": "Vui lòng nhập khoảng ngày hợp lệ.",

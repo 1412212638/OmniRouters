@@ -212,7 +212,7 @@ export function InvoiceFundingLedger({
             </h3>
             <p className='text-muted-foreground mt-1 text-xs'>
               {t(
-                'Successful CNY recharges to personal wallets through Epay appear here.'
+                'View amounts paid and available to invoice for personal wallet top-ups in CNY.'
               )}
             </p>
           </div>
