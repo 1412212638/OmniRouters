@@ -58,7 +58,7 @@ function ProviderSelect(props: {
 function FilterDrawer(props: { children: ReactNode }) {
   return (
     <Drawer open>
-      <DrawerContent>
+      <DrawerContent style={{ transform: 'none' }}>
         <DrawerTitle>Filters</DrawerTitle>
         <DrawerDescription>Adjust the result filters</DrawerDescription>
         {props.children}

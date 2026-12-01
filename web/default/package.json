@@ -9,6 +9,7 @@
     "mock:api": "node mock/server.mjs",
     "build": "rsbuild build",
     "build:check": "tsgo -b && rsbuild build",
+    "test:ui": "vitest run",
     "typecheck": "tsgo -b",
     "lint": "oxlint -c .oxlintrc.json .",
     "lint:fix": "oxlint -c .oxlintrc.json . --fix",
@@ -87,6 +88,10 @@
     "@tanstack/react-query-devtools": "^5.101.2",
     "@tanstack/react-router-devtools": "^1.167.0",
     "@tanstack/router-plugin": "^1.168.19",
+    "@testing-library/dom": "^10",
+    "@testing-library/jest-dom": "^6",
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
     "@types/node": "^26.1.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
@@ -97,7 +102,8 @@
     "knip": "^6.24.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "shadcn": "^4.12.0"
+    "shadcn": "^4.12.0",
+    "vitest": "^4.1.0"
   },
   "overrides": {
     "brace-expansion": "2.1.1",

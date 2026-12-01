@@ -96,7 +96,7 @@ describe('Omni input, text output and video output pricing', () => {
       getSimpleTaskTokenFields({
         input_tokens: { type: 'number', unit: 'token' },
         output_tokens: { type: 'number', unit: 'token' },
-        resolution: { type: 'string', enum: ['720p'] },
+        resolution: { enum: ['720p'] },
       }),
       null
     )

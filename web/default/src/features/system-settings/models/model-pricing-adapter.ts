@@ -1,6 +1,7 @@
 import type { ModelPricingSnapshotResponse } from '../api'
 
 export type LegacyModelPricingDefaults = {
+  ExposeRatioEnabled: boolean
   ModelPrice: string
   ModelRatio: string
   CacheRatio: string
@@ -15,7 +16,12 @@ export type LegacyModelPricingDefaults = {
   SoraPerRequestPricing: string
 }
 
-const optionKeys: Array<[keyof LegacyModelPricingDefaults, string]> = [
+type PricingMapKey = Exclude<
+  keyof LegacyModelPricingDefaults,
+  'ExposeRatioEnabled'
+>
+
+const optionKeys: Array<[PricingMapKey, string]> = [
   ['ModelPrice', 'ModelPrice'],
   ['ModelRatio', 'ModelRatio'],
   ['CacheRatio', 'CacheRatio'],

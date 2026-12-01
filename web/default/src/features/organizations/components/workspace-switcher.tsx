@@ -80,17 +80,22 @@ export function WorkspaceSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant='ghost' className='max-w-44 gap-2 px-2' />}
+        render={
+          <Button
+            variant='ghost'
+            className='max-w-44 min-w-8 shrink gap-1 px-2 sm:gap-2'
+          />
+        }
       >
         {active ? (
           <Building2 data-icon='inline-start' />
         ) : (
           <UserRound data-icon='inline-start' />
         )}
-        <span className='max-w-24 truncate sm:max-w-32'>
+        <span className='max-w-24 truncate max-[360px]:sr-only sm:max-w-32'>
           {active?.organization.name ?? t('Personal space')}
         </span>
-        <ChevronsUpDown data-icon='inline-end' />
+        <ChevronsUpDown className='hidden sm:block' data-icon='inline-end' />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='min-w-60'>
         <DropdownMenuGroup>

@@ -1,8 +1,10 @@
+import { Popover } from '@base-ui/react/popover'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
+import { usePortalContainer } from '@/components/ui/portal-container'
 import { cn } from '@/lib/utils'
 
 export type ComboboxInputOption = {
@@ -12,6 +14,8 @@ export type ComboboxInputOption = {
 }
 
 interface ComboboxInputProps {
+  'aria-label'?: string
+  required?: boolean
   options: ComboboxInputOption[]
   value?: string
   onValueChange: (value: string) => void
@@ -24,6 +28,8 @@ interface ComboboxInputProps {
 }
 
 export function ComboboxInput({
+  'aria-label': ariaLabel,
+  required,
   options,
   value = '',
   onValueChange,
@@ -40,6 +46,9 @@ export function ComboboxInput({
   const [highlightedIndex, setHighlightedIndex] = React.useState(-1)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const portalContainer = usePortalContainer()
+  const popupRef = React.useRef<HTMLDivElement>(null)
+  const listboxId = React.useId()
   const listRef = React.useRef<HTMLUListElement>(null)
   const pointerFocusRef = React.useRef(false)
   const selectedOption = React.useMemo(
@@ -70,7 +79,8 @@ export function ComboboxInput({
     const handleClickOutside = (e: MouseEvent) => {
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(e.target as Node) &&
+        !popupRef.current?.contains(e.target as Node)
       ) {
         setOpen(false)
         setSearchValue('')
@@ -145,9 +155,12 @@ export function ComboboxInput({
       <Input
         ref={inputRef}
         id={id}
+        aria-label={ariaLabel}
+        required={required}
         type='text'
         role='combobox'
-        aria-expanded={open}
+        aria-expanded={Boolean(showDropdown)}
+        aria-controls={showDropdown && filteredOptions.length > 0 ? listboxId : undefined}
         aria-haspopup='listbox'
         aria-autocomplete='list'
         autoComplete='off'
@@ -180,55 +193,70 @@ export function ComboboxInput({
       <ChevronsUpDown className='pointer-events-none absolute top-1/2 right-3 size-4 shrink-0 -translate-y-1/2 opacity-50' />
 
       {showDropdown && (
-        <div className='bg-popover text-popover-foreground absolute top-full z-100 mt-1 w-full rounded-md border shadow-md'>
-          {filteredOptions.length > 0 ? (
-            <ul
-              ref={listRef}
-              role='listbox'
-              className='max-h-[200px] overflow-y-auto p-1'
+        <Popover.Root open modal={false}>
+          <Popover.Portal container={portalContainer}>
+            <Popover.Positioner
+              anchor={containerRef}
+              align='start'
+              sideOffset={4}
+              className='z-100 w-(--anchor-width)'
             >
-              {filteredOptions.map((option, index) => (
-                <li
-                  key={option.value}
-                  role='option'
-                  aria-selected={value === option.value}
-                  data-highlighted={index === highlightedIndex}
-                  className={cn(
-                    'relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none',
-                    index === highlightedIndex &&
-                      'bg-accent text-accent-foreground',
-                    value === option.value && 'font-medium'
-                  )}
-                  onMouseEnter={() => setHighlightedIndex(index)}
-                  onMouseDown={(e) => {
-                    e.preventDefault() // Prevent blur
-                    handleSelect(option.value)
-                  }}
-                >
-                  <Check
-                    className={cn(
-                      'size-4 shrink-0',
-                      value === option.value ? 'opacity-100' : 'opacity-0'
+              <div
+                ref={popupRef}
+                className='bg-popover text-popover-foreground rounded-md border shadow-md'
+              >
+                {filteredOptions.length > 0 ? (
+                  <ul
+                    id={listboxId}
+                    ref={listRef}
+                    role='listbox'
+                    className='max-h-[200px] overflow-y-auto p-1'
+                  >
+                    {filteredOptions.map((option, index) => (
+                      <li
+                        key={option.value}
+                        role='option'
+                        aria-selected={value === option.value}
+                        data-highlighted={index === highlightedIndex}
+                        className={cn(
+                          'relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none',
+                          index === highlightedIndex &&
+                            'bg-accent text-accent-foreground',
+                          value === option.value && 'font-medium'
+                        )}
+                        onMouseEnter={() => setHighlightedIndex(index)}
+                        onMouseDown={(e) => {
+                          e.preventDefault() // Prevent blur
+                          handleSelect(option.value)
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            'size-4 shrink-0',
+                            value === option.value ? 'opacity-100' : 'opacity-0'
+                          )}
+                        />
+                        {option.icon && <span>{option.icon}</span>}
+                        <span className='truncate'>{option.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className='px-2 py-6 text-center text-sm'>
+                    {t(emptyText)}
+                    {allowCustomValue && searchValue.trim() && (
+                      <div className='text-muted-foreground mt-1 text-xs'>
+                        {t('Press Enter to use "{{value}}"', {
+                          value: searchValue.trim(),
+                        })}
+                      </div>
                     )}
-                  />
-                  {option.icon && <span>{option.icon}</span>}
-                  <span className='truncate'>{option.label}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className='px-2 py-6 text-center text-sm'>
-              {t(emptyText)}
-              {allowCustomValue && searchValue.trim() && (
-                <div className='text-muted-foreground mt-1 text-xs'>
-                  {t('Press Enter to use "{{value}}"', {
-                    value: searchValue.trim(),
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                  </div>
+                )}
+              </div>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
       )}
     </div>
   )

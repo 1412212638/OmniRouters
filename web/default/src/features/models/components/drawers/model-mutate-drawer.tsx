@@ -68,14 +68,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
@@ -101,6 +93,16 @@ import { createModel, updateModel, getModel, getVendors } from '../../api'
 import { getNameRuleOptions, ENDPOINT_TEMPLATES } from '../../constants'
 import { modelsQueryKeys, vendorsQueryKeys, parseModelTags } from '../../lib'
 import { MODEL_MODALITIES, type Model, type ModelModality } from '../../types'
+
+const pricingDefaults = {
+  ModelPrice: '',
+  ModelRatio: '',
+  CacheRatio: '',
+  CompletionRatio: '',
+  ImageRatio: '',
+  AudioRatio: '',
+  AudioCompletionRatio: '',
+} satisfies Partial<ModelSettings>
 
 const ENDPOINT_TEMPLATE_LABELS: Record<string, string> = {
   decision: 'Decision Model',
@@ -255,7 +257,7 @@ function toggleSelectedModality(
 
 function buildPricingDefaults(
   modelName: string,
-  modelSettings: ModelSettings
+  modelSettings: typeof pricingDefaults
 ): {
   fields: Record<PricingFieldName, string>
   pricingMode: PricingMode
@@ -315,7 +317,7 @@ function buildPricingDefaults(
     ratio !== undefined && ratio !== null ? (ratio * 2).toString() : ''
   const completionPrice =
     promptPrice && completionRatio !== undefined && completionRatio !== null
-      ? (parseFloat(promptPrice) * completionRatio).toString()
+      ? (Number.parseFloat(promptPrice) * completionRatio).toString()
       : ''
 
   fields.ratio = ratio?.toString() || ''
@@ -362,7 +364,7 @@ export function ModelMutateDrawer({
   const [completionPrice, setCompletionPrice] = useState('')
   const [oldModelName, setOldModelName] = useState<string>('')
   const [loadedPricingName, setLoadedPricingName] = useState<string>('')
-  const modelSettingsRef = useRef<ModelSettings | null>(null)
+  const modelSettingsRef = useRef<typeof pricingDefaults | null>(null)
 
   // Fetch vendors for dropdown
   const { data: vendorsData } = useQuery({
@@ -407,69 +409,7 @@ export function ModelMutateDrawer({
   // Get model settings from system options
   const modelSettings = useMemo(() => {
     if (!systemOptionsData?.data) return null
-    const defaultModelSettings: ModelSettings = {
-      'global.pass_through_request_enabled': false,
-      'global.thinking_model_blacklist': '[]',
-      'global.chat_completions_to_responses_policy': '{}',
-      'general_setting.ping_interval_enabled': false,
-      'general_setting.ping_interval_seconds': 60,
-      'gemini.safety_settings': '',
-      'gemini.version_settings': '',
-      'gemini.supported_imagine_models': '',
-      'gemini.thinking_adapter_enabled': false,
-      'gemini.thinking_adapter_budget_tokens_percentage': 0.6,
-      'gemini.function_call_thought_signature_enabled': false,
-      'gemini.remove_function_response_id_enabled': true,
-      'claude.model_headers_settings': '',
-      'claude.default_max_tokens': '',
-      'claude.thinking_adapter_enabled': true,
-      'claude.thinking_adapter_budget_tokens_percentage': 0.8,
-      ModelPrice: '',
-      ModelRatio: '',
-      CacheRatio: '',
-      CompletionRatio: '',
-      ImageRatio: '',
-      AudioRatio: '',
-      AudioCompletionRatio: '',
-      ExposeRatioEnabled: false,
-      'billing_setting.billing_mode': '{}',
-      'billing_setting.billing_expr': '{}',
-      'billing_setting.sora_per_request_pricing': '{}',
-      'tool_price_setting.prices': '{}',
-      TopupGroupRatio: '',
-      GroupRatio: '',
-      MemberTierRules: '[]',
-      UserUsableGroups: '',
-      GroupGroupRatio: '',
-      AutoGroups: '',
-      MaxTokenAutoGroups: 5,
-      DefaultUseAutoGroup: false,
-      CreateCacheRatio: '',
-      'group_ratio_setting.group_special_usable_group': '{}',
-      'grok.violation_deduction_enabled': false,
-      'grok.violation_deduction_amount': 0,
-      RetryTimes: 0,
-      ChannelDisableThreshold: '',
-      AutomaticDisableChannelEnabled: false,
-      AutomaticEnableChannelEnabled: false,
-      AutomaticDisableKeywords: '',
-      AutomaticDisableStatusCodes: '401',
-      AutomaticRetryStatusCodes:
-        '100-199,300-399,401-407,409-499,500-503,505-523,525-599',
-      'monitor_setting.auto_test_channel_enabled': false,
-      'monitor_setting.auto_test_channel_minutes': 10,
-      'monitor_setting.channel_test_concurrency': 1,
-      'monitor_setting.channel_test_mode': 'scheduled_all',
-      'channel_affinity_setting.enabled': false,
-      'channel_affinity_setting.switch_on_success': true,
-      'channel_affinity_setting.keep_on_channel_disabled': false,
-      'channel_affinity_setting.max_entries': 100000,
-      'channel_affinity_setting.default_ttl_seconds': 3600,
-      'channel_affinity_setting.rules': '[]',
-      'model_deployment.ionet.api_key': '',
-      'model_deployment.ionet.enabled': false,
-    }
-    return getOptionValue(systemOptionsData.data, defaultModelSettings)
+    return getOptionValue(systemOptionsData.data, pricingDefaults)
   }, [systemOptionsData])
 
   const hasModelSettings = modelSettings !== null
@@ -520,7 +460,7 @@ export function ModelMutateDrawer({
       return []
     }
     return Object.keys(ENDPOINT_TEMPLATES).filter((key) =>
-      Object.prototype.hasOwnProperty.call(parsed, key)
+      Object.hasOwn(parsed, key)
     )
   }, [endpointsValue])
 
@@ -906,7 +846,7 @@ export function ModelMutateDrawer({
     const selected = new Set(templateKeys)
     const previouslySelected = new Set(
       Object.keys(ENDPOINT_TEMPLATES).filter((key) =>
-        Object.prototype.hasOwnProperty.call(endpoints, key)
+        Object.hasOwn(endpoints, key)
       )
     )
 

@@ -22,6 +22,8 @@ import { usePortalContainer } from '@/components/ui/portal-container'
 import { cn } from '@/lib/utils'
 
 type LegacyComboboxProps = {
+  'aria-label'?: string
+  required?: boolean
   options: ComboboxInputOption[]
   value?: string
   onValueChange?: (value: string | null) => void
@@ -47,6 +49,8 @@ function Combobox(
     return (
       <LegacyComboboxInput
         id={props.id}
+        aria-label={props['aria-label']}
+        required={props.required}
         options={props.options}
         value={props.value ?? ''}
         onValueChange={(value) => props.onValueChange?.(value)}

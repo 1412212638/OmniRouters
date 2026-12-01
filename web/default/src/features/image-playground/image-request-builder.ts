@@ -152,18 +152,11 @@ export function buildImageRequest({
   parameterValues,
   parameterEnabled,
   image,
-  profile,
+  profile = DEFAULT_IMAGE_REQUEST_PROFILE,
 }: BuildImageRequestOptions): ImageRequestPayload {
   const request: ImageRequestPayload = { model, prompt }
   if (group) request.group = group
   const geminiModel = /^(gemini-|nano-banana)/i.test(model)
-  if (image && (geminiModel || profile?.referenceField !== 'none')) {
-    if (geminiModel) request.image = image
-    else if (profile?.referenceField === 'image_url') request.image_url = image
-    else if (profile?.referenceField === 'input.image') {
-      request.input = { image }
-    } else request.image = image
-  }
 
   const outputFormatParameter = capabilities?.parameters.find(
     (parameter) => parameter.key === 'output_format'
@@ -192,12 +185,12 @@ export function buildImageRequest({
     )
   })
 
-  Object.assign(request, parseCustomParameters(profile?.customParameters))
+  Object.assign(request, parseCustomParameters(profile.customParameters))
   request.model = model
   request.prompt = prompt
   if (group) request.group = group
   else delete request.group
-  if (image && (geminiModel || profile?.referenceField !== 'none')) {
+  if (image && (geminiModel || profile.referenceField !== 'none')) {
     if (geminiModel) request.image = image
     else if (profile.referenceField === 'image_url') request.image_url = image
     else if (profile.referenceField === 'input.image') {
@@ -268,8 +261,9 @@ export function imageRequestJson(
   const copy = { ...request }
   delete copy.group
   if (typeof copy.image === 'string') copy.image = '<reference image omitted>'
-  if (typeof copy.image_url === 'string')
+  if (typeof copy.image_url === 'string') {
     copy.image_url = '<reference image omitted>'
+  }
   if (
     referenceField === 'input.image' &&
     copy.input &&

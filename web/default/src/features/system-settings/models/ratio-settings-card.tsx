@@ -545,8 +545,6 @@ export function RatioSettingsCard({
           AudioCompletionRatio: modelDefaults.AudioCompletionRatio,
           'billing_setting.billing_mode': modelDefaults.BillingMode,
           'billing_setting.billing_expr': modelDefaults.BillingExpr,
-          'billing_setting.plugin_billing_expr':
-            modelDefaults.PluginBillingExpr,
           'billing_setting.sora_per_request_pricing':
             modelDefaults.SoraPerRequestPricing,
         }}

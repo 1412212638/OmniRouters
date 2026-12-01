@@ -22,6 +22,23 @@ function editorTree(value: string) {
 }
 
 describe('CodeBlockEditor', () => {
+  test('shows an empty editor hint without taking focus when requested', () => {
+    const { container } = render(
+      <CodeBlockEditor
+        ariaLabel='Plugin source'
+        autoFocus={false}
+        language='javascript'
+        onChange={() => undefined}
+        placeholder='Paste code'
+        value=''
+      />
+    )
+    expect(container.querySelector('.cm-placeholder')).toHaveTextContent(
+      'Paste code'
+    )
+    expect(container.querySelector('.cm-content')).not.toHaveFocus()
+  })
+
   test('keeps the same editor instance when value and onKeyDown change on rerender', () => {
     const { rerender } = render(editorTree('h'))
 

@@ -10,6 +10,8 @@
 
 用户于 2026-11-22 确认，日常维护范围是新版前端 `web/default/` 和新版模型广场 catalog。修改前追踪路由及实际渲染组件，并在新版界面验证。catalog 卡片使用 `CatalogModelCard`，`components/model-card.tsx` 属于经典广场的独立定价组合。经典前端和经典广场只在用户明确要求或共享代码依赖确有需要时涉及。来源：[AGENTS.md](../../AGENTS.md)、[pricing/index.tsx](../../web/default/src/features/pricing/index.tsx)、[web-router.go](../../router/web-router.go)。
 
+新版前端的 `bun run typecheck` 检查应用及构建配置。`bun run test:ui` 使用 Vitest、Testing Library 与 Happy DOM 运行界面用例。现有 `node:test` 用例可按文件使用 Bun 单独运行。2026-12-02 已在本地验证全站类型检查、界面测试和生产构建。来源：[前端脚本](../../web/default/package.json)、[界面测试配置](../../web/default/vitest.config.ts)。
+
 ## 控制台侧边栏
 
 2026-11-25 已在本地模拟预览核对个人与组织工作区。新版控制台将个人充值和订阅套餐归入财务，个人入口集中在账户与支持，组织空间的管理入口归入组织管理。账单导出入口显示为对账中心。菜单按 URL 读取原有管理员模块开关和个人可见性设置，展示分组使用独立标识。线上设置尚未核对。来源：[侧边栏分组](../../web/default/src/hooks/use-sidebar-data.ts)、[可见性配置](../../web/default/src/hooks/use-sidebar-config.ts)。

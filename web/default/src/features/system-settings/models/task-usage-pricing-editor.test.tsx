@@ -49,7 +49,7 @@ test('speech model details render output per 10K characters with customer discou
   for (const [ratio, expected] of [
     [1, '$3.5'],
     [0.6, '$2.1'],
-  ]) {
+  ] as const) {
     const html = renderToStaticMarkup(
       <I18nextProvider i18n={i18n}>
         <TaskPricingSection

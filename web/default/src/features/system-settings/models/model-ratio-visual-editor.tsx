@@ -1,10 +1,10 @@
-import {
-  type ColumnFiltersState,
-  type OnChangeFn,
-  type PaginationState,
-  type RowSelectionState,
-  type VisibilityState,
-  type SortingState,
+import type {
+  ColumnFiltersState,
+  OnChangeFn,
+  PaginationState,
+  RowSelectionState,
+  VisibilityState,
+  SortingState,
 } from '@tanstack/react-table'
 import { Copy, Plus, WandSparkles } from 'lucide-react'
 import {
@@ -66,6 +66,7 @@ import {
   buildModelSnapshots,
   getSnapshotSignature,
   isBasePricingUnset,
+  type ModelPricingSnapshot,
   type ModelRow,
 } from './model-pricing-snapshots'
 import { buildModelRatioColumns } from './model-ratio-table-columns'
@@ -132,9 +133,9 @@ function getPluginBillingExpressions(raw: string, modelName?: string) {
   )
 }
 
-function buildLegacyConversionPricing(model: ModelRow) {
+function buildLegacyConversionPricing(model: ModelPricingSnapshot) {
   const pricing: Record<string, number> = {}
-  const fields: Array<[keyof ModelRow, string]> = [
+  const fields: Array<[keyof ModelPricingSnapshot, string]> = [
     ['price', 'ModelPrice'],
     ['ratio', 'ModelRatio'],
     ['cacheRatio', 'CacheRatio'],
@@ -645,7 +646,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
         value: string | undefined
       ) => {
         if (!value || value === '') return
-        const parsed = parseFloat(value)
+        const parsed = Number.parseFloat(value)
         if (Number.isFinite(parsed)) target[name] = parsed
       }
 
@@ -828,13 +829,12 @@ const ModelRatioVisualEditorComponent = forwardRef<
   )
 
   const openConversionDialog = useCallback(() => {
-    const currentName = editData?.name
-    const target = conversionCandidates.some(
-      (model) => model.name === currentName
+    const target = conversionCandidates.find(
+      (model) => model.name === editData?.name
     )
-      ? currentName
-      : conversionCandidates[0]?.name || ''
-    setConversionTargetName(target)
+    setConversionTargetName(
+      target?.name ?? conversionCandidates[0]?.name ?? ''
+    )
     setConversionPreview(null)
     setConversionDialogOpen(true)
   }, [conversionCandidates, editData?.name])
@@ -1112,7 +1112,7 @@ const ModelRatioVisualEditorComponent = forwardRef<
             <Select
               value={conversionTargetName}
               onValueChange={(value) => {
-                setConversionTargetName(value)
+                setConversionTargetName(value ?? '')
                 setConversionPreview(null)
               }}
             >
