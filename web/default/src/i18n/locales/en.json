@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Reminders sent: {{sent}}": "Reminders sent: {{sent}}",
+    "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}",
     "Recharge invoicing": "Recharge invoicing",
     "Finance review only": "Finance review only",
     "Accept invoice applications": "Accept invoice applications",

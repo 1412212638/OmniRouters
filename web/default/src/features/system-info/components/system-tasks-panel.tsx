@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { ListChecks, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -86,6 +87,32 @@ function getProgress(task: SystemTask): number | null {
   return Math.min(100, Math.max(0, progress))
 }
 
+function taskSummary(task: SystemTask, t: TFunction) {
+  const result = task.result
+  if (!result) return null
+  if (
+    task.type === 'organization_invitation_reminder' &&
+    typeof result.sent === 'number'
+  ) {
+    return t('Reminders sent: {{sent}}', { sent: result.sent })
+  }
+  if (task.type === 'epay_topup_poll') {
+    const { checked, paid, expired, errors } = result
+    if (
+      typeof checked === 'number' &&
+      typeof paid === 'number' &&
+      typeof expired === 'number' &&
+      typeof errors === 'number'
+    ) {
+      return t(
+        'Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}',
+        { checked, paid, expired, errors }
+      )
+    }
+  }
+  return null
+}
+
 type SystemTasksTableProps = {
   tasks: SystemTask[]
 }
@@ -121,6 +148,7 @@ function SystemTasksTable(props: SystemTasksTableProps) {
         <TableBody>
           {props.tasks.map((task) => {
             const progress = getProgress(task)
+            const summary = taskSummary(task, t)
             return (
               <TableRow key={task.task_id} className='hover:bg-muted/30'>
                 <TableCell className='px-4 py-3 align-middle'>
@@ -149,18 +177,24 @@ function SystemTasksTable(props: SystemTasksTableProps) {
                   </Badge>
                 </TableCell>
                 <TableCell className='py-3 align-middle'>
-                  <div className='flex items-center gap-2'>
-                    <Progress
-                      value={progress ?? 0}
-                      className={cn(
-                        'w-24',
-                        PROGRESS_BAR_CLASS_NAME[task.status]
-                      )}
-                    />
-                    <span className='text-muted-foreground w-10 text-right text-xs tabular-nums'>
-                      {progress === null ? '-' : `${progress}%`}
+                  {progress === null ? (
+                    <span className='text-muted-foreground text-xs'>
+                      {task.status === 'succeeded' ? t('Completed') : '—'}
                     </span>
-                  </div>
+                  ) : (
+                    <div className='flex items-center gap-2'>
+                      <Progress
+                        value={progress}
+                        className={cn(
+                          'w-24',
+                          PROGRESS_BAR_CLASS_NAME[task.status]
+                        )}
+                      />
+                      <span className='text-muted-foreground w-10 text-right text-xs tabular-nums'>
+                        {progress}%
+                      </span>
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className='text-muted-foreground max-w-[280px] truncate py-3 align-middle font-mono text-xs'>
                   {task.locked_by || '-'}
@@ -175,11 +209,14 @@ function SystemTasksTable(props: SystemTasksTableProps) {
                     toIntlLocale(i18n.language)
                   )}
                 </TableCell>
-                <TableCell
-                  className='text-destructive max-w-[220px] truncate py-3 pr-4 align-middle text-xs'
-                  title={task.error || undefined}
-                >
-                  {task.error || '-'}
+                <TableCell className='text-muted-foreground max-w-[280px] py-3 pr-4 align-middle text-xs whitespace-normal'>
+                  {summary && <div>{summary}</div>}
+                  {task.error && (
+                    <div className='text-destructive break-words'>
+                      {task.error}
+                    </div>
+                  )}
+                  {!task.error && !summary && '—'}
                 </TableCell>
               </TableRow>
             )

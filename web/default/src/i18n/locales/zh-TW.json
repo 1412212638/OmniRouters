@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Reminders sent: {{sent}}": "已寄出 {{sent}} 封提醒",
+    "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "查詢 {{checked}} 筆 · 確認付款 {{paid}} 筆 · 已過期 {{expired}} 筆 · 異常 {{errors}} 筆",
     "Recharge invoicing": "儲值開立發票",
     "Finance review only": "僅供財務核對",
     "Accept invoice applications": "開放使用者申請",

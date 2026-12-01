@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Reminders sent: {{sent}}": "Rappels envoyés : {{sent}}",
+    "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Vérifiées : {{checked}} · Payées : {{paid}} · Expirées : {{expired}} · Erreurs : {{errors}}",
     "Recharge invoicing": "Facturation des recharges",
     "Finance review only": "Vérification par le service financier",
     "Accept invoice applications": "Ouvrir les demandes de facture",

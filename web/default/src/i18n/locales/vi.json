@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Reminders sent: {{sent}}": "Đã gửi {{sent}} lời nhắc",
+    "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "Đã kiểm tra {{checked}} · Đã thanh toán {{paid}} · Hết hạn {{expired}} · Lỗi {{errors}}",
     "Recharge invoicing": "Hóa đơn nạp tiền",
     "Finance review only": "Chỉ cho phép kế toán đối soát",
     "Accept invoice applications": "Mở tiếp nhận yêu cầu xuất hóa đơn",

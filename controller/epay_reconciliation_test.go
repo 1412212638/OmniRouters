@@ -37,7 +37,7 @@ func TestEpayPollWalletLifecycle(t *testing.T) {
 	}
 	addOrder("paid", time.Hour, model.PaymentProviderEpay)
 	addOrder("old", 25*time.Hour, model.PaymentProviderEpay)
-	addOrder("absent", 27*time.Hour, model.PaymentProviderEpay)
+	addOrder("absent", 7*time.Hour, model.PaymentProviderEpay)
 	addOrder("amount", 48*time.Hour, model.PaymentProviderEpay)
 	addOrder("fresh", time.Minute, model.PaymentProviderEpay)
 	addOrder("recent-unpaid", time.Hour, model.PaymentProviderEpay)
@@ -163,6 +163,9 @@ func TestEpayPollWalletLifecycle(t *testing.T) {
 	var receipts int64
 	require.NoError(t, db.Model(&model.AccountInvoiceFunding{}).Where("top_up_id = ?", model.GetTopUpByTradeNo("race-paid").Id).Count(&receipts).Error)
 	require.EqualValues(t, 1, receipts)
+	require.Equal(t, "success", callback("absent", "9.50"))
+	require.Equal(t, "success", callback("absent", "9.50"))
+	require.Equal(t, 70*int(common.QuotaPerUnit), quota())
 }
 
 func TestEpayQueryRSAValidatesIdentityAndSignature(t *testing.T) {
@@ -185,6 +188,15 @@ func TestEpayQueryRSAValidatesIdentityAndSignature(t *testing.T) {
 			return
 		}
 		reference := params["out_trade_no"]
+		if reference == "missing" || reference == "invalid-key" {
+			msg := "订单不存在"
+			if reference == "invalid-key" {
+				msg = "商户密钥错误"
+			}
+			body, _ := common.Marshal(map[string]any{"code": -1, "msg": msg})
+			_, _ = w.Write(body)
+			return
+		}
 		out := reference
 		if reference == "other-order" {
 			out = "different"
@@ -206,8 +218,11 @@ func TestEpayQueryRSAValidatesIdentityAndSignature(t *testing.T) {
 	fields, err := queryEpayOrder(context.Background(), client, "real-order", server.Client())
 	require.NoError(t, err)
 	require.Equal(t, "9.50", fields["money"])
-	for _, ref := range []string{"other-order", "bad-signature"} {
+	_, err = queryEpayOrder(context.Background(), client, "missing", server.Client())
+	require.ErrorIs(t, err, errEpayOrderMissing)
+	for _, ref := range []string{"other-order", "bad-signature", "invalid-key"} {
 		_, err = queryEpayOrder(context.Background(), client, ref, server.Client())
 		require.Error(t, err)
+		require.NotErrorIs(t, err, errEpayOrderMissing)
 	}
 }

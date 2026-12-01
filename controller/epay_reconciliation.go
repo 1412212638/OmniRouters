@@ -120,7 +120,8 @@ func reconcileEpayOrder(ctx context.Context, client *epay.Client, httpClient *ht
 		return "", errors.New("易支付订单金额与下单金额不一致")
 	}
 	if missing || fields["status"] == "0" {
-		if order.Status == common.TopUpStatusPending && order.CreateTime > 0 && order.CreateTime <= now.Add(-epayUnpaidExpiry).Unix() {
+		unpaidTooLong := order.CreateTime > 0 && order.CreateTime <= now.Add(-epayUnpaidExpiry).Unix()
+		if order.Status == common.TopUpStatusPending && (missing || unpaidTooLong) {
 			expired, err := model.ExpireUnpaidEpayOrder(ctx, order, next, now.Add(24*time.Hour).Unix())
 			if err != nil || !expired {
 				return "", err

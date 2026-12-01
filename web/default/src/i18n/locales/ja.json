@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Reminders sent: {{sent}}": "送信したリマインダー：{{sent}} 件",
+    "Checked {{checked}} · Paid {{paid}} · Expired {{expired}} · Errors {{errors}}": "照会 {{checked}} 件 · 入金確認 {{paid}} 件 · 期限切れ {{expired}} 件 · エラー {{errors}} 件",
     "Recharge invoicing": "チャージの請求書発行",
     "Finance review only": "経理による照合のみ",
     "Accept invoice applications": "発行申請を受け付ける",
