@@ -148,6 +148,7 @@ const BILLING_SECTIONS = [
             String(settings['payment_setting.amount_discount_by_threshold']) ===
             'true',
           RechargeCarousel: settings['payment_setting.recharge_carousel'],
+          AccountInvoicingMode: settings.AccountInvoicingMode,
           InvoiceProfileEnabled:
             settings['payment_setting.invoice_profile_enabled'],
           StripeApiSecret: settings.StripeApiSecret,

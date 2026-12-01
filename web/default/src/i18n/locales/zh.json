@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "充值开票",
+    "Finance review only": "仅财务核对",
+    "Accept invoice applications": "开放用户申请",
+    "Finance can verify payments before opening invoice applications to customers.": "可先由财务核对充值实付，再向用户开放开票申请。",
     "Epay recharge order reconciliation": "易支付充值查单",
     "Awaiting payment confirmation": "等待支付确认",
     "Checkout amount": "订单应付金额",

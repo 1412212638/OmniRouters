@@ -33,10 +33,6 @@ func WakeAccountInvoiceEmailWorker() {
 
 func StartAccountInvoiceEmailWorker(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
-	if !operation_setting.IsAccountInvoicingEnabled() {
-		close(done)
-		return done
-	}
 	go func() {
 		defer close(done)
 		runAccountInvoiceEmailWorker(ctx)
@@ -48,8 +44,8 @@ func runAccountInvoiceEmailWorker(ctx context.Context) {
 	ticker := time.NewTicker(accountInvoiceEmailPollInterval)
 	defer ticker.Stop()
 	expireAccountInvoiceEmailClaims(ctx)
-	for ctx.Err() == nil && operation_setting.IsAccountInvoicingEnabled() {
-		if processAccountInvoiceEmail(ctx, common.SendEmailContext) {
+	for ctx.Err() == nil {
+		if operation_setting.IsAccountInvoicingEnabled() && processAccountInvoiceEmail(ctx, common.SendEmailContext) {
 			select {
 			case <-ticker.C:
 				expireAccountInvoiceEmailClaims(ctx)

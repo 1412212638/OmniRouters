@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "チャージの請求書発行",
+    "Finance review only": "経理による照合のみ",
+    "Accept invoice applications": "発行申請を受け付ける",
+    "Finance can verify payments before opening invoice applications to customers.": "利用者からの発行申請を受け付ける前に、経理担当者が入金を照合できます。",
     "Epay recharge order reconciliation": "Epay チャージ注文の照合",
     "Awaiting payment confirmation": "支払い確認待ち",
     "Checkout amount": "注文時の支払予定額",

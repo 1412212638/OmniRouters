@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-01 - Manage recharge invoicing from payment settings
+
+- Added a three-mode recharge invoicing control to the default payment gateway settings and localized all seven supported catalogs. Root users can save the mode with the existing system options API. Each cluster uses its saved setting, with the existing environment variable as the initial default. Customer and finance routes, payment evidence capture and email delivery follow the selected mode. The wallet invoice-information card retains its independent visibility control.
+- The invoice delivery worker stays idle while issuance is disabled and resumes polling when enabled. Existing invoice eligibility, balance accounting and PDF permissions are preserved.
+- Verified root option updates, invalid-value rejection, SQLite persistence and route access across all modes. The email worker resumed after starting disabled. Targeted service and controller tests used the existing test overlay for unrelated compilation errors. Router regression also passed directly. Default frontend production build, targeted frontend lint and whitespace checks passed. Live multi-node propagation and production email delivery remain unverified.
+- Publication tracked in the follow-up entry for this release.
+
 ## 2026-12-01 - Reconcile pending Epay wallet orders
 
 - Added a default-on scheduled system task for personal and organization Epay wallet orders. It queries the configured HTTPS merchant endpoint using the legacy key-based API or RSA-signed V2 API, verifies the merchant, order and two-decimal checkout amount, and feeds confirmed payments into the existing transaction. The scheduler reserves capacity for ongoing orders while draining old records. Legacy records with the Epay merchant order prefix for the payer and a compatible method can be adopted. Subscription payments and other providers retain their existing settlement paths.

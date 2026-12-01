@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "Счета за пополнение баланса",
+    "Finance review only": "Только сверка платежей",
+    "Accept invoice applications": "Открыть приём заявок",
+    "Finance can verify payments before opening invoice applications to customers.": "Финансовый отдел может сверить платежи до начала приёма заявок от клиентов.",
     "Epay recharge order reconciliation": "Сверка заказов на пополнение через Epay",
     "Awaiting payment confirmation": "Ожидается подтверждение оплаты",
     "Checkout amount": "Сумма к оплате",

@@ -80,6 +80,7 @@ func GetStatus(c *gin.Context) {
 	cs := console_setting.GetConsoleSetting()
 	passkeySetting := system_setting.PasskeySettingsSnapshot()
 	twoFAEnrollmentEnabled := system_setting.TwoFAEnrollmentEnabled()
+	invoicingMode := operation_setting.AccountInvoicingMode()
 	common.OptionMapRWMutex.RLock()
 	defer common.OptionMapRWMutex.RUnlock()
 
@@ -140,8 +141,8 @@ func GetStatus(c *gin.Context) {
 		"stripe_unit_price":               setting.StripeUnitPrice,
 		"public_billing":                  publicBilling,
 		"invoice_profile_enabled":         common.OptionMap["payment_setting.invoice_profile_enabled"] == "true" || common.OptionMap["payment_setting.invoice_profile_enabled"] == "1",
-		"account_invoicing_enabled":       operation_setting.IsAccountInvoicingEnabled(),
-		"account_invoicing_admin_enabled": operation_setting.IsAccountInvoicingAdminEnabled(),
+		"account_invoicing_enabled":       invoicingMode == "enabled",
+		"account_invoicing_admin_enabled": invoicingMode == "prepare" || invoicingMode == "enabled",
 
 		// 面板启用开关
 		"api_info_enabled":      cs.ApiInfoEnabled,

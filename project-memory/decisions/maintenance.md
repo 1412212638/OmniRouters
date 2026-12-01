@@ -76,7 +76,7 @@ Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选
 
 管理员在「发票管理」核验历史实付、登记历史发票和退款、处理申请、上传正式 PDF 及记录红冲。正式开具时与 PDF 同事务登记通知，后台向账号当前绑定邮箱发送站内下载链接，链接使用明确配置的站点地址。历史发票补录只登记凭证。明确失败的通知允许管理员重试，结果未知时保留待核查状态。邮件状态「已受理」代表邮件服务商接收了投递请求。来源：[管理接口](../../controller/account_invoice_admin.go)、[邮件状态](../../model/account_invoice_email_delivery.go)、[邮件任务](../../service/account_invoice_email.go)。
 
-国内外集群共用源码，通过每个集群的 `ACCOUNT_INVOICING_MODE` 独立控制，默认 `disabled`。`prepare` 可核对及补录实付和历史发票。`enabled` 开放用户入口、申请和下载，以及管理员正式开具、发信及重试。初始范围为人民币易支付的个人钱包充值。新订单的实付凭证取已验签回调和下单金额的匹配结果。钱包入账先提交，凭证暂时写入失败时请求支付平台重试，重放不会重复入账。金额或交易号冲突进入人工核对。有下单金额快照时，管理员核验金额必须与快照一致，金额不符返回 `invoice_payment_mismatch`（HTTP 409）。缺少快照的历史订单可凭支付流水核验。来源：[集群开关](../../setting/operation_setting/account_invoicing.go)、[易支付回调](../../controller/topup.go)、[已核验实付写入](../../model/account_invoice_funding.go)。
+国内外集群共用源码，各集群的超级管理员可在「系统设置 → 计费与支付 → 支付网关 → 通用设置 → 充值开票」保存 `AccountInvoicingMode`。保存后通过既有数据库配置同步生效。尚未保存时沿用 `ACCOUNT_INVOICING_MODE`，未配置时为 `disabled`。2026-12-01 已在本地 SQLite 核对模式切换、接口权限和邮件工作线程启用。生产多节点同步尚未实测。来源见[支付网关设置](../../web/default/src/features/system-settings/integrations/payment-settings-section.tsx)、[配置读写](../../model/option.go)。`prepare` 可核对及补录实付和历史发票。`enabled` 开放用户入口、申请和下载，以及管理员正式开具、发信及重试。初始范围为人民币易支付的个人钱包充值。新订单的实付凭证取已验签回调和下单金额的匹配结果。钱包入账先提交，凭证暂时写入失败时请求支付平台重试，重放不会重复入账。金额或交易号冲突进入人工核对。有下单金额快照时，管理员核验金额必须与快照一致，金额不符返回 `invoice_payment_mismatch`（HTTP 409）。缺少快照的历史订单可凭支付流水核验。来源：[集群开关](../../setting/operation_setting/account_invoicing.go)、[易支付回调](../../controller/topup.go)、[已核验实付写入](../../model/account_invoice_funding.go)。
 
 2026-12-01 使用本地 SQLite、模拟支付和本地 SMTP 核对跨订单分配、折扣实付、申请资格、回调重试、管理员处理、文件权限、邮件链接和失败重试。实际支付平台、生产历史数据、生产邮件投递、MySQL 和 PostgreSQL 待部署侧复核。浏览器核对了三种演示身份、退回后的补充说明，以及侧栏关闭时从邮件链接登录并下载 PDF。
 

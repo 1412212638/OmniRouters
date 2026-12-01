@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "Recharge invoicing",
+    "Finance review only": "Finance review only",
+    "Accept invoice applications": "Accept invoice applications",
+    "Finance can verify payments before opening invoice applications to customers.": "Finance can verify payments before opening invoice applications to customers.",
     "Epay recharge order reconciliation": "Epay recharge order reconciliation",
     "Awaiting payment confirmation": "Awaiting payment confirmation",
     "Checkout amount": "Checkout amount",

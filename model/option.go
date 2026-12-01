@@ -155,6 +155,7 @@ func InitOptionMap() {
 	common.OptionMap["DefaultUseAutoGroup"] = strconv.FormatBool(setting.DefaultUseAutoGroup)
 	common.OptionMap["MaxTokenAutoGroups"] = strconv.Itoa(setting.GetMaxTokenAutoGroups())
 	common.OptionMap["PayMethods"] = operation_setting.PayMethods2JsonString()
+	common.OptionMap[operation_setting.AccountInvoicingModeOption] = operation_setting.DefaultAccountInvoicingMode()
 	common.OptionMap["payment_setting.invoice_profile_enabled"] = "true"
 	common.OptionMap["GitHubClientId"] = ""
 	common.OptionMap["GitHubClientSecret"] = ""
@@ -256,6 +257,9 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == operation_setting.AccountInvoicingModeOption && !operation_setting.IsValidAccountInvoicingMode(value) {
+		return fmt.Errorf("invalid recharge invoicing mode: %q", value)
+	}
 	if err := operation_setting.ValidateEpaySignOption(key, value); err != nil {
 		return err
 	}

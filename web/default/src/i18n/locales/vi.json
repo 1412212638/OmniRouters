@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "Hóa đơn nạp tiền",
+    "Finance review only": "Chỉ cho phép kế toán đối soát",
+    "Accept invoice applications": "Mở tiếp nhận yêu cầu xuất hóa đơn",
+    "Finance can verify payments before opening invoice applications to customers.": "Kế toán có thể đối soát các khoản thanh toán trước khi mở tiếp nhận yêu cầu xuất hóa đơn.",
     "Epay recharge order reconciliation": "Đối soát đơn nạp tiền Epay",
     "Awaiting payment confirmation": "Chờ xác nhận thanh toán",
     "Checkout amount": "Số tiền cần thanh toán",

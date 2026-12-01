@@ -3,23 +3,37 @@ package operation_setting
 import (
 	"os"
 	"strings"
+
+	"github.com/QuantumNous/new-api/common"
 )
 
-// Preparation records new eligible payments and allows backfilling verified
-// payments and prior invoices before opening applications to users.
-func IsAccountInvoicingAdminEnabled() bool {
-	switch accountInvoicingMode() {
-	case "prepare", "enabled":
-		return true
-	default:
-		return false
+const AccountInvoicingModeOption = "AccountInvoicingMode"
+
+func DefaultAccountInvoicingMode() string {
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ACCOUNT_INVOICING_MODE")))
+	if IsValidAccountInvoicingMode(mode) {
+		return mode
 	}
+	return "disabled"
 }
 
-func IsAccountInvoicingEnabled() bool {
-	return accountInvoicingMode() == "enabled"
+func IsValidAccountInvoicingMode(mode string) bool {
+	return mode == "disabled" || mode == "prepare" || mode == "enabled"
 }
 
-func accountInvoicingMode() string {
-	return strings.ToLower(strings.TrimSpace(os.Getenv("ACCOUNT_INVOICING_MODE")))
+func AccountInvoicingMode() string {
+	common.OptionMapRWMutex.RLock()
+	mode, exists := common.OptionMap[AccountInvoicingModeOption]
+	common.OptionMapRWMutex.RUnlock()
+	if !exists {
+		return DefaultAccountInvoicingMode()
+	}
+	return mode
 }
+
+func IsAccountInvoicingAdminEnabled() bool {
+	mode := AccountInvoicingMode()
+	return mode == "prepare" || mode == "enabled"
+}
+
+func IsAccountInvoicingEnabled() bool { return AccountInvoicingMode() == "enabled" }

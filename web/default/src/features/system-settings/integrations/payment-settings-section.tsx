@@ -20,6 +20,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -115,6 +116,7 @@ const paymentSchema = z.object({
       })
     }
   }),
+  AccountInvoicingMode: z.enum(['disabled', 'prepare', 'enabled']),
   InvoiceProfileEnabled: z.boolean(),
   StripeApiSecret: z.string(),
   StripeWebhookSecret: z.string(),
@@ -330,6 +332,7 @@ export function PaymentSettingsSection({
       AmountDiscount: values.AmountDiscount.trim(),
       AmountDiscountByThreshold: values.AmountDiscountByThreshold,
       RechargeCarousel: values.RechargeCarousel.trim(),
+      AccountInvoicingMode: values.AccountInvoicingMode,
       InvoiceProfileEnabled: values.InvoiceProfileEnabled,
       StripeApiSecret: values.StripeApiSecret.trim(),
       StripeWebhookSecret: values.StripeWebhookSecret.trim(),
@@ -391,6 +394,7 @@ export function PaymentSettingsSection({
       AmountDiscount: initialRef.current.AmountDiscount.trim(),
       AmountDiscountByThreshold: initialRef.current.AmountDiscountByThreshold,
       RechargeCarousel: initialRef.current.RechargeCarousel.trim(),
+      AccountInvoicingMode: initialRef.current.AccountInvoicingMode,
       InvoiceProfileEnabled: initialRef.current.InvoiceProfileEnabled,
       StripeApiSecret: initialRef.current.StripeApiSecret.trim(),
       StripeWebhookSecret: initialRef.current.StripeWebhookSecret.trim(),
@@ -555,6 +559,12 @@ export function PaymentSettingsSection({
       })
     }
 
+    if (sanitized.AccountInvoicingMode !== initial.AccountInvoicingMode) {
+      updates.push({
+        key: 'AccountInvoicingMode',
+        value: sanitized.AccountInvoicingMode,
+      })
+    }
     if (sanitized.InvoiceProfileEnabled !== initial.InvoiceProfileEnabled) {
       updates.push({
         key: 'payment_setting.invoice_profile_enabled',
@@ -972,6 +982,35 @@ export function PaymentSettingsSection({
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name='AccountInvoicingMode'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Recharge invoicing')}</FormLabel>
+                  <FormControl>
+                    <NativeSelect {...field}>
+                      <NativeSelectOption value='disabled'>
+                        {t('Disabled')}
+                      </NativeSelectOption>
+                      <NativeSelectOption value='prepare'>
+                        {t('Finance review only')}
+                      </NativeSelectOption>
+                      <NativeSelectOption value='enabled'>
+                        {t('Accept invoice applications')}
+                      </NativeSelectOption>
+                    </NativeSelect>
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Finance can verify payments before opening invoice applications to customers.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

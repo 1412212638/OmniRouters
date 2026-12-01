@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Recharge invoicing": "Facturation des recharges",
+    "Finance review only": "Vérification par le service financier",
+    "Accept invoice applications": "Ouvrir les demandes de facture",
+    "Finance can verify payments before opening invoice applications to customers.": "Le service financier peut vérifier les paiements avant d’ouvrir les demandes de facture aux clients.",
     "Epay recharge order reconciliation": "Vérification des recharges Epay",
     "Awaiting payment confirmation": "En attente de confirmation du paiement",
     "Checkout amount": "Montant à régler",

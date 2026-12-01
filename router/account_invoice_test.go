@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
@@ -23,6 +24,9 @@ import (
 )
 
 func TestAccountInvoicingRoutesProtectIdentityAndDocuments(t *testing.T) {
+	oldOptions := common.OptionMap
+	common.OptionMap = make(map[string]string)
+	t.Cleanup(func() { common.OptionMap = oldOptions })
 	oldDB, oldLogDB := model.DB, model.LOG_DB
 	oldMainType, oldLogType := common.MainDatabaseType(), common.LogDatabaseType()
 	oldRedisEnabled := common.RedisEnabled
@@ -42,7 +46,7 @@ func TestAccountInvoicingRoutesProtectIdentityAndDocuments(t *testing.T) {
 	t.Cleanup(func() { _ = dbConn.Close() })
 	dbConn.SetMaxOpenConns(1)
 	model.DB, model.LOG_DB = db, db
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.RealNameVerification{}, &model.TopUp{}, &model.Log{}, &model.AuditLog{},
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.User{}, &model.RealNameVerification{}, &model.TopUp{}, &model.Log{}, &model.AuditLog{},
 		&model.AccountInvoice{}, &model.AccountInvoiceFunding{}, &model.AccountInvoiceAllocation{}, &model.AccountInvoiceAction{}, &model.AccountInvoiceDocument{},
 		&model.AccountInvoiceEmailDelivery{}))
 
@@ -297,9 +301,26 @@ func TestAccountInvoicingRoutesProtectIdentityAndDocuments(t *testing.T) {
 	require.Equal(t, http.StatusConflict, tooMuch.Code, tooMuch.Body.String())
 	require.Contains(t, tooMuch.Body.String(), "invoice_insufficient")
 
-	t.Setenv("ACCOUNT_INVOICING_MODE", "prepare")
+	root := newUser("invoicing-settings", common.RoleRootUser)
+	rootCookie := login(root)
+	setMode := func(mode string, wantSuccess bool) {
+		t.Helper()
+		body, err := common.Marshal(gin.H{"key": operation_setting.AccountInvoicingModeOption, "value": mode})
+		require.NoError(t, err)
+		resp := call(http.MethodPut, "/api/option/", root, rootCookie, "application/json", bytes.NewReader(body))
+		var result struct{ Success bool }
+		require.NoError(t, common.Unmarshal(resp.Body.Bytes(), &result), resp.Body.String())
+		require.Equal(t, wantSuccess, result.Success, resp.Body.String())
+	}
+	setMode("prepare", true)
+	setMode("invalid", false)
+	var saved model.Option
+	require.NoError(t, db.First(&saved, &model.Option{Key: operation_setting.AccountInvoicingModeOption}).Error)
+	require.Equal(t, "prepare", saved.Value)
 	require.Equal(t, http.StatusNotFound, call(http.MethodGet, personalPath+"/summary", buyer, buyerCookie, "", nil).Code)
 	require.Equal(t, http.StatusOK, call(http.MethodGet, adminPath+"/"+id, admin, adminCookie, "", nil).Code)
-	t.Setenv("ACCOUNT_INVOICING_MODE", "disabled")
+	setMode("disabled", true)
 	require.Equal(t, http.StatusNotFound, call(http.MethodGet, adminPath+"/"+id, admin, adminCookie, "", nil).Code)
+	setMode("enabled", true)
+	require.Equal(t, http.StatusOK, call(http.MethodGet, personalPath+"/summary", buyer, buyerCookie, "", nil).Code)
 }

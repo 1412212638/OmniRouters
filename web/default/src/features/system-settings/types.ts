@@ -358,6 +358,7 @@ export type BillingSettings = {
   'payment_setting.amount_discount': string
   'payment_setting.amount_discount_by_threshold': string
   'payment_setting.recharge_carousel': string
+  AccountInvoicingMode: 'disabled' | 'prepare' | 'enabled'
   'payment_setting.invoice_profile_enabled': boolean
   StripeApiSecret: string
   StripeWebhookSecret: string
