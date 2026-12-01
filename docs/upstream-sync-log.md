@@ -6,7 +6,7 @@
 - Management activity identifies the actor, target and changed values for invitations, membership changes, ownership, key changes and transfers. Wallet activity links to its exact transaction. History starts at rollout. Member usage, remaining limits, search, utilization sorting and enabled-key impact use the existing organization permissions and UTC quota month. Invitations show their lifecycle and inviter. Key and usage queries support filters and stable key-ID drill-down. Organization statements retain Beijing calendar months.
 - Tabs load their own data, surface errors with retry, and reset filters on workspace changes. Personal and organization data stay scoped. The default page's rendered integration tests cover request sequencing, errors, ordinary-member visibility and lost transfer responses.
 - Local verification: organization model and HTTP regressions on SQLite, route registration, 31 frontend tests, forced full TypeScript check, production bundle, scoped lint and seven-locale key coverage. Targeted Go suites used temporary test overlays to isolate unrelated incompatible tests. The full router suite has independent failures in existing tests. Production, external Redis, MySQL and PostgreSQL were not exercised.
-- Source changes prepared for publication to origin/main. Publication receipt follows the push.
+- Published in `ed0e0a37c` on `origin/main`. The pre-change router sources also reproduce the missing-plugin and public SEO test failures.
 
 ## 2026-12-02 - Restore default frontend type checking and fit the console header on phones
 
