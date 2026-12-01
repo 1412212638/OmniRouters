@@ -4,7 +4,7 @@
 
 - Updated the default frontend ledger description shared by customer invoicing and finance management. All seven translations now describe paid and invoiceable amounts for personal CNY wallet recharges. Payment verification, historical orders and eligibility rules retain their existing behavior.
 - Checked both component callers, parsed the seven catalogs, verified the rendered translation key and ran the Git whitespace check. Validation was source-level.
-- Publication status is recorded below.
+- Published in `88b63aae8` on `origin/main`.
 
 ## 2026-12-01 - Manage recharge invoicing from payment settings
 
