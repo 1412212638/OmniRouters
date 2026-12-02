@@ -5,7 +5,7 @@
 - Local account feature across the Go user model, migrations, auth handlers, SDK sender, settings and default frontend. Mainland mobile numbers support registration, code login, password recovery, first binding and verified replacement. A replacement requires codes for both numbers. Existing registration rewards, password and email accounts, numeric usernames, and second-factor checks remain supported.
 - Configure one approved single-code template per purpose under Authentication. Credentials live on each server. The feature defaults to off. Cluster-wide send limits, purpose-bound single-use challenges and auth version updates use the shared database.
 - Verified a production Go binary, default frontend type checking and production build, scoped lint, 37 frontend tests and SQLite HTTP regressions with a simulated sender. Controller regressions compiled the package's production files with the selected tests because unrelated legacy tests have compilation errors. Live Tencent delivery, MySQL, PostgreSQL and external Redis were not exercised.
-- Publication pending.
+- Published in `71f7bff35` on `origin/main`.
 
 ## 2026-12-02 - Improve ticket reading, reply recovery and public reply notifications
 
