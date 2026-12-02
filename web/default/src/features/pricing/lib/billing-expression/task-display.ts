@@ -32,6 +32,7 @@ type TaskDisplayContext = {
   source: string
   schema: BillingUsageSchema
   facts: Record<string, string | boolean>
+  unitQuantities?: Record<string, number>
   remaining: number
 }
 const MAX_DISPLAY_ROWS = 128
@@ -134,7 +135,7 @@ function taskPriceBranches(
     ) {
       return null
     }
-    return [{ constant: 0, prices: { [field]: 1 }, times: new Map() }]
+    return [{ constant: 0, prices: { [field]: context.unitQuantities?.[field] ?? 1 }, times: new Map() }]
   }
   if (
     node.kind === 'call' &&
@@ -241,11 +242,12 @@ function taskPriceBranches(
   return branches
 }
 
-/** Display-only adapter. Keep the visual editor's canonical grammar unchanged. */
+/** Extract affine prices for declared usage units, including categorical branches. */
 export function readConditionalTaskPricing(
   source: string,
   schema: BillingUsageSchema,
-  defaultLabel?: string
+  defaultLabel?: string,
+  unitQuantities?: Record<string, number>
 ): TaskTier[] | null {
   const compiled = compileBillingExpression(source)
   if (compiled.status !== 'ready') return null
@@ -285,6 +287,7 @@ export function readConditionalTaskPricing(
     source,
     schema,
     facts: {},
+    unitQuantities,
     remaining: 20000,
   }
   const tiers: TaskTier[] = []
@@ -306,7 +309,7 @@ export function readConditionalTaskPricing(
         unitPrices[field] = branch.prices[field] ?? 0
       }
       if (
-        !Object.keys(unitPrices).length ||
+        (!unitQuantities && !Object.keys(unitPrices).length) ||
         !Object.values(unitPrices).every(Number.isFinite)
       ) {
         return null

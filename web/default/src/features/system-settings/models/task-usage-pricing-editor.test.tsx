@@ -290,3 +290,117 @@ test('task prices retain typed decimals through expression updates, blur and reo
     host.remove()
   }
 })
+
+test('SeedAudio editor opens the saved minute expression and edits only the selected reference scenario', async () => {
+  const schema: BillingUsageSchema = {
+    audio_seconds: { type: 'number', unit: 'second' },
+    audio_task: {
+      enum: [
+        'text_to_audio',
+        'reference_to_audio',
+        'separate_audio',
+        'dub_video',
+      ],
+    },
+    has_reference_video: { type: 'boolean' },
+  }
+  const original =
+    'u("audio_seconds") / 60.0 * (u("audio_task") == "dub_video" ? 4.0 : u("audio_task") == "separate_audio" ? 0.35 : u("has_reference_video") == true ? 6.0 : 1.0)'
+  let saved = original
+  function Harness() {
+    const [value, setValue] = useState(saved)
+    return (
+      <TaskUsagePricingEditor
+        schema={schema}
+        expression={value}
+        onExpressionChange={(next) => {
+          saved = next
+          setValue(next)
+        }}
+      />
+    )
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = (key: string) =>
+    act(async () => {
+      root.render(
+        <I18nextProvider i18n={i18n}>
+          <Harness key={key} />
+        </I18nextProvider>
+      )
+    })
+  const minuteFields = () =>
+    Array.from(
+      host.querySelectorAll<HTMLInputElement>(
+        'input[aria-label$="Price per minute"]'
+      )
+    )
+  try {
+    await render('initial')
+    assert.deepEqual(
+      minuteFields().map((el) => el.value),
+      ['1', '1', '6', '4', '0.35']
+    )
+    assert.equal(saved, original)
+    const input = minuteFields()[2]
+    const setter = Object.getOwnPropertyDescriptor(
+      dom.HTMLInputElement.prototype,
+      'value'
+    )!.set!
+    await act(async () => {
+      input.focus()
+      setter.call(input, '5.25')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => input.blur())
+    await render('reopened')
+    assert.deepEqual(
+      minuteFields().map((el) => el.value),
+      ['1', '1', '5.25', '4', '0.35']
+    )
+    const { evaluateBillingExpression } =
+      await import('@/features/pricing/lib/billing-expression/runtime')
+    for (const [task, video, expected] of [
+      ['text_to_audio', false, 0.5],
+      ['reference_to_audio', false, 0.5],
+      ['reference_to_audio', true, 2.625],
+      ['dub_video', false, 2],
+      ['separate_audio', false, 0.175],
+    ] as const) {
+      const result = evaluateBillingExpression(saved, {
+        usage: {
+          audio_seconds: 30,
+          audio_task: task,
+          has_reference_video: video,
+        },
+      })
+      assert.ok(result.status === 'success')
+      assert.equal(result.cost, expected)
+    }
+    saved =
+      'u("audio_task") == "reference_to_audio" ? tier("ref", 2 + u("audio_seconds") * 0.1) : tier("other", u("audio_seconds") * 1)'
+    await render('legacy')
+    assert.deepEqual(
+      minuteFields().map((el) => el.value),
+      ['60', '6', '6', '60', '60']
+    )
+    assert.deepEqual(
+      Array.from(
+        host.querySelectorAll<HTMLInputElement>(
+          'input[aria-label$="Fixed price"]'
+        ),
+        (el) => el.value
+      ),
+      ['0', '2', '2', '0', '0']
+    )
+    saved = 'u("audio_seconds") * u("audio_seconds")'
+    await render('custom')
+    assert.equal(minuteFields().length, 0)
+    assert.equal(host.querySelector('textarea')?.value, saved)
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})

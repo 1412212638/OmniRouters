@@ -26,6 +26,8 @@ import {
 } from '@/features/pricing/lib/task-price-display'
 import type { BillingUsageSchema } from '@/features/pricing/types'
 
+import { isSeedAudioPricingSchema } from '@/features/pricing/lib/seed-audio-pricing'
+import { SeedAudioPricingEditor } from './seed-audio-pricing-editor'
 import { DraftNumberInput } from './pricing-number-input'
 
 function normalizeConfig(config: TaskMatrixConfig, schema: BillingUsageSchema) {
@@ -39,11 +41,19 @@ function normalizeConfig(config: TaskMatrixConfig, schema: BillingUsageSchema) {
 
 type TaskUsagePricingEditorProps = {
   schema?: BillingUsageSchema
+  inheritedExpression?: string
   expression: string
   onExpressionChange: (expression: string) => void
 }
 
-export function TaskUsagePricingEditor({
+export function TaskUsagePricingEditor(props: TaskUsagePricingEditorProps) {
+  if (isSeedAudioPricingSchema(props.schema)) {
+    return <SeedAudioPricingEditor {...props} schema={props.schema} />
+  }
+  return <TaskMatrixPricingEditor {...props} />
+}
+
+function TaskMatrixPricingEditor({
   schema,
   expression,
   onExpressionChange,

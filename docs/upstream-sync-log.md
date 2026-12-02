@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-03 - Split SeedAudio reference pricing in the admin editor
+
+- Local default UI change. The model and Doubao plugin pricing editors share the catalog's five reachable audio scenarios. Administrators edit fixed charges and minute prices, including reference generation with and without video. Read existing minute expressions, legacy per-second task tiers and inherited model expressions. Keep custom rules accessible as expressions and preserve saved data when the panel opens. Backend usage, currency and existing production pricing are unchanged.
+- Verified 41 pricing and editor tests, including edit/reopen, fixed charges and legacy reference prices, and the default UI type check and production build. Ran the actual expression emitted by the editor through the Go billing engine for all five 30-second scenarios including a fixed charge. Local validation only. Source commit titled `Split SeedAudio reference pricing in the admin editor` for push to `origin/main`.
+
 ## 2026-12-03 - Show SeedAudio minute prices in the model catalog
 
 - Local default frontend change. The catalog card shows the selected group's minute-price range. The detail page lists generation from text, reference generation with and without video, dubbing and stem separation for each group. Both use the operator's linear duration expression, effective group/model ratio and configured currency display. Kept API samples, settlement, classic UI and production configuration intact.

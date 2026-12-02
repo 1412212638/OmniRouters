@@ -59,7 +59,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { getTaskPluginOptions } from '@/features/channels/api'
-import { splitBillingExprAndRequestRules } from '@/features/pricing/lib/billing-expr'
+import { combineBillingExpr, splitBillingExprAndRequestRules } from '@/features/pricing/lib/billing-expr'
 import { getTaskPluginUsageSchema } from '@/features/pricing/lib/task-plugin-usage'
 import type { BillingUsageSchema } from '@/features/pricing/types'
 import { cn } from '@/lib/utils'
@@ -1243,6 +1243,11 @@ export const ModelPricingEditorPanel = forwardRef<
                                     0 && (
                                     <TaskUsagePricingEditor
                                       schema={plugin.usageSchema}
+                                      inheritedExpression={
+                                        pricingMode === 'tiered_expr'
+                                          ? combineBillingExpr(billingExpr, requestRuleExpr)
+                                          : undefined
+                                      }
                                       expression={
                                         pluginBillingExpressions[plugin.key] ||
                                         ''

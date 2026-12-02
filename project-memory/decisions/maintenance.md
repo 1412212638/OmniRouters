@@ -171,3 +171,5 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 2026-12-03 按[方舟模型定价](https://docs.volcengine.com/docs/zh/ark/model-pricing.md)核对 SeedAudio。1.7.1 从已校验的参考视频素材派生布尔字段 `has_reference_video`，保持既有 `audio_task` 取值。参考生音频含视频为 6 元/分钟，无视频及文生音频为 1 元/分钟，视频翻配为 4 元/分钟，分轨为 0.35 元/分钟。最终时长结算沿用预扣时的素材分类。汇率和销售倍率由各站点确定。见[四档表达式回归](../../plugins/seed_audio_test.go)，未修改生产价格。
 
 2026-12-03 国内站按运营方确认的 1 美元 = 1 元定价，上述人民币分钟单价可直接用作该站任务表达式的基础价格。默认模型广场在卡片展示当前分组的分钟价区间，在详情按分组列出五种任务场景。价格取自后台表达式和有效倍率。见[分钟价格解析](../../web/default/src/features/pricing/lib/seed-audio-pricing.ts)及[场景回归](../../web/default/src/features/pricing/lib/seed-audio-pricing.test.ts)。已用模拟定价完成浏览器核验，生产配置和部署未核验。
+
+2026-12-03 后台 SeedAudio 任务定价与广场共用五种任务场景。参考生音频按是否含参考视频分两行，管理员填写每分钟单价及可选固定费。旧四行的参考价在两个新场景初始相同，已有分档表达式则分别回显。来源：[后台编辑器](../../web/default/src/features/system-settings/models/seed-audio-pricing-editor.tsx)、[编辑与重开回归](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.test.tsx)。已在本地以表格生成的表达式核验 Go 引擎计算，生产部署尚未核验。
