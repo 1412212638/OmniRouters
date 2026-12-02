@@ -8,8 +8,13 @@ import (
 
 // GetEndpointTypesByChannelType returns endpoint types in preferred order for a channel/model pair.
 func GetEndpointTypesByChannelType(channelType int, modelName string) []constant.EndpointType {
-	// The DeepSeek Search and Fetch routing names serve only their endpoint.
+	// These model names identify dedicated downstream endpoints.
 	switch modelName {
+	case "doubao-seed-audio-1.5", "doubao-seed-audio-1-5-261128":
+		switch channelType {
+		case constant.ChannelTypeVolcEngine, constant.ChannelTypeDoubaoVideo, constant.ChannelTypeTaskPlugin, constant.ChannelTypeNewAPI:
+			return []constant.EndpointType{constant.EndpointTypeDoubaoAudio}
+		}
 	case constant.DeepSeekSearchModel:
 		return []constant.EndpointType{constant.EndpointTypeDeepSeekToolsSearch}
 	case constant.DeepSeekFetchModel:
@@ -150,6 +155,7 @@ func isNonChatEndpointType(endpointType constant.EndpointType) bool {
 		constant.EndpointTypeOpenAIVideo,
 		constant.EndpointTypeDoubaoVideoCreate,
 		constant.EndpointTypeDoubaoVideoQuery,
+		constant.EndpointTypeDoubaoAudio,
 		constant.EndpointTypeMiniMaxH3Create,
 		constant.EndpointTypeMiniMaxH3Query:
 		return true

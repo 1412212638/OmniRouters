@@ -19,6 +19,7 @@ const (
 	EndpointTypeEmbeddings            EndpointType = "embeddings"
 	EndpointTypeVideoGeneration       EndpointType = "video-generation"
 	EndpointTypeOpenAIVideo           EndpointType = "openai-video"
+	EndpointTypeDoubaoAudio           EndpointType = "doubao-audio"
 	EndpointTypeDoubaoVideoCreate     EndpointType = "doubao-video-create"
 	EndpointTypeDoubaoVideoQuery      EndpointType = "doubao-video-query"
 	EndpointTypeMiniMaxH3Create       EndpointType = "minimax-h3-create"

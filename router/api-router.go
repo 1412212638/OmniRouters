@@ -25,6 +25,7 @@ func SetApiRouter(router *gin.Engine) {
 	// The POST is authorized by its signed link and does not use a session.
 	apiRouter.POST("/marketing_email/unsubscribe", controller.ApplyMarketingEmailUnsubscribe)
 	apiRouter.Use(middleware.CORS())
+	apiRouter.POST("/v3/contents/generations", doubaoNativeSubmitHandlers(http.MethodPost, doubaoAudioPath)...)
 	apiRouter.POST("/v3/contents/generations/tasks", doubaoNativeSubmitHandlers(http.MethodPost, "/doubao/api/v3/contents/generations/tasks")...)
 	apiRouter.GET("/v3/contents/generations/tasks/:task_id", doubaoNativeQueryHandlers(http.MethodGet, "/doubao/api/v3/contents/generations/tasks/:task_id")...)
 	apiRouter.POST("/v3/task-notifications/:task_id", controller.DoubaoTaskNotification)

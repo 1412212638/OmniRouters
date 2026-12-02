@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-03 - Add synchronous SeedAudio 1.5 generation to the Doubao plugin
+
+- Local feature in the Doubao 1.7.0 plugin, Ark route aliases, scoped relay CORS and the default model catalog. Both public paths accept the same four audio task types. The public alias resolves to the official dated model and the synchronous result retains the requested audio tracks, subtitles and video links. Published model samples use the audio payload.
+- Task pricing uses `audio_seconds` and `audio_task`. Reserve up to 360 seconds or 2160 total seconds for separation; settle the reported `usage.duration_ms` with millisecond precision, independent of post-processing and track count. Kept Seedance, Seedream, existing host protocols and operator-defined prices. An unreadable successful generation response cannot trigger an automatic resubmission.
+- Verified alias authorization and model restrictions, all four task shapes, usage bounds, renderer output, expression settlement, legacy adjustment, no-retry handling, catalog inference, and existing Seedance billing via focused Go tests. JS syntax and the default UI production build/type check were checked. A broader video test selection still has two previously documented integer-type assertions in `doubao_seedream_profiles_test.go`. No paid Ark call or production deployment.
+- Source commit titled `Add synchronous Doubao SeedAudio generation` for `origin/main`.
+
 ## 2026-12-02 - Align mobile binding with the profile account cards
 
 - Local default frontend fix. The profile displays the mobile number next to email in the shared account binding grid. Its Bind or Change action opens the verification form directly in a profile dialog. Added the mobile card label in all seven locales.

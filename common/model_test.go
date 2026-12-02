@@ -96,3 +96,14 @@ func TestVideoEndpointDefaultsUseDistinctPaths(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, common.EndpointInfo{Path: "/v1/videos", Method: "POST"}, openAIVideo)
 }
+
+func TestSeedAudioModelsExposeSynchronousEndpoint(t *testing.T) {
+	for _, model := range []string{"doubao-seed-audio-1.5", "doubao-seed-audio-1-5-261128"} {
+		for _, ch := range []int{constant.ChannelTypeVolcEngine, constant.ChannelTypeDoubaoVideo, constant.ChannelTypeNewAPI, constant.ChannelTypeTaskPlugin} {
+			assert.Equal(t, []constant.EndpointType{constant.EndpointTypeDoubaoAudio}, common.GetEndpointTypesByChannelType(ch, model))
+		}
+	}
+	endpoint, ok := common.GetDefaultEndpointInfo(constant.EndpointTypeDoubaoAudio)
+	assert.True(t, ok)
+	assert.Equal(t, common.EndpointInfo{Path: "/api/v3/contents/generations", Method: "POST"}, endpoint)
+}

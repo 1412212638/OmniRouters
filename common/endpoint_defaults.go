@@ -30,6 +30,7 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeEmbeddings:            {Path: "/v1/embeddings", Method: "POST"},
 	constant.EndpointTypeVideoGeneration:       {Path: "/v1/video/generations", Method: "POST"},
 	constant.EndpointTypeOpenAIVideo:           {Path: "/v1/videos", Method: "POST"},
+	constant.EndpointTypeDoubaoAudio:           {Path: "/api/v3/contents/generations", Method: "POST"},
 	constant.EndpointTypeDoubaoVideoCreate:     {Path: "/api/v3/contents/generations/tasks", Method: "POST"},
 	constant.EndpointTypeDoubaoVideoQuery:      {Path: "/api/v3/contents/generations/tasks/{task_id}", Method: "GET"},
 	constant.EndpointTypeMiniMaxH3Create:       {Path: "/v2/video_generation", Method: "POST"},

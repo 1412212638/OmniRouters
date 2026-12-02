@@ -6424,6 +6424,7 @@
     "Get a Doubao Video Task": "Получить видео-задачу Doubao",
     "Doubao Video Create Task": "Создание видео-задачи Doubao",
     "Doubao Video Query Task": "Запрос видео-задачи Doubao",
+    "Doubao Audio Generation API": "API генерации аудио Doubao",
     "Doubao Video Create API": "API создания видео Doubao",
     "Doubao Video Query API": "API запроса видео Doubao",
     "Video Generation API": "API генерации видео",

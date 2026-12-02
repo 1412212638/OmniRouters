@@ -95,6 +95,8 @@ func prepareAstraFlowInteraction(c *gin.Context) {
 	}
 }
 
+const doubaoAudioPath = "/doubao/api/v3/contents/generations"
+
 // registerDoubaoNativeRoutes keeps the historical /doubao-prefixed Ark task
 // API available alongside the official /api/v3 aliases registered in the API
 // router. Both paths enter the same task-plugin pipeline and are pinned to the
@@ -104,6 +106,7 @@ func registerDoubaoNativeRoutes(router *gin.Engine) {
 		createPath = "/doubao/api/v3/contents/generations/tasks"
 		queryPath  = "/doubao/api/v3/contents/generations/tasks/:task_id"
 	)
+	router.POST(doubaoAudioPath, doubaoNativeSubmitHandlers(http.MethodPost, doubaoAudioPath)...)
 	router.POST(createPath, doubaoNativeSubmitHandlers(http.MethodPost, createPath)...)
 	router.GET(queryPath, doubaoNativeQueryHandlers(http.MethodGet, queryPath)...)
 }

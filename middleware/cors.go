@@ -155,8 +155,11 @@ func originAllowed(origin string, allowedOrigins []string) bool {
 }
 
 func isPublicAPIPath(path string) bool {
-	// Only these host-owned DashScope aliases use relay CORS. Other /api
+	// Only these exact vendor generation paths use relay CORS. Other /api
 	// routes retain the dashboard's exact-origin credential policy.
+	if path == "/api/v3/contents/generations" || path == "/doubao/api/v3/contents/generations" {
+		return true
+	}
 	if path == "/api/v1/services/aigc/video-generation/video-synthesis" ||
 		path == "/api/v1/services/aigc/image2video/video-synthesis" {
 		return true

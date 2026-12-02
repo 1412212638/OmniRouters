@@ -20,6 +20,7 @@ const (
 	EndpointTypeEmbeddings            = types.EndpointTypeEmbeddings
 	EndpointTypeVideoGeneration       = types.EndpointTypeVideoGeneration
 	EndpointTypeOpenAIVideo           = types.EndpointTypeOpenAIVideo
+	EndpointTypeDoubaoAudio           = types.EndpointTypeDoubaoAudio
 	EndpointTypeDoubaoVideoCreate     = types.EndpointTypeDoubaoVideoCreate
 	EndpointTypeDoubaoVideoQuery      = types.EndpointTypeDoubaoVideoQuery
 	EndpointTypeMiniMaxH3Create       = types.EndpointTypeMiniMaxH3Create

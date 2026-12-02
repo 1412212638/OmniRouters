@@ -110,6 +110,7 @@ const ENDPOINT_TEMPLATE_LABELS: Record<string, string> = {
   'deepseek-fetch': 'DeepSeek Fetch',
   'video-generation': 'OpenAI Video Generation API',
   'openai-video': 'OpenAI Videos API',
+  'doubao-audio': 'Doubao Audio Generation API',
   'doubao-video-create': 'Doubao Video Create Task',
   'doubao-video-query': 'Doubao Video Query Task',
   'minimax-h3-create': 'MiniMax H3 Create API',

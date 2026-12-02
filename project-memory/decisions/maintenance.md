@@ -161,3 +161,9 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 2026-12-02 核对。工单详情查询只读。默认控制台在当前标签页显示指定工单消息后，按用户或管理员视角确认已读；新到的消息保留未读。回复可带请求标识以便网络失败时重试。自动关单写入前复核用户最近回复和截止条件。管理员公开回复在消息事务内登记邮件任务，后台使用站点邮件配置通知用户当前绑定邮箱。内部备注和已有历史消息不会产生通知。邮件含工单号和登录查看链接，正文留在站内。SQLite 和模拟邮件发送器已验证，生产邮箱收件尚未验证。
 
 来源：[工单服务](../../service/ticket.go)、[超时关闭](../../model/ticket.go)、[回复邮件](../../service/ticket_reply_email.go)、[工单页面](../../web/default/src/features/tickets/index.tsx)。
+
+## 豆包 SeedAudio 原生接口与时长结算
+
+2026-12-03 核对。豆包任务插件 1.7.0 为 `doubao-seed-audio-1.5` 和方舟版本 `doubao-seed-audio-1-5-261128` 提供同步音频生成。`POST /api/v3/contents/generations` 和加 `/doubao` 前缀的地址共用同一处理流程。方舟返回的 `usage.duration_ms` 除以 1000 得到任务定价字段 `audio_seconds`，保留小数；`audio_task` 可区分生成、参考生成、分轨和翻配。无指定输出时长时按任务上限预扣，普通任务 360 秒、分轨合计 2160 秒，收到有效用量后结算。实际销售单价由站点配置。已验证模拟上游和本地路由，线上权限、价格和真实生成仍待部署验证。
+
+来源：[方舟音频 API](https://docs.volcengine.com/docs/zh/ark/generate-audio-api.md)、[方舟模型清单](https://docs.volcengine.com/docs/zh/ark/model-list.md)、[豆包插件](../../plugins/tasks/doubao/plugin.js)、[计费回归](../../plugins/seed_audio_test.go)。

@@ -533,15 +533,12 @@ function buildDeepSeekToolsSample(lang: Lang, ctx: SampleContext): string {
   ].join('\n')
 }
 
-function buildDecisionModelSample(lang: Lang, ctx: SampleContext): string {
+function buildJsonPostSample(
+  lang: Lang,
+  ctx: SampleContext,
+  body: Record<string, unknown>
+): string {
   const url = `${ctx.baseUrl}${ctx.endpointPath}`
-  const body = {
-    model: ctx.modelName,
-    state: 'refund request',
-    questions: {
-      refund: { type: 'noul' },
-    },
-  }
   const bodyJson = JSON.stringify(body, null, 2)
 
   if (lang === 'curl') {
@@ -744,7 +741,19 @@ function buildSample(
   endpointType: string,
   ctx: SampleContext
 ): string {
-  if (endpointType === 'decision') return buildDecisionModelSample(lang, ctx)
+  if (endpointType === 'decision') {
+    return buildJsonPostSample(lang, ctx, {
+      model: ctx.modelName,
+      state: 'refund request',
+      questions: { refund: { type: 'noul' } },
+    })
+  }
+  if (endpointType === 'doubao-audio') {
+    return buildJsonPostSample(lang, ctx, {
+      model: ctx.modelName,
+      content: [{ type: 'text', text: 'Gentle waves breaking on a quiet beach.' }],
+    })
+  }
   if (
     endpointType === 'video-generation' ||
     endpointType === 'video-generation-query' ||
@@ -863,6 +872,7 @@ function CodeSamplesSection(props: {
     'video-generation-query': t('OpenAI Video Generation Query API'),
     'openai-video': t('OpenAI Videos API'),
     'openai-video-query': t('OpenAI Videos Query API'),
+    'doubao-audio': t('Doubao Audio Generation API'),
     'doubao-video-create': t('Doubao Video Create API'),
     'doubao-video-query': t('Doubao Video Query API'),
     'minimax-h3-create': t('MiniMax H3 Create API'),

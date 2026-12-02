@@ -374,35 +374,56 @@ function capabilityUsageProfiles(models, usageSchema, usageExamples) {
   return profiles.map((profile) => ({ models: profile.models, schema: profile.schema, examples: profile.examples }));
 }
 
+const AUDIO_ALIAS = "doubao-seed-audio-1.5";
+const AUDIO_MODEL = "doubao-seed-audio-1-5-261128";
+const AUDIO_MODELS = [AUDIO_ALIAS, AUDIO_MODEL];
+const AUDIO_ACTIONS = ["text_to_audio", "reference_to_audio", "separate_audio", "dub_video"];
+const AUDIO_MAX_SECONDS = 360;
+const AUDIO_MAX_TRACKS = 6;
+const AUDIO_USAGE_PROFILE = {
+  models: AUDIO_MODELS,
+  schema: {
+    audio_seconds: {
+      type: "number",
+      unit: "second",
+      max: AUDIO_MAX_SECONDS * AUDIO_MAX_TRACKS,
+      description: { en: "Billable audio duration before post-processing", zh: "后处理前的计费音频时长" },
+    },
+    audio_task: { enum: AUDIO_ACTIONS, description: { en: "Audio task type", zh: "音频任务类型" } },
+  },
+  examples: AUDIO_ACTIONS.map((action) => ({ label: action + " · 10s", facts: { audio_seconds: 10, audio_task: action } })),
+};
+
 export const meta = {
   apiVersion: 1,
   key: "doubao",
   name: "Doubao",
   icon: "Doubao.Color",
   description: {
-    en: "Volcengine Doubao Seedance video generation and Seedream image generation",
-    zh: "火山引擎豆包 Seedance 视频生成与 Seedream 图片生成",
+    en: "Volcengine Doubao Seedance video, Seedream image and SeedAudio audio generation",
+    zh: "火山引擎豆包 Seedance 视频生成、Seedream 图片生成与 SeedAudio 音频生成",
   },
-  version: "1.6.0",
+  version: "1.7.0",
   author: { name: "QuantumNous" },
   channelTypes: [54, 45], // VolcEngine-type channels serve Ark video models with the same wire format
-  models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS)),
+  models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS), AUDIO_MODELS),
   fetchMode: "per_task",
   upstreams: ["vendor", "new_api"],
   usageSchema: seedanceUsageSchema(DEFAULT_VIDEO_PROFILE),
   usageExamples: seedanceUsageExamples(DEFAULT_VIDEO_PROFILE),
   usageProfiles: capabilityUsageProfiles(VIDEO_MODELS, seedanceUsageSchema, seedanceUsageExamples).concat(
-    capabilityUsageProfiles(IMAGE_MODELS, seedreamUsageSchema, seedreamUsageExamples)
+    capabilityUsageProfiles(IMAGE_MODELS, seedreamUsageSchema, seedreamUsageExamples), AUDIO_USAGE_PROFILE
   ),
   routes: [
+    { method: "POST", path: "/doubao/api/v3/contents/generations", type: "submit", models: AUDIO_MODELS, decode: "createAudio", render: "generationResult" },
     { method: "POST", path: "/doubao/api/v3/contents/generations/tasks", type: "submit", models: Object.keys(VIDEO_MODELS), decode: "createTask", render: "taskCreated" },
     { method: "GET", path: "/doubao/api/v3/contents/generations/tasks/:task_id", type: "query", render: "taskStatus" },
     // The vendor image API answers synchronously and has no task to re-query;
     // the complete response is delivered once and never persisted.
-    { method: "POST", path: "/doubao/api/v3/images/generations", type: "submit", models: Object.keys(IMAGE_MODELS), decode: "createImage", render: "imageCreated" },
+    { method: "POST", path: "/doubao/api/v3/images/generations", type: "submit", models: Object.keys(IMAGE_MODELS), decode: "createImage", render: "generationResult" },
   ],
   protocols: [
-    { name: "openai_responses", supports: ["stream", "sync", "background"] },
+    { name: "openai_responses", models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS)), supports: ["stream", "sync", "background"] },
     { name: "openai_image", models: Object.keys(IMAGE_MODELS) },
     { name: "openai_video", models: Object.keys(VIDEO_MODELS) },
   ],
@@ -862,7 +883,76 @@ function responsesOutputText(ctx, task) {
   return parts.join("\n\n");
 }
 
+function isAudioTask(ctx) {
+  return AUDIO_MODELS.includes(ctx.model) || AUDIO_MODELS.includes(ctx.upstreamModel);
+}
+
+function audioAction(body) {
+  const content = body.content;
+  if (!Array.isArray(content) || !content.length || content.length > 8) throw new Error("content must contain 1 to 8 items");
+  if (body.stream !== undefined && body.stream !== false) throw new Error("stream is not supported for audio generation");
+  let texts = 0;
+  let audios = 0;
+  let videos = 0;
+  let images = 0;
+  let separate = false;
+  let dub = false;
+  for (const item of content) {
+    if (!item || typeof item !== "object") throw new Error("invalid audio content item");
+    if (item.type === "text") {
+      if (typeof item.text !== "string" || !item.text.trim()) throw new Error("text must be non-empty");
+      texts++;
+      continue;
+    }
+    const media = item[item.type];
+    if (!media || typeof media.url !== "string" || !media.url.trim()) throw new Error("media URL is required");
+    if (item.type === "audio_url" && ["reference_audio", "separate_audio"].includes(item.role)) {
+      if (item.role === "separate_audio") {
+        if (/^(speaker|file):/.test(media.url)) throw new Error("audio separation requires an audio file");
+        separate = true;
+      }
+      audios++;
+    } else if (item.type === "video_url" && ["reference_video", "dubbing_video"].includes(item.role)) {
+      if (item.role === "dubbing_video") dub = true;
+      videos++;
+    } else if (item.type === "image_url" && item.role === "reference_image") {
+      images++;
+    } else {
+      throw new Error("unsupported content type or media role");
+    }
+  }
+  if (dub) {
+    const config = body.dubbing_config;
+    if (content.length !== 1 || !config || typeof config.target_language !== "string" || !config.target_language.trim()) {
+      throw new Error("video dubbing requires one video and a target language");
+    }
+    return "dub_video";
+  }
+  if (body.dubbing_config !== undefined || texts !== 1) throw new Error("audio generation requires one text prompt and no dubbing_config");
+  if (separate) {
+    if (content.length !== 2) throw new Error("audio separation requires one audio file and one prompt");
+    return "separate_audio";
+  }
+  if (audios > AUDIO_MAX_TRACKS || videos > 1 || images > 1 || (images && (audios || videos))) throw new Error("invalid combination of audio, video or image references");
+  return content.length === 1 ? "text_to_audio" : "reference_to_audio";
+}
+
+function maxAudioSeconds(action) {
+  return action === "separate_audio" ? AUDIO_MAX_SECONDS * AUDIO_MAX_TRACKS : AUDIO_MAX_SECONDS;
+}
+
+function actualAudioSeconds(action, body) {
+  const ms = body && body.usage && body.usage.duration_ms;
+  if (!Number.isSafeInteger(ms) || ms <= 0 || ms > maxAudioSeconds(action) * 1000) throw new Error("invalid upstream usage.duration_ms");
+  return ms / 1000;
+}
+
 export const native = {
+  createAudio: function (ctx) {
+    if (!ctx.body || ctx.body.kind !== "json") throw new Error("JSON body required");
+    const body = objectValue(ctx.body.value, "request body");
+    return { kind: "submit", model: body.model, action: audioAction(body), requestBody: body };
+  },
   createTask: function (ctx) {
     if (!ctx.body || ctx.body.kind !== "json") throw new Error("JSON body required");
     const body = ctx.body.value;
@@ -933,7 +1023,7 @@ export const native = {
     const converted = convertImage({ model: model, requestBody: requestBody });
     return { kind: "submit", model: model, action: converted.action, requestBody: requestBody };
   },
-  imageCreated: function (ctx, task) {
+  generationResult: function (ctx, task) {
     return task.data && typeof task.data === "object" && !Array.isArray(task.data) ? task.data : {};
   },
   error: function (ctx, error) {
@@ -942,6 +1032,19 @@ export const native = {
 };
 
 export function buildSubmitRequest(ctx) {
+  if (isAudioTask(ctx)) {
+    const req = ctx.requestBody;
+    const model = ctx.upstreamModel || ctx.model;
+    const body = Object.assign({}, req, { model: model === AUDIO_ALIAS ? AUDIO_MODEL : model });
+    return {
+      url: apiRoot(ctx) + "/api/v3/contents/generations",
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer " + ctx.apiKey },
+      body: body,
+      action: audioAction(body),
+      rewriteModel: body.model,
+    };
+  }
   if (imageTask(ctx)) {
     const converted = convertImage(ctx);
     return {
@@ -998,6 +1101,16 @@ export function buildSubmitRequest(ctx) {
 }
 
 export function parseSubmitResponse(ctx, resp) {
+  if (isAudioTask(ctx)) {
+    const body = resp.body;
+    if (body && body.error) throw new Error(trimmed(body.error.message) || "audio generation failed");
+    const tracks = body && body.content && body.content.audios;
+    const maxTracks = ctx.action === "separate_audio" ? AUDIO_MAX_TRACKS : 1;
+    if (!Array.isArray(tracks) || !tracks.length || tracks.length > maxTracks || tracks.some((track) => !track || typeof track.url !== "string" || !track.url.trim()))
+      throw new Error("invalid audio generation result");
+    actualAudioSeconds(ctx.action, body);
+    return { taskId: ctx.publicTaskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%", url: tracks[0].url } };
+  }
   if (imageTask(ctx)) {
     const body = resp.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid image generation response");
@@ -1015,6 +1128,13 @@ export function parseSubmitResponse(ctx, resp) {
 }
 
 export function extractUsage(ctx) {
+  if (isAudioTask(ctx)) {
+    // Ark accepts no requested output duration. Reserve its maximum, then settle actual milliseconds.
+    const action = audioAction(ctx.requestBody);
+    const facts = { audio_seconds: maxAudioSeconds(action) };
+    if (ctx.usagePurpose !== "billing_ratios") facts.audio_task = action;
+    return facts;
+  }
   if (imageTask(ctx)) {
     const facts = convertImage(ctx).facts;
     // Legacy per-call pricing multiplies the price by every ratio returned
@@ -1050,6 +1170,7 @@ export function extractUsage(ctx) {
 }
 
 export function extractUsageOnSubmit(ctx, body) {
+  if (isAudioTask(ctx)) return { audio_seconds: actualAudioSeconds(ctx.action, body) };
   // Only legacy per-call pricing calls this hook, and the host multiplies the
   // price by every ratio it returns, so a synchronous image result settles on
   // the delivered output count alone. Task expressions settle the tiered
@@ -1130,6 +1251,7 @@ export function buildContentRequest(ctx) {
 }
 
 export function extractUsageOnComplete(task, taskResult, body) {
+  if (isAudioTask(task)) return { audio_seconds: actualAudioSeconds(task.action, body) };
   if (imageTask(task)) return imageUsage(body || {}, imageProfile(task));
   if (!body || body.status !== "succeeded") return {};
   const facts = {};

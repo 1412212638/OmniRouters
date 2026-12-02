@@ -603,9 +603,12 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 	streaming := a.submit != nil && a.submit.ResponseType == "sse"
 	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	acceptedStream := streaming || mediaType == "text/event-stream"
-	acceptedOmni := info.TaskRelayInfo != nil && a.isAstraFlowOmni(info.Action) && resp.StatusCode >= 200 && resp.StatusCode < 300
+	// Both upstreams may already have billed a synchronous generation even if
+	// its success envelope is malformed. Do not submit the same work again.
+	isSeedAudio := a.plugin != nil && a.plugin.Meta.Key == "doubao" && a.submit != nil && strings.HasSuffix(a.submit.URL, "/api/v3/contents/generations")
+	acceptedGeneration := resp.StatusCode >= 200 && resp.StatusCode < 300 && (isSeedAudio || (info.TaskRelayInfo != nil && a.isAstraFlowOmni(info.Action)))
 	defer func() {
-		if (acceptedStream || acceptedOmni) && taskErr != nil {
+		if (acceptedStream || acceptedGeneration) && taskErr != nil {
 			taskErr.NoRetry = true
 		}
 	}()
