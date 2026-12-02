@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-03 - Show SeedAudio minute prices in the model catalog
+
+- Local default frontend change. The catalog card shows the selected group's minute-price range. The detail page lists generation from text, reference generation with and without video, dubbing and stem separation for each group. Both use the operator's linear duration expression, effective group/model ratio and configured currency display. Kept API samples, settlement, classic UI and production configuration intact.
+- Verified all 37 pricing library tests, default UI type check and production build, and both public routes in Edge with mock pricing, CNY at 1:1 and base/discount groups, including a 390 px viewport. No live pricing or generation request. Source commit titled `Show SeedAudio minute prices in the model catalog` for push to `origin/main`.
+
 ## 2026-12-03 - Distinguish SeedAudio reference video pricing
 
 - Matched the Ark model-pricing table to validated request roles. Doubao 1.7.1 reports `has_reference_video` for audio generation with video input, preserving all previous task enum values, seconds, settlement and operator prices. Added a video example to the model usage profile.

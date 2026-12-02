@@ -107,6 +107,7 @@ import {
   getCatalogTokenModalityRows,
 } from './lib/catalog-task-price'
 import {
+  formatTaskUnitPrice,
   getCardExamplePrice,
   getDynamicCatalogPriceRanges,
   getDynamicDisplayGroupRatio,
@@ -121,6 +122,7 @@ import {
   isFreePricingModel,
   isTokenBasedModel,
 } from './lib/model-helpers'
+import { getSeedAudioMinuteRates } from './lib/seed-audio-pricing'
 import { withPluginPricing } from './lib/plugin-pricing'
 import {
   formatPrice,
@@ -889,6 +891,26 @@ function usePriceRows(props: {
   const effectivePricingModel = taskPricingVariant
     ? withPluginPricing(pricingModel, taskPricingVariant)
     : pricingModel
+  const audioRates = getSeedAudioMinuteRates(effectivePricingModel)
+  if (audioRates) {
+    const rates = audioRates.map(({ rate }) => rate)
+    const options = {
+      tokenUnit: props.tokenUnit,
+      groupRatioMultiplier: getDynamicDisplayGroupRatio(
+        pricingModel,
+        props.selectedGroup,
+        props.usableGroup
+      ),
+    }
+    const low = formatTaskUnitPrice(Math.min(...rates), 'minute', options)
+    const high = formatTaskUnitPrice(Math.max(...rates), 'minute', options)
+    return {
+      kind: 'single',
+      label: t('Audio generation'),
+      value: low === high ? low : `${low}–${high}`,
+      unit: t('minute'),
+    }
+  }
   const isTokenBased = isTokenBasedModel(effectivePricingModel)
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K tokens' : '1M tokens'
   const dynamicSummary =

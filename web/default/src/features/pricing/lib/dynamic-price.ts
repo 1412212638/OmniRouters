@@ -139,7 +139,7 @@ function applyRechargeRate(
   return (price * priceRate) / usdExchangeRate
 }
 
-function formatTaskUnitPrice(
+export function formatTaskUnitPrice(
   value: number,
   unit: string | undefined,
   options: DynamicPriceOptions

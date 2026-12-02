@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "min",
+    "Task type": "Type de tâche",
+    "Price per minute": "Prix par minute",
+    "Text to audio": "Génération audio à partir de texte",
+    "Reference to audio (without video)": "Génération audio avec référence (sans vidéo)",
+    "Reference to audio (with video)": "Génération audio avec référence vidéo",
+    "Video dubbing": "Doublage vidéo",
+    "Audio stem separation": "Séparation des pistes audio",
     "Mobile number": "Numéro de mobile",
     "Mobile sign-in": "Connexion par mobile",
     "Register with mobile number": "S’inscrire par mobile",

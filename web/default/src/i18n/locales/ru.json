@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "мин",
+    "Task type": "Тип задачи",
+    "Price per minute": "Цена за минуту",
+    "Text to audio": "Генерация аудио по тексту",
+    "Reference to audio (without video)": "Генерация аудио по образцу без видео",
+    "Reference to audio (with video)": "Генерация аудио по образцу с видео",
+    "Video dubbing": "Дубляж видео",
+    "Audio stem separation": "Разделение аудиодорожек",
     "Mobile number": "Номер телефона",
     "Mobile sign-in": "Вход по номеру телефона",
     "Register with mobile number": "Регистрация по телефону",

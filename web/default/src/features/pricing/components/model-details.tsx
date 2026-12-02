@@ -44,6 +44,7 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { DEFAULT_TOKEN_UNIT, QUOTA_TYPE_VALUES } from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
 import {
+  formatTaskUnitPrice,
   getDynamicPriceEntries,
   getDynamicPricingSummary,
   getDynamicPricingTiers,
@@ -64,6 +65,7 @@ import {
   isSoraPerRequestPricingModel,
   stripTrailingZeros,
 } from '../lib/price'
+import { getSeedAudioMinuteRates } from '../lib/seed-audio-pricing'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import { getSimpleTaskTokenFields } from '../lib/task-price-display'
 import { formatTierDisplayLabel } from '../lib/tier-display-label'
@@ -905,6 +907,64 @@ function GroupPricingSection(props: {
     priceRate: props.priceRate,
     usdExchangeRate: props.usdExchangeRate,
   })
+
+  const audioRates = getSeedAudioMinuteRates(props.model)
+  if (audioRates) {
+    return (
+      <section>
+        <PricingByGroupHeader />
+        <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
+        <div className='space-y-3'>
+          {availableGroups.map((group) => {
+            const rule = getRuleInfo(group)
+            return (
+              <div key={group} className='overflow-hidden rounded-lg border'>
+                <GroupPricingHeader group={group} />
+                <StaticDataTable
+                  tableClassName='text-sm'
+                  data={audioRates}
+                  getRowKey={(row) => row.label}
+                  columns={[
+                    {
+                      id: 'task',
+                      header: t('Task type'),
+                      cellClassName: 'whitespace-normal',
+                      cell: (row) => t(row.label),
+                    },
+                    {
+                      id: 'rate',
+                      header: t('Price per minute'),
+                      className: 'text-right',
+                      cellClassName: 'text-right font-mono',
+                      cell: (row) => (
+                        <span
+                          className={
+                            rule.discountRatio < 1 ? 'text-success' : undefined
+                          }
+                        >
+                          {formatTaskUnitPrice(row.rate, 'minute', {
+                            tokenUnit: props.tokenUnit,
+                            groupRatioMultiplier: rule.multiplier,
+                            showRechargePrice,
+                            priceRate: props.priceRate,
+                            usdExchangeRate: props.usdExchangeRate,
+                          })}
+                        </span>
+                      ),
+                    },
+                  ]}
+                />
+                <GroupPricingFooter
+                  multiplier={rule.multiplier}
+                  expiry={rule.expiry}
+                />
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
 
   if (isSoraPricing) {
     const hasAudioGenerationSurcharge = availableGroups.some((group) =>

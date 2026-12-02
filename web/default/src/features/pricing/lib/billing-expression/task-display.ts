@@ -244,7 +244,8 @@ function taskPriceBranches(
 /** Display-only adapter. Keep the visual editor's canonical grammar unchanged. */
 export function readConditionalTaskPricing(
   source: string,
-  schema: BillingUsageSchema
+  schema: BillingUsageSchema,
+  defaultLabel?: string
 ): TaskTier[] | null {
   const compiled = compileBillingExpression(source)
   if (compiled.status !== 'ready') return null
@@ -294,7 +295,8 @@ export function readConditionalTaskPricing(
       return null
     }
     for (const branch of branches) {
-      if (branch.label === undefined) return null
+      const label = branch.label ?? defaultLabel
+      if (label === undefined) return null
       const unitPrices: Record<string, number> = {}
       for (const field of fields) {
         const definition = schema[field]
@@ -315,7 +317,7 @@ export function readConditionalTaskPricing(
         )
         .join(' && ')
       tiers.push({
-        label: branch.label,
+        label,
         conditions: Object.entries(facts).map(([field, value]) => ({
           field,
           value: String(value),

@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "minute",
+    "Task type": "Task type",
+    "Price per minute": "Price per minute",
+    "Text to audio": "Text to audio",
+    "Reference to audio (without video)": "Reference to audio (without video)",
+    "Reference to audio (with video)": "Reference to audio (with video)",
+    "Video dubbing": "Video dubbing",
+    "Audio stem separation": "Audio stem separation",
     "Mobile number": "Mobile number",
     "Mobile sign-in": "Mobile sign-in",
     "Register with mobile number": "Register with mobile number",

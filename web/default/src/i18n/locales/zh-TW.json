@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "分鐘",
+    "Task type": "任務類型",
+    "Price per minute": "每分鐘價格",
+    "Text to audio": "文字生成音訊",
+    "Reference to audio (without video)": "參考素材生成音訊（不含影片）",
+    "Reference to audio (with video)": "參考素材生成音訊（含影片）",
+    "Video dubbing": "影片配音",
+    "Audio stem separation": "音軌分離",
     "Mobile number": "手機號碼",
     "Mobile sign-in": "手機號碼登入",
     "Register with mobile number": "以手機號碼註冊",

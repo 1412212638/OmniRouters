@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "分",
+    "Task type": "タスクの種類",
+    "Price per minute": "1分あたりの料金",
+    "Text to audio": "テキストから音声を生成",
+    "Reference to audio (without video)": "参照素材から音声を生成（動画なし）",
+    "Reference to audio (with video)": "参照素材から音声を生成（動画あり）",
+    "Video dubbing": "動画の吹き替え",
+    "Audio stem separation": "音源分離",
     "Mobile number": "携帯電話番号",
     "Mobile sign-in": "携帯電話番号でログイン",
     "Register with mobile number": "携帯番号で登録",

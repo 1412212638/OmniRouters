@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "phút",
+    "Task type": "Loại tác vụ",
+    "Price per minute": "Giá mỗi phút",
+    "Text to audio": "Tạo âm thanh từ văn bản",
+    "Reference to audio (without video)": "Tạo âm thanh từ tư liệu không có video",
+    "Reference to audio (with video)": "Tạo âm thanh từ tư liệu có video",
+    "Video dubbing": "Lồng tiếng video",
+    "Audio stem separation": "Tách các lớp âm thanh",
     "Mobile number": "Số điện thoại",
     "Mobile sign-in": "Đăng nhập bằng số điện thoại",
     "Register with mobile number": "Đăng ký bằng số điện thoại",

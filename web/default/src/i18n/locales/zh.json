@@ -1,5 +1,13 @@
 {
   "translation": {
+    "minute": "分钟",
+    "Task type": "任务类型",
+    "Price per minute": "每分钟价格",
+    "Text to audio": "文生音频",
+    "Reference to audio (without video)": "参考生音频（不含视频）",
+    "Reference to audio (with video)": "参考生音频（含视频）",
+    "Video dubbing": "视频翻配",
+    "Audio stem separation": "音频分轨",
     "Mobile number": "手机号",
     "Mobile sign-in": "手机号登录",
     "Register with mobile number": "手机号注册",
