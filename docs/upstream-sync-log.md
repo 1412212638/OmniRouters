@@ -5,7 +5,7 @@
 - Local support workflow change in the ticket model, controller, service, API routes and default frontend. Explicit, versioned read acknowledgements preserve unseen replies. Ticket lists and conversation errors offer separate retries. Public replies and internal notes use separate in-page drafts. Request IDs allow safe retries after a lost reply response. Automatic closure rechecks eligibility at write time.
 - New public staff replies enqueue email in the same transaction. The worker uses the existing SMTP or Resend configuration, validates the current owner email, and links to the authenticated ticket without copying conversation content. Existing tickets, internal notes, user replies, invoice links and configured closure times keep their existing behavior.
 - Verified SQLite ticket and invoice-email regressions (temporary overlay for unrelated legacy service tests), route registration, all 34 Vitest tests, 6 login redirect tests, full default frontend type checking and production bundling, scoped frontend lint, a separately installed classic bundle matching the image build layout, and a full Go binary build. Email delivery used a simulated sender. Production inboxes, MySQL and PostgreSQL were not exercised.
-- Ticket changes prepared for publication on origin/main.
+- Published in `5315d14cb` on `origin/main`.
 
 ## 2026-12-02 - Improve organization finances, member administration and usage drill-down
 
