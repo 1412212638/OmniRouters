@@ -92,6 +92,8 @@ func SetApiRouter(router *gin.Engine) {
 
 		userRoute := apiRouter.Group("/user")
 		{
+			userRoute.POST("/sms/:purpose/code", middleware.ScopedCriticalRateLimit("sms-send"), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.PhoneAccountAction(false, true))
+			userRoute.POST("/sms/:purpose", middleware.ScopedCriticalRateLimit("sms-verify"), anonymousRequestBodyLimit, middleware.DisableCache(), controller.PhoneAccountAction(false, false))
 			userRoute.POST("/register", middleware.CriticalRateLimit(), anonymousRequestBodyLimit, middleware.TurnstileCheck(), controller.Register)
 			userRoute.POST("/auth/refresh", middleware.SessionCookieOriginGuard(), middleware.SessionRefreshRateLimit(), middleware.DisableCache(), controller.RefreshAuth)
 			userRoute.POST("/auth/logout", middleware.SessionCookieOriginGuard(), middleware.ScopedCriticalRateLimit("logout"), middleware.DisableCache(), controller.AuthLogout)
@@ -123,6 +125,8 @@ func SetApiRouter(router *gin.Engine) {
 					invoiceSelf.POST("/:id/actions", controller.UpdateOwnAccountInvoice)
 					invoiceSelf.GET("/:id/document", controller.DownloadOwnAccountInvoice)
 				}
+				selfRoute.POST("/phone/:purpose/code", middleware.UserCriticalRateLimit("phone-send"), anonymousRequestBodyLimit, controller.PhoneAccountAction(true, true))
+				selfRoute.POST("/phone/:purpose", middleware.UserCriticalRateLimit("phone-verify"), anonymousRequestBodyLimit, controller.PhoneAccountAction(true, false))
 				selfRoute.GET("/identity-verification", controller.GetIdentityVerification)
 				selfRoute.POST("/identity-verification/individual", middleware.CriticalRateLimit(), controller.SavePersonalVerification)
 				selfRoute.POST("/identity-verification/enterprise", middleware.CriticalRateLimit(), controller.SaveEnterpriseVerification)

@@ -15,6 +15,7 @@ export interface ApiResponse<T = unknown> {
  * User profile data
  */
 export interface UserProfile {
+  masked_phone?: string
   /** User ID */
   id: number
   /** Username */

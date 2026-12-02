@@ -79,6 +79,7 @@ type User struct {
 	Id int `json:"id"`
 	// Legacy Save/Updates must not restore a stale authentication version.
 	AuthVersion          int64                      `json:"-" gorm:"type:bigint;not null;default:1;column:auth_version;<-:create"`
+	Phone                *string                    `json:"-" gorm:"size:16;uniqueIndex;<-:create"`
 	Username             string                     `json:"username" gorm:"unique;index" validate:"max=20"`
 	Password             string                     `json:"password" gorm:"not null;" validate:"min=8,max=20"`
 	OriginalPassword     string                     `json:"original_password" gorm:"-:all"` // this field is only for Password change verification, don't save it to database!
@@ -918,7 +919,9 @@ func deleteUserAuthenticationData(tx *gorm.DB, userId int) error {
 }
 
 // ValidateAndFill check password & user status
-func (user *User) ValidateAndFill() (err error) {
+func (user *User) ValidateAndFill() error { return user.ValidateLogin(false) }
+
+func (user *User) ValidateLogin(byPhone bool) (err error) {
 	// When querying with struct, GORM will only query with non-zero fields,
 	// that means if your field's value is 0, '', false or other zero values,
 	// it won't be used to build query conditions
@@ -928,10 +931,21 @@ func (user *User) ValidateAndFill() (err error) {
 		return ErrUserEmptyCredentials
 	}
 	// Prefer the username when it is also another account's email address.
-	err = DB.Where("username = ?", username).First(user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) && strings.Contains(username, "@") {
-		user.Email = username
-		err = user.FillUserByEmail()
+	if byPhone {
+		phone := NormalizePhone(username)
+		if phone == "" {
+			return ErrInvalidCredentials
+		}
+		err = DB.Where("phone = ?", phone).First(user).Error
+	} else {
+		err = DB.Where("username = ?", username).First(user).Error
+		if phone := NormalizePhone(username); errors.Is(err, gorm.ErrRecordNotFound) && phone != "" {
+			err = DB.Where("phone = ?", phone).First(user).Error
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) && strings.Contains(username, "@") {
+			user.Email = username
+			err = user.FillUserByEmail()
+		}
 	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, ErrEmailNotFound) || errors.Is(err, ErrEmailAmbiguous) {

@@ -295,7 +295,11 @@ export function UserAuthForm({
                       <FormLabel>{t('Username or Email')}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder={t('Enter your username or email')}
+                          placeholder={t(
+                            status?.sms_auth_enabled
+                              ? 'Username, email or mobile number'
+                              : 'Enter your username or email'
+                          )}
                           {...field}
                         />
                       </FormControl>

@@ -133,6 +133,7 @@ func GetStatus(c *gin.Context) {
 		"register_enabled":              common.RegisterEnabled,
 		"password_login_enabled":        common.PasswordLoginEnabled,
 		"password_register_enabled":     common.PasswordRegisterEnabled,
+		"sms_auth_enabled":              common.SMSSettingsReady(common.OptionMap[common.SMSOption]),
 		"default_use_auto_group":        setting.DefaultUseAutoGroup,
 		"organization_enabled":          common.OrganizationEnabled,
 
@@ -288,6 +289,7 @@ func publicStatusData(data gin.H) gin.H {
 		"register_enabled":                {},
 		"password_login_enabled":          {},
 		"password_register_enabled":       {},
+		"sms_auth_enabled":                {},
 		"default_use_auto_group":          {},
 		"organization_enabled":            {},
 		"api_info_enabled":                {},

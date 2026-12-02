@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { OAuthProviderIcon } from '@/features/auth/components/oauth-provider-icon'
+import { PhoneAuthForm } from '@/features/auth/components/phone-auth-form'
 import { OAUTH_BIND_STORAGE_KEY } from '@/features/auth/constants'
 import { useDialogs } from '@/hooks/use-dialog'
 import { useStatus } from '@/hooks/use-status'
@@ -257,6 +258,9 @@ export function AccountBindingsTab({
 
   return (
     <>
+      {profile && status?.sms_auth_enabled && (
+        <PhoneAuthForm purpose='bind' maskedPhone={profile.masked_phone} />
+      )}
       <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3'>
         {bindings.map((binding) => (
           <div

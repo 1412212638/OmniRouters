@@ -125,6 +125,7 @@ export interface SystemStatus {
     oauth_register_enabled?: boolean
     register_enabled?: boolean
     password_login_enabled?: boolean
+    sms_auth_enabled?: boolean
     password_register_enabled?: boolean
     model_square_theme?: string
     model_square_carousel?: ModelSquareCarouselItem[]
@@ -180,6 +181,7 @@ export interface SystemStatus {
   oauth_register_enabled?: boolean
   register_enabled?: boolean
   password_login_enabled?: boolean
+  sms_auth_enabled?: boolean
   password_register_enabled?: boolean
   model_square_theme?: string
   model_square_carousel?: ModelSquareCarouselItem[]

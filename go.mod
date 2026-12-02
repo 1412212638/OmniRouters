@@ -176,6 +176,10 @@ require (
 
 require github.com/QuantumNous/new-api/relaykit v0.0.0
 
-require github.com/yuin/gopher-lua v1.1.1 // indirect
+require (
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.222
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.3.222
+	github.com/yuin/gopher-lua v1.1.1 // indirect
+)
 
 replace github.com/QuantumNous/new-api/relaykit => ./relaykit

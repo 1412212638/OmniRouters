@@ -447,6 +447,10 @@ func Verify2FALogin(c *gin.Context) {
 		return
 	}
 
+	if v, ok := session.Get("pending_auth_version").(int64); ok && v != user.AuthVersion {
+		common.ApiErrorMsg(c, "会话已过期，请重新登录")
+		return
+	}
 	// 获取2FA记录
 	twoFA, err := model.GetTwoFAByUserId(user.Id)
 	if err != nil {
@@ -494,9 +498,10 @@ func Verify2FALogin(c *gin.Context) {
 	// 2FA验证成功，清理pending会话信息并完成登录
 	session.Delete("pending_username")
 	session.Delete("pending_user_id")
+	session.Delete("pending_auth_version")
 	session.Save()
 
-	setupLogin(user, c)
+	setupLoginWithVersion(user, c, user.AuthVersion)
 }
 
 // Admin2FAStats 管理员获取2FA统计信息

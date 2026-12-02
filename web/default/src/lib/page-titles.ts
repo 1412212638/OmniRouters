@@ -49,6 +49,7 @@ export const PAGE_TITLE_KEYS: Readonly<Record<string, string>> = {
   '/system-info': 'System Info',
   '/system-settings': 'System Settings',
   '/system-settings/auth/basic-auth': 'Basic Authentication',
+  '/system-settings/auth/sms': 'Tencent Cloud SMS',
   '/system-settings/auth/oauth': 'OAuth Integrations',
   '/system-settings/auth/real-name': 'Real-name Verification',
   '/system-settings/auth/passkey': 'Passkey Authentication',

@@ -6,6 +6,7 @@ import { CustomOAuthSection } from './custom-oauth/custom-oauth-section'
 import { OAuthSection } from './oauth-section'
 import { PasskeySection } from './passkey-section'
 import { RealNameSection } from './real-name-section'
+import { SMSSection } from './sms-section'
 
 const AUTH_SECTIONS = [
   {
@@ -23,6 +24,16 @@ const AUTH_SECTIONS = [
           EmailAliasRestrictionEnabled: settings.EmailAliasRestrictionEnabled,
           EmailDomainWhitelist: settings.EmailDomainWhitelist,
         }}
+      />
+    ),
+  },
+  {
+    id: 'sms',
+    titleKey: 'Tencent Cloud SMS',
+    build: (settings: AuthSettings) => (
+      <SMSSection
+        key={settings.TencentSMSConfig}
+        raw={settings.TencentSMSConfig}
       />
     ),
   },

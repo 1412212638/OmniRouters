@@ -28,6 +28,7 @@ import (
 )
 
 type LoginRequest struct {
+	ByPhone  bool   `json:"by_phone"`
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
@@ -58,7 +59,7 @@ func Login(c *gin.Context) {
 		Username: username,
 		Password: password,
 	}
-	err = user.ValidateAndFill()
+	err = user.ValidateLogin(loginRequest.ByPhone)
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrDatabase):
@@ -72,6 +73,10 @@ func Login(c *gin.Context) {
 		return
 	}
 
+	finishPrimaryLogin(user, c)
+}
+
+func finishPrimaryLogin(user model.User, c *gin.Context) {
 	// 检查是否启用2FA
 	twoFAEnabled, err := model.IsTwoFAEnabled(user.Id)
 	if err != nil {
@@ -84,6 +89,7 @@ func Login(c *gin.Context) {
 		session := sessions.Default(c)
 		session.Set("pending_username", user.Username)
 		session.Set("pending_user_id", user.Id)
+		session.Set("pending_auth_version", user.AuthVersion)
 		err := session.Save()
 		if err != nil {
 			common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
@@ -100,12 +106,14 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	setupLogin(&user, c)
+	setupLoginWithVersion(&user, c, user.AuthVersion)
 }
 
 // loginMethodFromContext 根据请求路径推导登录方式，用于登录审计日志。
 func loginMethodFromContext(c *gin.Context) string {
 	switch c.FullPath() {
+	case "/api/user/sms/:purpose":
+		return "sms"
 	case "/api/user/login":
 		return "password"
 	case "/api/user/login/2fa":
@@ -147,13 +155,20 @@ func recordLoginAudit(user *model.User, c *gin.Context) {
 }
 
 // setup session & cookies and then return user info
-func setupLogin(user *model.User, c *gin.Context) {
+func setupLogin(user *model.User, c *gin.Context) { setupLoginWithVersion(user, c, 0) }
+
+func setupLoginWithVersion(user *model.User, c *gin.Context, version int64) {
 	currentUser, err := model.GetUserById(user.Id, false)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	bundle, err := service.CreateLoginSession(user.Id, loginMethodFromContext(c), c.ClientIP(), c.Request.UserAgent())
+	var bundle *service.AuthBundle
+	if version > 0 {
+		bundle, err = service.CreateLoginSessionAtAuthVersion(user.Id, version, loginMethodFromContext(c), c.ClientIP(), c.Request.UserAgent())
+	} else {
+		bundle, err = service.CreateLoginSession(user.Id, loginMethodFromContext(c), c.ClientIP(), c.Request.UserAgent())
+	}
 	if err != nil {
 		writeAuthSessionError(c, err)
 		return
@@ -289,6 +304,10 @@ func Register(c *gin.Context) {
 		return
 	}
 
+	finishRegistration(c, cleanUser)
+}
+
+func finishRegistration(c *gin.Context, cleanUser model.User) {
 	_ = recordSecurityEvent(c, &model.AuditLog{
 		UserId: cleanUser.Id, Username: cleanUser.Username,
 		Category: model.AuditCategorySecurity, Action: "user.register",
@@ -587,6 +606,7 @@ func buildSelfUserData(user *model.User) map[string]interface{} {
 		"username":          user.Username,
 		"display_name":      user.DisplayName,
 		"has_password":      user.Password != "",
+		"masked_phone":      model.MaskPhone(user.Phone),
 		"role":              user.Role,
 		"status":            user.Status,
 		"email":             user.Email,

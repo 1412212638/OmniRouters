@@ -11,6 +11,7 @@ export default defineConfig({
       'src/features/playground/components/message/__tests__/*.test.tsx',
       'src/features/organizations/__tests__/*.test.tsx',
       'src/features/tickets/__tests__/*.test.tsx',
+      'src/features/auth/__tests__/phone-auth.test.tsx',
     ],
     setupFiles: ['./src/test/setup.ts'],
   },

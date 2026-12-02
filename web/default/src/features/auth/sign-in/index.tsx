@@ -7,6 +7,7 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { AuthLayout } from '../auth-layout'
+import { PhoneAuthForm } from '../components/phone-auth-form'
 import { TermsFooter } from '../components/terms-footer'
 import { UserAuthForm } from './components/user-auth-form'
 
@@ -17,6 +18,14 @@ export function SignIn() {
   const { systemName } = useSystemConfig()
   const [loginMode, setLoginMode] = useState<'options' | 'email' | 'wechat'>(
     'options'
+  )
+
+  const standardForm = (
+    <UserAuthForm
+      redirectTo={redirect}
+      loginMode={loginMode}
+      onLoginModeChange={setLoginMode}
+    />
   )
 
   return (
@@ -54,11 +63,13 @@ export function SignIn() {
             )}
         </div>
 
-        <UserAuthForm
-          redirectTo={redirect}
-          loginMode={loginMode}
-          onLoginModeChange={setLoginMode}
-        />
+        {status?.sms_auth_enabled ? (
+          <PhoneAuthForm purpose='login' redirectTo={redirect}>
+            {standardForm}
+          </PhoneAuthForm>
+        ) : (
+          standardForm
+        )}
 
         <TermsFooter
           variant='sign-in'

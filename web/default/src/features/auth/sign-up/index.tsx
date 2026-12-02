@@ -4,12 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { useStatus } from '@/hooks/use-status'
 
 import { AuthLayout } from '../auth-layout'
+import { PhoneAuthForm } from '../components/phone-auth-form'
 import { TermsFooter } from '../components/terms-footer'
 import { SignUpForm } from './components/sign-up-form'
 
 export function SignUp() {
   const { t } = useTranslation()
   const { status } = useStatus()
+
+  const standardForm = <SignUpForm />
 
   return (
     <AuthLayout variant='modern'>
@@ -30,7 +33,11 @@ export function SignUp() {
           </p>
         </div>
 
-        <SignUpForm />
+        {status?.sms_auth_enabled && status?.register_enabled !== false ? (
+          <PhoneAuthForm purpose='register'>{standardForm}</PhoneAuthForm>
+        ) : (
+          standardForm
+        )}
 
         <TermsFooter
           variant='sign-up'

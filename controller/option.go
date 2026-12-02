@@ -212,6 +212,16 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
+	case common.SMSOption:
+		cfg, err := common.ParseSMSSettings(fmt.Sprint(option.Value))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		if cfg.Enabled && !common.SMSConfigured(cfg) {
+			common.ApiError(c, fmt.Errorf("请先在服务端配置腾讯云短信凭据"))
+			return
+		}
 	case service.RealNameEnabledOption:
 		if option.Value == "false" && service.GetRealNameConfig().Required {
 			c.JSON(http.StatusOK, gin.H{"success": false, "message": "请先关闭强制实名认证服务访问开关"})
