@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"gorm.io/gorm"
 )
 
 const (
@@ -27,38 +28,43 @@ const (
 )
 
 type Ticket struct {
-	ID               int    `json:"id"`
-	UserID           int    `json:"user_id" gorm:"index;not null"`
-	Title            string `json:"title" gorm:"type:varchar(255);index;not null"`
-	Category         string `json:"category" gorm:"type:varchar(64);index;default:'general'"`
-	Priority         string `json:"priority" gorm:"type:varchar(32);index;default:'normal'"`
-	Status           string `json:"status" gorm:"type:varchar(32);index;default:'open'"`
-	ClosedAt         int64  `json:"closed_at" gorm:"index;default:0"`
-	ClosedByID       int    `json:"closed_by_id" gorm:"index;default:0"`
-	ClosedByRole     string `json:"closed_by_role" gorm:"type:varchar(32);index"`
-	CloseReason      string `json:"close_reason" gorm:"type:varchar(64);index"`
-	ReopenUntil      int64  `json:"reopen_until" gorm:"index;default:0"`
-	AssignedAdminID  int    `json:"assigned_admin_id" gorm:"index;default:0"`
-	RelatedType      string `json:"related_type" gorm:"type:varchar(64);index"`
-	RelatedID        int    `json:"related_id" gorm:"index;default:0"`
-	LastReplyAt      int64  `json:"last_reply_at" gorm:"index;default:0"`
-	LastUserReplyAt  int64  `json:"last_user_reply_at" gorm:"index;default:0"`
-	LastAdminReplyAt int64  `json:"last_admin_reply_at" gorm:"index;default:0"`
-	UserUnreadCount  int    `json:"user_unread_count" gorm:"default:0"`
-	AdminUnreadCount int    `json:"admin_unread_count" gorm:"default:0"`
-	CreatedAt        int64  `json:"created_at" gorm:"autoCreateTime;index"`
-	UpdatedAt        int64  `json:"updated_at" gorm:"autoUpdateTime"`
+	UserUnreadVersion  int64  `json:"-" gorm:"not null;default:0"`
+	AdminUnreadVersion int64  `json:"-" gorm:"not null;default:0"`
+	ID                 int    `json:"id"`
+	UserID             int    `json:"user_id" gorm:"index;not null"`
+	Title              string `json:"title" gorm:"type:varchar(255);index;not null"`
+	Category           string `json:"category" gorm:"type:varchar(64);index;default:'general'"`
+	Priority           string `json:"priority" gorm:"type:varchar(32);index;default:'normal'"`
+	Status             string `json:"status" gorm:"type:varchar(32);index;default:'open'"`
+	ClosedAt           int64  `json:"closed_at" gorm:"index;default:0"`
+	ClosedByID         int    `json:"closed_by_id" gorm:"index;default:0"`
+	ClosedByRole       string `json:"closed_by_role" gorm:"type:varchar(32);index"`
+	CloseReason        string `json:"close_reason" gorm:"type:varchar(64);index"`
+	ReopenUntil        int64  `json:"reopen_until" gorm:"index;default:0"`
+	AssignedAdminID    int    `json:"assigned_admin_id" gorm:"index;default:0"`
+	RelatedType        string `json:"related_type" gorm:"type:varchar(64);index"`
+	RelatedID          int    `json:"related_id" gorm:"index;default:0"`
+	LastReplyAt        int64  `json:"last_reply_at" gorm:"index;default:0"`
+	LastUserReplyAt    int64  `json:"last_user_reply_at" gorm:"index;default:0"`
+	LastAdminReplyAt   int64  `json:"last_admin_reply_at" gorm:"index;default:0"`
+	UserUnreadCount    int    `json:"user_unread_count" gorm:"default:0"`
+	AdminUnreadCount   int    `json:"admin_unread_count" gorm:"default:0"`
+	CreatedAt          int64  `json:"created_at" gorm:"autoCreateTime;index"`
+	UpdatedAt          int64  `json:"updated_at" gorm:"autoUpdateTime"`
 }
 
 type TicketMessage struct {
-	ID          int    `json:"id"`
-	TicketID    int    `json:"ticket_id" gorm:"index;not null"`
-	SenderID    int    `json:"sender_id" gorm:"index;default:0"`
-	SenderRole  string `json:"sender_role" gorm:"type:varchar(32);index;not null"`
-	Content     string `json:"content" gorm:"type:text;not null"`
-	Internal    bool   `json:"internal" gorm:"index;default:false"`
-	Attachments string `json:"attachments" gorm:"type:text"`
-	CreatedAt   int64  `json:"created_at" gorm:"autoCreateTime;index"`
+	RequestKey    *string `json:"-" gorm:"size:64;uniqueIndex"`
+	EmailDueAt    int64   `json:"-" gorm:"index;not null;default:0"`
+	EmailAttempts int     `json:"-" gorm:"not null;default:0"`
+	ID            int     `json:"id"`
+	TicketID      int     `json:"ticket_id" gorm:"index;not null"`
+	SenderID      int     `json:"sender_id" gorm:"index;default:0"`
+	SenderRole    string  `json:"sender_role" gorm:"type:varchar(32);index;not null"`
+	Content       string  `json:"content" gorm:"type:text;not null"`
+	Internal      bool    `json:"internal" gorm:"index;default:false"`
+	Attachments   string  `json:"attachments" gorm:"type:text"`
+	CreatedAt     int64   `json:"created_at" gorm:"autoCreateTime;index"`
 }
 
 type TicketListQuery struct {
@@ -146,16 +152,19 @@ func CloseIdleAnsweredTickets(cutoffUnix int64, nowUnix int64, reopenUntilUnix i
 	}
 
 	ids := make([]int, 0, limit)
-	err := DB.Model(&Ticket{}).
-		Where("status = ?", TicketStatusAnswered).
-		Where("((last_admin_reply_at > ? AND last_admin_reply_at > last_user_reply_at AND last_admin_reply_at <= ?) OR (last_admin_reply_at = ? AND last_reply_at <= ?))", 0, cutoffUnix, 0, cutoffUnix).
+	eligible := func() *gorm.DB {
+		return DB.Model(&Ticket{}).
+			Where("status = ?", TicketStatusAnswered).
+			Where("((last_admin_reply_at > ? AND last_admin_reply_at > last_user_reply_at AND last_admin_reply_at <= ?) OR (last_admin_reply_at = ? AND last_reply_at <= ?))", 0, cutoffUnix, 0, cutoffUnix)
+	}
+	err := eligible().
 		Limit(limit).
 		Pluck("id", &ids).Error
 	if err != nil || len(ids) == 0 {
 		return 0, err
 	}
 
-	result := DB.Model(&Ticket{}).
+	result := eligible().
 		Where("id IN ?", ids).
 		Updates(map[string]interface{}{
 			"status":         TicketStatusClosed,

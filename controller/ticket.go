@@ -126,6 +126,27 @@ func AdminGetTicket(c *gin.Context) {
 	common.ApiSuccess(c, resp)
 }
 
+func MarkTicketRead(c *gin.Context)      { markTicketRead(c, false) }
+func AdminMarkTicketRead(c *gin.Context) { markTicketRead(c, true) }
+func markTicketRead(c *gin.Context, admin bool) {
+	id, ok := getTicketID(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Version *int64 `json:"version"`
+	}
+	if err := common.UnmarshalBodyReusable(c, &req); err != nil || req.Version == nil || *req.Version < 0 {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if err := service.MarkTicketRead(c.GetInt("id"), admin, id, *req.Version); err != nil {
+		handleTicketError(c, err)
+		return
+	}
+	common.ApiSuccess(c, nil)
+}
+
 func AddTicketMessage(c *gin.Context) {
 	id, ok := getTicketID(c)
 	if !ok {

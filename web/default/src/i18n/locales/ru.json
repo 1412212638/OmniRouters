@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Reply mode": "Режим ответа",
+    "Reply to user": "Ответ пользователю",
+    "Save internal note": "Сохранить внутреннюю заметку",
+    "Send to user": "Отправить пользователю",
+    "Only visible to support staff": "Видно только службе поддержки",
     "Confirm transfer": "Подтвердить перевод",
     "Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.": "Перевести {{amount}} со счёта {{account}} в {{organization}}. Ожидаемый остаток организации после перевода: {{balance}}.",
     "Activity log": "Журнал действий",

@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Reply mode": "回覆方式",
+    "Reply to user": "公開回覆",
+    "Save internal note": "儲存內部備註",
+    "Send to user": "發送給使用者",
+    "Only visible to support staff": "僅客服可見",
     "Confirm transfer": "確認轉入",
     "Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.": "從個人帳戶 {{account}} 轉入 {{organization}} {{amount}}。預計轉入後組織餘額為 {{balance}}。",
     "Activity log": "操作紀錄",

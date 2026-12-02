@@ -77,3 +77,15 @@ export async function reopenTicket(
   const res = await api.post(`/api/tickets/${id}/reopen`)
   return res.data
 }
+
+export async function markTicketRead(
+  id: number,
+  admin: boolean,
+  version: number
+) {
+  const res = await api.post<ApiResponse>(
+    `${getTicketBase(admin)}/${id}/read`,
+    { version }
+  )
+  if (!res.data.success) throw new Error(res.data.message)
+}

@@ -20,6 +20,7 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -53,6 +54,7 @@ import {
   createTicket,
   getTicket,
   listTickets,
+  markTicketRead,
   reopenTicket,
   sendTicketMessage,
   updateTicketStatus,
@@ -68,6 +70,8 @@ import {
 import type { CreateTicketPayload, Ticket, TicketMessage } from './types'
 
 type TicketsPageProps = {
+  ticketId?: number
+  onSelectTicket?: (id: number) => void
   admin?: boolean
 }
 
@@ -367,6 +371,10 @@ function TicketMessageItem({ message }: { message: TicketMessage }) {
   const { t } = useTranslation()
   const isAdmin = message.sender_role === 'admin'
   const isSystem = message.sender_role === 'system'
+  const SenderIcon =
+    { admin: ShieldCheck, system: FileText, user: UserRound }[
+      message.sender_role
+    ] ?? UserRound
   const senderLabel = message.internal
     ? t('Internal note')
     : message.sender_name || t(message.sender_role)
@@ -386,13 +394,7 @@ function TicketMessageItem({ message }: { message: TicketMessage }) {
           !isAdmin && !isSystem && 'bg-background text-muted-foreground'
         )}
       >
-        {isAdmin ? (
-          <ShieldCheck className='size-4' />
-        ) : isSystem ? (
-          <FileText className='size-4' />
-        ) : (
-          <UserRound className='size-4' />
-        )}
+        <SenderIcon className='size-4' />
       </div>
 
       <div className='min-w-0'>
@@ -496,28 +498,37 @@ function TicketProperties({
   )
 }
 
+type ReplyDraft = { content: string; requestId?: string }
+type ReplyEditor = {
+  content: string
+  internal: boolean
+  onContent: (s: string) => void
+  onInternal: (mode: boolean) => void
+}
 function TicketReplyBox({
   admin,
   closed,
   sending,
   onSend,
+  editor,
 }: {
   admin?: boolean
   closed: boolean
   sending?: boolean
-  onSend: (content: string, internal: boolean) => void
+  onSend: () => void
+  editor: ReplyEditor
 }) {
   const { t } = useTranslation()
-  const [content, setContent] = useState('')
-  const [internal, setInternal] = useState(false)
-
+  const { content, internal } = editor
+  let sendLabel = t('Post Reply')
+  if (admin) sendLabel = internal ? t('Save internal note') : t('Send to user')
+  const hint = internal
+    ? t('Only visible to support staff')
+    : t('Write a reply...')
   const submitReply = (event: FormEvent) => {
     event.preventDefault()
-    if (!content.trim()) return
-    onSend(content, internal)
-    setContent('')
+    if (content.trim() && !sending) onSend()
   }
-
   return (
     <form
       onSubmit={submitReply}
@@ -529,24 +540,28 @@ function TicketReplyBox({
           {t('Reply to ticket')}
         </div>
         {admin && (
-          <label className='text-muted-foreground flex items-center gap-2 text-xs font-medium'>
-            <input
-              type='checkbox'
-              checked={internal}
-              onChange={(event) => setInternal(event.target.checked)}
-              className='accent-primary size-3.5'
-            />
-            {t('Internal note')}
-          </label>
+          <NativeSelect
+            aria-label={t('Reply mode')}
+            value={internal ? 'note' : 'public'}
+            disabled={sending}
+            onChange={(e) => editor.onInternal(e.target.value === 'note')}
+          >
+            <NativeSelectOption value='public'>
+              {t('Reply to user')}
+            </NativeSelectOption>
+            <NativeSelectOption value='note'>
+              {t('Internal note')}
+            </NativeSelectOption>
+          </NativeSelect>
         )}
       </div>
 
       <div className='flex flex-col gap-2 sm:flex-row'>
         <Textarea
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={(event) => editor.onContent(event.target.value)}
           disabled={closed || sending}
-          placeholder={closed ? t('Ticket is closed') : t('Write a reply...')}
+          placeholder={closed ? t('Ticket is closed') : hint}
           className='min-h-24 flex-1 resize-y'
         />
         <Button
@@ -555,7 +570,7 @@ function TicketReplyBox({
           className='sm:self-end'
         >
           <Send />
-          {sending ? t('Sending...') : t('Post Reply')}
+          {sending ? t('Sending...') : sendLabel}
         </Button>
       </div>
     </form>
@@ -567,6 +582,7 @@ function TicketDetailPanel({
   messages,
   admin,
   onSend,
+  editor,
   onStatusChange,
   onAssignToMe,
   onClose,
@@ -577,7 +593,8 @@ function TicketDetailPanel({
   ticket?: Ticket
   messages: TicketMessage[]
   admin?: boolean
-  onSend: (content: string, internal: boolean) => void
+  editor: ReplyEditor
+  onSend: () => void
   onStatusChange: (status: string) => void
   onAssignToMe: () => void
   onClose: () => void
@@ -601,13 +618,14 @@ function TicketDetailPanel({
 
   const closed = ticket.status === 'closed'
   const canReopen = canReopenTicket(ticket)
-  const closedNotice = ticket.reopen_until
-    ? canReopen
+  let closedNotice = t('Ticket is closed')
+  if (ticket.reopen_until) {
+    closedNotice = canReopen
       ? t('Can be reopened until {{time}}', {
           time: formatTimestamp(ticket.reopen_until),
         })
       : t('Reopen window expired')
-    : t('Ticket is closed')
+  }
 
   return (
     <div className='bg-background flex h-full min-h-0 overflow-hidden rounded-lg border'>
@@ -728,6 +746,7 @@ function TicketDetailPanel({
         </div>
 
         <TicketReplyBox
+          editor={editor}
           admin={admin}
           closed={closed}
           sending={sending}
@@ -740,7 +759,15 @@ function TicketDetailPanel({
   )
 }
 
-export function TicketsPage({ admin = false }: TicketsPageProps) {
+export function TicketsPage(props: TicketsPageProps) {
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  return <TicketWorkspace key={`${userId}-${!!props.admin}`} {...props} />
+}
+function TicketWorkspace({
+  admin = false,
+  ticketId,
+  onSelectTicket,
+}: TicketsPageProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const currentUserId = useAuthStore((state) => state.auth.user?.id)
@@ -751,11 +778,20 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
   const [priority, setPriority] = useState('all')
   const [keywordDraft, setKeywordDraft] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [localId, setLocalId] = useState<number | null>(null)
+  const selectedId = onSelectTicket ? (ticketId ?? null) : localId
+  const setSelectedId = onSelectTicket ?? setLocalId
+  const [modes, setModes] = useState<Record<number, boolean>>({})
+  const [drafts, setDrafts] = useState<Record<string, ReplyDraft>>({})
+  const internal = admin && !!modes[selectedId ?? 0]
+  const draftKey = `${selectedId}-${internal ? 'note' : 'public'}`
+  const draft = drafts[draftKey]
+  const sendingLock = useRef(false)
 
   const listQueryKey = useMemo(
     () => [
       'tickets',
+      currentUserId,
       admin ? 'admin' : 'self',
       page,
       status,
@@ -763,7 +799,7 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
       priority,
       keyword,
     ],
-    [admin, page, status, category, priority, keyword]
+    [admin, currentUserId, page, status, category, priority, keyword]
   )
 
   const listQuery = useQuery({
@@ -779,8 +815,7 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
         keyword,
       })
       if (!res.success || !res.data) {
-        toast.error(res.message || t('Failed to load tickets'))
-        return { items: [], total: 0, page, page_size: PAGE_SIZE }
+        throw new Error(res.message || t('Failed to load tickets'))
       }
       return res.data
     },
@@ -792,55 +827,86 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   useEffect(() => {
-    if (tickets.length === 0) {
-      setSelectedId(null)
-      return
-    }
-    if (!selectedId || !tickets.some((ticket) => ticket.id === selectedId)) {
-      setSelectedId(tickets[0].id)
-    }
-  }, [selectedId, tickets])
-
-  useEffect(() => {
-    if (page > pageCount) {
+    if (listQuery.isSuccess && page > pageCount) {
       setPage(pageCount)
     }
-  }, [page, pageCount])
+  }, [page, pageCount, listQuery.isSuccess])
 
   const detailQuery = useQuery({
-    queryKey: ['ticket-detail', admin ? 'admin' : 'self', selectedId],
+    queryKey: [
+      'ticket-detail',
+      currentUserId,
+      admin ? 'admin' : 'self',
+      selectedId,
+    ],
     enabled: selectedId != null,
     queryFn: async () => {
-      const res = await getTicket(selectedId!, admin)
+      const res = await getTicket(selectedId as number, admin)
       if (!res.success || !res.data) {
-        toast.error(res.message || t('Failed to load ticket'))
-        return null
+        throw new Error(res.message || t('Failed to load ticket'))
       }
-      queryClient.invalidateQueries({ queryKey: ['tickets'] })
       return res.data
     },
   })
 
   const sendMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       content,
       internal,
+      requestId,
     }: {
       id: number
       content: string
       internal: boolean
-    }) => sendTicketMessage(id, { content, internal }, admin),
-    onSuccess: (res) => {
-      if (!res.success) {
-        toast.error(res.message || t('Send failed'))
-        return
-      }
-      queryClient.invalidateQueries({ queryKey: ['tickets'] })
-      queryClient.invalidateQueries({ queryKey: ['ticket-detail'] })
+      requestId: string
+    }) => {
+      const res = await sendTicketMessage(
+        id,
+        { content, internal, request_id: requestId },
+        admin
+      )
+      if (!res.success) throw new Error(res.message || t('Send failed'))
+    },
+    onSuccess: (_data, variables) => {
+      const key = `${variables.id}-${variables.internal ? 'note' : 'public'}`
+      setDrafts((current) => {
+        if (current[key]?.requestId !== variables.requestId) return current
+        const next = { ...current }
+        delete next[key]
+        return next
+      })
+      void queryClient.invalidateQueries({ queryKey: ['tickets'] })
+      void queryClient.invalidateQueries({
+        queryKey: [
+          'ticket-detail',
+          currentUserId,
+          admin ? 'admin' : 'self',
+          variables.id,
+        ],
+      })
+    },
+    onError: (error) => toast.error(error.message || t('Send failed')),
+    onSettled: () => {
+      sendingLock.current = false
     },
   })
-
+  function submitReply() {
+    if (!draft?.content.trim() || !selectedId || sendingLock.current) return
+    const requestId =
+      draft.requestId ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+    sendingLock.current = true
+    setDrafts((current) => ({
+      ...current,
+      [draftKey]: { ...draft, requestId },
+    }))
+    sendMutation.mutate({
+      id: selectedId,
+      content: draft.content,
+      internal,
+      requestId,
+    })
+  }
   const statusMutation = useMutation({
     mutationFn: ({ id, nextStatus }: { id: number; nextStatus: string }) =>
       updateTicketStatus(id, nextStatus),
@@ -901,6 +967,47 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
   const detail = detailQuery.data
   const selectedTicket = detail?.ticket
   const selectedMessages = detail?.messages ?? []
+  const version = detail?.unread_version
+  const unread = selectedTicket ? getUnreadCount(selectedTicket, admin) : 0
+  const canRead =
+    detailQuery.isSuccess &&
+    selectedTicket?.id === selectedId &&
+    selectedMessages.length > 0 &&
+    version !== undefined &&
+    unread > 0
+  useEffect(() => {
+    if (!canRead || !selectedId || version === undefined) return
+    let active = true
+    let pending = false
+    async function acknowledge() {
+      if (!active || pending || document.visibilityState === 'hidden') return
+      pending = true
+      try {
+        await markTicketRead(selectedId as number, admin, version as number)
+        void queryClient.invalidateQueries({ queryKey: ['tickets'] })
+        if (active) {
+          void queryClient.invalidateQueries({
+            queryKey: [
+              'ticket-detail',
+              currentUserId,
+              admin ? 'admin' : 'self',
+              selectedId,
+            ],
+          })
+        }
+      } catch {
+        pending = false
+      }
+    }
+    void acknowledge()
+    document.addEventListener('visibilitychange', acknowledge)
+    window.addEventListener('online', acknowledge)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', acknowledge)
+      window.removeEventListener('online', acknowledge)
+    }
+  }, [admin, canRead, currentUserId, queryClient, selectedId, version])
 
   return (
     <>
@@ -932,7 +1039,7 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
                       {t('Ticket Inbox')}
                     </div>
                     <div className='text-muted-foreground mt-0.5 text-xs'>
-                      {total} {t('tickets')}
+                      {listQuery.isSuccess ? total : '—'} {t('tickets')}
                     </div>
                   </div>
                   <Button
@@ -1023,16 +1130,18 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
               </div>
 
               <div className='min-h-0 flex-1 overflow-auto'>
-                {listQuery.isLoading ? (
-                  <div className='space-y-2 p-3'>
-                    {Array.from({ length: 6 }).map((_, index) => (
-                      <div
-                        key={index}
-                        className='bg-muted h-20 animate-pulse rounded-lg'
-                      />
-                    ))}
-                  </div>
-                ) : tickets.length === 0 ? (
+                {listQuery.isLoading && (
+                  <p role='status' className='p-3 text-sm'>
+                    {t('Loading...')}
+                  </p>
+                )}
+                {listQuery.isError && (
+                  <TicketLoadError
+                    label={t('Failed to load tickets')}
+                    retry={() => void listQuery.refetch()}
+                  />
+                )}
+                {listQuery.isSuccess && tickets.length === 0 && (
                   <div className='flex h-full min-h-80 items-center justify-center p-4'>
                     <EmptyState
                       icon={TicketIcon}
@@ -1040,7 +1149,8 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
                       description={t('No tickets match the current filters.')}
                     />
                   </div>
-                ) : (
+                )}
+                {listQuery.isSuccess &&
                   tickets.map((ticket) => (
                     <TicketListItem
                       key={ticket.id}
@@ -1049,8 +1159,7 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
                       admin={admin}
                       onSelect={() => setSelectedId(ticket.id)}
                     />
-                  ))
-                )}
+                  ))}
               </div>
 
               <div className='text-muted-foreground flex shrink-0 items-center justify-between border-t px-3 py-2.5 text-xs'>
@@ -1079,41 +1188,66 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
               </div>
             </div>
 
-            <TicketDetailPanel
-              ticket={selectedTicket}
-              messages={selectedMessages}
-              admin={admin}
-              sending={sendMutation.isPending}
-              statusChanging={
-                statusMutation.isPending ||
-                assignMutation.isPending ||
-                closeMutation.isPending ||
-                reopenMutation.isPending
-              }
-              onSend={(content, internal) => {
-                if (!selectedId) return
-                sendMutation.mutate({ id: selectedId, content, internal })
-              }}
-              onStatusChange={(nextStatus) => {
-                if (!selectedId) return
-                statusMutation.mutate({ id: selectedId, nextStatus })
-              }}
-              onAssignToMe={() => {
-                if (!selectedId || !currentUserId) return
-                assignMutation.mutate({
-                  id: selectedId,
-                  adminId: currentUserId,
-                })
-              }}
-              onClose={() => {
-                if (!selectedId) return
-                closeMutation.mutate({ id: selectedId })
-              }}
-              onReopen={() => {
-                if (!selectedId) return
-                reopenMutation.mutate({ id: selectedId })
-              }}
-            />
+            {selectedId && detailQuery.isError && (
+              <TicketLoadError
+                label={t('Failed to load ticket')}
+                retry={() => void detailQuery.refetch()}
+              />
+            )}
+            {selectedId && detailQuery.isPending && (
+              <p role='status'>{t('Loading...')}</p>
+            )}
+            {(!selectedId || detailQuery.isSuccess) && (
+              <TicketDetailPanel
+                ticket={selectedTicket}
+                messages={selectedMessages}
+                admin={admin}
+                sending={sendMutation.isPending}
+                statusChanging={
+                  statusMutation.isPending ||
+                  assignMutation.isPending ||
+                  closeMutation.isPending ||
+                  reopenMutation.isPending
+                }
+                editor={{
+                  content: draft?.content ?? '',
+                  internal,
+                  onContent: (content) =>
+                    setDrafts((current) => ({
+                      ...current,
+                      [draftKey]: { content },
+                    })),
+                  onInternal: (mode) => {
+                    if (selectedId) {
+                      setModes((current) => ({
+                        ...current,
+                        [selectedId]: mode,
+                      }))
+                    }
+                  },
+                }}
+                onSend={submitReply}
+                onStatusChange={(nextStatus) => {
+                  if (!selectedId) return
+                  statusMutation.mutate({ id: selectedId, nextStatus })
+                }}
+                onAssignToMe={() => {
+                  if (!selectedId || !currentUserId) return
+                  assignMutation.mutate({
+                    id: selectedId,
+                    adminId: currentUserId,
+                  })
+                }}
+                onClose={() => {
+                  if (!selectedId) return
+                  closeMutation.mutate({ id: selectedId })
+                }}
+                onReopen={() => {
+                  if (!selectedId) return
+                  reopenMutation.mutate({ id: selectedId })
+                }}
+              />
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
@@ -1124,5 +1258,26 @@ export function TicketsPage({ admin = false }: TicketsPageProps) {
         onCreated={(ticket) => setSelectedId(ticket.id)}
       />
     </>
+  )
+}
+
+function TicketLoadError({
+  label,
+  retry,
+}: {
+  label: string
+  retry: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role='alert'
+      className='flex items-center justify-center gap-2 p-4 text-sm'
+    >
+      {label}
+      <Button variant='outline' size='sm' onClick={retry}>
+        {t('Retry')}
+      </Button>
+    </div>
   )
 }

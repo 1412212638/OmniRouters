@@ -56,6 +56,7 @@ export interface TicketListResponse {
 }
 
 export interface TicketDetailResponse {
+  unread_version: number
   ticket: Ticket
   messages: TicketMessage[]
 }
@@ -88,6 +89,7 @@ export interface CreateTicketPayload {
 }
 
 export interface SendTicketMessagePayload {
+  request_id?: string
   content: string
   internal?: boolean
   attachments?: TicketAttachment[]

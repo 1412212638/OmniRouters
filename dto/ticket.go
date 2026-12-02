@@ -18,6 +18,7 @@ type TicketCreateRequest struct {
 }
 
 type TicketMessageRequest struct {
+	RequestID   string             `json:"request_id,omitempty"`
 	Content     string             `json:"content"`
 	Internal    bool               `json:"internal,omitempty"`
 	Attachments []TicketAttachment `json:"attachments,omitempty"`
@@ -78,6 +79,7 @@ type TicketListResponse struct {
 }
 
 type TicketDetailResponse struct {
-	Ticket   TicketResponse          `json:"ticket"`
-	Messages []TicketMessageResponse `json:"messages"`
+	UnreadVersion int64                   `json:"unread_version"`
+	Ticket        TicketResponse          `json:"ticket"`
+	Messages      []TicketMessageResponse `json:"messages"`
 }

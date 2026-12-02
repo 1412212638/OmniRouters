@@ -238,11 +238,13 @@ func main() {
 		Handler: server,
 	}
 
-	invoiceEmailCtx, stopInvoiceEmailWorker := context.WithCancel(context.Background())
-	doneInvoiceEmailWorker := service.StartAccountInvoiceEmailWorker(invoiceEmailCtx)
+	emailCtx, stopEmailWorkers := context.WithCancel(context.Background())
+	doneInvoiceEmailWorker := service.StartAccountInvoiceEmailWorker(emailCtx)
+	doneTicketEmailWorker := service.StartTicketReplyEmailWorker(emailCtx)
 	defer func() {
-		stopInvoiceEmailWorker()
+		stopEmailWorkers()
 		<-doneInvoiceEmailWorker
+		<-doneTicketEmailWorker
 	}()
 
 	go func() {
@@ -258,7 +260,7 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
-	stopInvoiceEmailWorker()
+	stopEmailWorkers()
 	common.SysLog(fmt.Sprintf("received signal: %v, shutting down...", sig))
 
 	// SSE streams may run for minutes; give them time to finish before forced exit

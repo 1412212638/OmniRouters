@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Reply mode": "Chế độ trả lời",
+    "Reply to user": "Trả lời người dùng",
+    "Save internal note": "Lưu ghi chú nội bộ",
+    "Send to user": "Gửi cho người dùng",
+    "Only visible to support staff": "Chỉ nhân viên hỗ trợ có thể xem",
     "Confirm transfer": "Xác nhận chuyển tiền",
     "Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.": "Chuyển {{amount}} từ tài khoản {{account}} sang {{organization}}. Số dư dự kiến của tổ chức sau khi chuyển là {{balance}}.",
     "Activity log": "Nhật ký hoạt động",

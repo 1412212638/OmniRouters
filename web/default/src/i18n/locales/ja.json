@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Reply mode": "返信方法",
+    "Reply to user": "ユーザーへの返信",
+    "Save internal note": "内部メモを保存",
+    "Send to user": "ユーザーに送信",
+    "Only visible to support staff": "サポート担当者のみ閲覧できます",
     "Confirm transfer": "振替を確認",
     "Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.": "個人アカウント {{account}} から {{organization}} に {{amount}} を振り替えます。振替後の組織残高の見込みは {{balance}} です。",
     "Activity log": "操作履歴",

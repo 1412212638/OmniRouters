@@ -10,6 +10,7 @@ export default defineConfig({
       'src/components/{ai-elements,ui}/__tests__/*.test.{ts,tsx}',
       'src/features/playground/components/message/__tests__/*.test.tsx',
       'src/features/organizations/__tests__/*.test.tsx',
+      'src/features/tickets/__tests__/*.test.tsx',
     ],
     setupFiles: ['./src/test/setup.ts'],
   },

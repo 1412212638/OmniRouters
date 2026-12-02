@@ -1,7 +1,9 @@
 package service
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -285,12 +288,9 @@ func GetTicketDetail(userID int, admin bool, ticketID int) (*dto.TicketDetailRes
 		return nil, err
 	}
 
+	version := ticket.UserUnreadVersion
 	if admin {
-		_ = model.DB.Model(ticket).Update("admin_unread_count", 0).Error
-		ticket.AdminUnreadCount = 0
-	} else {
-		_ = model.DB.Model(ticket).Update("user_unread_count", 0).Error
-		ticket.UserUnreadCount = 0
+		version = ticket.AdminUnreadVersion
 	}
 
 	messages, err := model.GetTicketMessages(ticketID, admin)
@@ -299,9 +299,29 @@ func GetTicketDetail(userID int, admin bool, ticketID int) (*dto.TicketDetailRes
 	}
 	userMap := getTicketUserMap([]model.Ticket{*ticket}, messages)
 	return &dto.TicketDetailResponse{
-		Ticket:   ticketToResponse(*ticket, userMap),
-		Messages: messagesToResponse(messages, userMap),
+		UnreadVersion: version,
+		Ticket:        ticketToResponse(*ticket, userMap),
+		Messages:      messagesToResponse(messages, userMap),
 	}, nil
+}
+
+// Acknowledge only the revision that was rendered. A later reply or reopen stays unread.
+func MarkTicketRead(userID int, admin bool, ticketID int, version int64) error {
+	ticket, err := model.GetTicketByID(ticketID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrTicketNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := ensureTicketAccess(ticket, userID, admin); err != nil {
+		return err
+	}
+	query := model.DB.Model(&model.Ticket{}).Where("id = ?", ticketID)
+	if admin {
+		return query.Where("admin_unread_version = ?", version).UpdateColumn("admin_unread_count", 0).Error
+	}
+	return query.Where("user_id = ? AND user_unread_version = ?", userID, version).UpdateColumn("user_unread_count", 0).Error
 }
 
 func AddTicketMessage(userID int, admin bool, ticketID int, req dto.TicketMessageRequest) (*dto.TicketDetailResponse, error) {
@@ -312,20 +332,6 @@ func AddTicketMessage(userID int, admin bool, ticketID int, req dto.TicketMessag
 	attachments, err := encodeTicketAttachments(req.Attachments)
 	if err != nil {
 		return nil, err
-	}
-
-	ticket, err := model.GetTicketByID(ticketID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrTicketNotFound
-		}
-		return nil, err
-	}
-	if err := ensureTicketAccess(ticket, userID, admin); err != nil {
-		return nil, err
-	}
-	if ticket.Status == model.TicketStatusClosed {
-		return nil, newTicketI18nError(i18n.MsgTicketClosed, nil)
 	}
 
 	internal := admin && req.Internal
@@ -343,7 +349,43 @@ func AddTicketMessage(userID int, admin bool, ticketID int, req dto.TicketMessag
 		Attachments: attachments,
 	}
 
+	if len(req.RequestID) > 128 {
+		return nil, errors.New("invalid reply request ID")
+	}
+	if req.RequestID != "" {
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d/%d/%t/%s", ticketID, userID, admin, req.RequestID))))
+		message.RequestKey = &key
+	}
+	if admin && !internal {
+		message.EmailDueAt = now
+	}
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
+		var ticket model.Ticket
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&ticket, ticketID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrTicketNotFound
+			}
+			return err
+		}
+		if err := ensureTicketAccess(&ticket, userID, admin); err != nil {
+			return err
+		}
+		if message.RequestKey != nil {
+			var saved model.TicketMessage
+			err := tx.Where("request_key = ?", *message.RequestKey).Take(&saved).Error
+			if err == nil {
+				if saved.Content != content || saved.Internal != internal || saved.Attachments != attachments {
+					return errors.New("reply request has changed")
+				}
+				return nil
+			}
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+		}
+		if ticket.Status == model.TicketStatusClosed {
+			return newTicketI18nError(i18n.MsgTicketClosed, nil)
+		}
 		if err := tx.Create(message).Error; err != nil {
 			return err
 		}
@@ -351,10 +393,10 @@ func AddTicketMessage(userID int, admin bool, ticketID int, req dto.TicketMessag
 			"last_reply_at": now,
 		}
 		if admin {
-			updates["admin_unread_count"] = 0
 			if !internal {
 				updates["status"] = model.TicketStatusAnswered
 				updates["last_admin_reply_at"] = now
+				updates["user_unread_version"] = gorm.Expr("user_unread_version + 1")
 				updates["user_unread_count"] = gorm.Expr("user_unread_count + ?", 1)
 			}
 			if ticket.AssignedAdminID == 0 {
@@ -363,12 +405,15 @@ func AddTicketMessage(userID int, admin bool, ticketID int, req dto.TicketMessag
 		} else {
 			updates["status"] = model.TicketStatusOpen
 			updates["last_user_reply_at"] = now
-			updates["user_unread_count"] = 0
+			updates["admin_unread_version"] = gorm.Expr("admin_unread_version + 1")
 			updates["admin_unread_count"] = gorm.Expr("admin_unread_count + ?", 1)
 		}
 		return tx.Model(&model.Ticket{}).Where("id = ?", ticketID).Updates(updates).Error
 	}); err != nil {
 		return nil, err
+	}
+	if message.ID > 0 && message.EmailDueAt > 0 {
+		wakeTicketReplyMail()
 	}
 	return GetTicketDetail(userID, admin, ticketID)
 }
@@ -466,10 +511,11 @@ func ReopenTicket(userID int, ticketID int) (*dto.TicketDetailResponse, error) {
 		return GetTicketDetail(userID, false, ticketID)
 	}
 	updates := map[string]interface{}{
-		"status":             model.TicketStatusOpen,
-		"last_reply_at":      now,
-		"last_user_reply_at": now,
-		"admin_unread_count": gorm.Expr("admin_unread_count + ?", 1),
+		"status":               model.TicketStatusOpen,
+		"last_reply_at":        now,
+		"last_user_reply_at":   now,
+		"admin_unread_count":   gorm.Expr("admin_unread_count + ?", 1),
+		"admin_unread_version": gorm.Expr("admin_unread_version + 1"),
 	}
 	clearTicketCloseUpdates(updates)
 	if err := model.DB.Model(&model.Ticket{}).Where("id = ?", ticketID).Updates(updates).Error; err != nil {

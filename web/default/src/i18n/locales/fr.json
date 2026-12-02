@@ -1,5 +1,10 @@
 {
   "translation": {
+    "Reply mode": "Mode de réponse",
+    "Reply to user": "Réponse à l’utilisateur",
+    "Save internal note": "Enregistrer la note interne",
+    "Send to user": "Envoyer à l’utilisateur",
+    "Only visible to support staff": "Visible uniquement par l’équipe d’assistance",
     "Confirm transfer": "Confirmer le transfert",
     "Transfer {{amount}} from {{account}} to {{organization}}. Estimated organization balance after transfer: {{balance}}.": "Transférer {{amount}} du compte {{account}} vers {{organization}}. Solde estimé après transfert : {{balance}}.",
     "Activity log": "Journal des opérations",

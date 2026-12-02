@@ -130,13 +130,17 @@ func sendAccountInvoiceEmail(ctx context.Context, invoiceID int64, send func(con
 }
 
 func accountInvoiceEmailLink(serverAddress string, invoiceID int64) string {
+	return notificationDetailLink(serverAddress, "account-invoices", "invoice", invoiceID)
+}
+
+func notificationDetailLink(serverAddress, path, parameter string, id int64) string {
 	base, err := url.Parse(strings.TrimSpace(serverAddress))
-	if invoiceID <= 0 || err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Hostname() == "" || base.User != nil {
+	if id <= 0 || err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Hostname() == "" || base.User != nil {
 		return ""
 	}
-	base.Path = strings.TrimRight(base.Path, "/") + "/account-invoices"
+	base.Path = strings.TrimRight(base.Path, "/") + "/" + path
 	base.RawPath, base.Fragment, base.RawFragment = "", "", ""
-	base.RawQuery = url.Values{"invoice": {strconv.FormatInt(invoiceID, 10)}}.Encode()
+	base.RawQuery = url.Values{parameter: {strconv.FormatInt(id, 10)}}.Encode()
 	base.ForceQuery = false
 	return base.String()
 }

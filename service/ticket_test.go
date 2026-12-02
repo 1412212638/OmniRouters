@@ -1,7 +1,11 @@
 package service
 
 import (
+	"context"
 	"errors"
+	"gorm.io/gorm"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +17,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func setupTicketTest(t *testing.T) {
+	t.Helper()
+	truncate(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Ticket{}, &model.TicketMessage{}))
+	t.Cleanup(func() { model.DB.Exec("DELETE FROM ticket_messages"); model.DB.Exec("DELETE FROM tickets") })
+}
 func seedTicketUser(t *testing.T, id int, username string, role int) {
 	t.Helper()
 	user := &model.User{
@@ -26,7 +36,7 @@ func seedTicketUser(t *testing.T, id int, username string, role int) {
 }
 
 func TestTicketLifecycle(t *testing.T) {
-	truncate(t)
+	setupTicketTest(t)
 	seedTicketUser(t, 1, "ticket_user", common.RoleCommonUser)
 	seedTicketUser(t, 2, "ticket_admin", common.RoleAdminUser)
 
@@ -49,7 +59,8 @@ func TestTicketLifecycle(t *testing.T) {
 
 	adminDetail, err := GetTicketDetail(2, true, created.Ticket.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 0, adminDetail.Ticket.AdminUnreadCount)
+	assert.Equal(t, 1, adminDetail.Ticket.AdminUnreadCount)
+	require.NoError(t, MarkTicketRead(2, true, created.Ticket.ID, adminDetail.UnreadVersion))
 
 	replied, err := AddTicketMessage(2, true, created.Ticket.ID, dto.TicketMessageRequest{
 		Content: "Please retry now.",
@@ -63,11 +74,22 @@ func TestTicketLifecycle(t *testing.T) {
 
 	userDetail, err := GetTicketDetail(1, false, created.Ticket.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 0, userDetail.Ticket.UserUnreadCount)
+	assert.Equal(t, 1, userDetail.Ticket.UserUnreadCount)
+	require.ErrorIs(t, MarkTicketRead(3, false, created.Ticket.ID, userDetail.UnreadVersion), ErrTicketForbidden)
+	_, err = AddTicketMessage(2, true, created.Ticket.ID, dto.TicketMessageRequest{Content: "Second reply."})
+	require.NoError(t, err)
+	require.NoError(t, MarkTicketRead(1, false, created.Ticket.ID, userDetail.UnreadVersion))
+	latest, err := GetTicketDetail(1, false, created.Ticket.ID)
+	require.NoError(t, err)
+	require.Equal(t, 2, latest.Ticket.UserUnreadCount)
+	require.NoError(t, MarkTicketRead(1, false, created.Ticket.ID, latest.UnreadVersion))
+	stored, err := model.GetTicketByID(created.Ticket.ID)
+	require.NoError(t, err)
+	require.Zero(t, stored.UserUnreadCount)
 }
 
 func TestTicketAccessIsScopedToOwner(t *testing.T) {
-	truncate(t)
+	setupTicketTest(t)
 	seedTicketUser(t, 1, "owner_user", common.RoleCommonUser)
 	seedTicketUser(t, 3, "other_user", common.RoleCommonUser)
 
@@ -83,7 +105,7 @@ func TestTicketAccessIsScopedToOwner(t *testing.T) {
 }
 
 func TestTicketCreateOpenLimit(t *testing.T) {
-	truncate(t)
+	setupTicketTest(t)
 	seedTicketUser(t, 1, "limited_user", common.RoleCommonUser)
 
 	oldLimit := common.TicketMaxOpenPerUser
@@ -109,7 +131,7 @@ func TestTicketCreateOpenLimit(t *testing.T) {
 }
 
 func TestTicketAdminCloseReopenWindow(t *testing.T) {
-	truncate(t)
+	setupTicketTest(t)
 	seedTicketUser(t, 1, "window_user", common.RoleCommonUser)
 	seedTicketUser(t, 2, "window_admin", common.RoleAdminUser)
 
@@ -153,7 +175,7 @@ func TestTicketAdminCloseReopenWindow(t *testing.T) {
 }
 
 func TestCloseIdleAnsweredTickets(t *testing.T) {
-	truncate(t)
+	setupTicketTest(t)
 	seedTicketUser(t, 1, "idle_user", common.RoleCommonUser)
 	seedTicketUser(t, 2, "idle_admin", common.RoleAdminUser)
 
@@ -187,4 +209,74 @@ func TestCloseIdleAnsweredTickets(t *testing.T) {
 	assert.Equal(t, model.TicketSenderSystem, ticket.ClosedByRole)
 	assert.Equal(t, model.TicketCloseReasonUserIdleTimeout, ticket.CloseReason)
 	assert.Greater(t, ticket.ReopenUntil, now)
+}
+
+func TestTicketAutoCloseRechecksAfterSelection(t *testing.T) {
+	setupTicketTest(t)
+	row := model.Ticket{UserID: 1, Title: "race", Status: model.TicketStatusAnswered, LastAdminReplyAt: 100, LastUserReplyAt: 90, LastReplyAt: 100}
+	require.NoError(t, model.DB.Create(&row).Error)
+	// Interleave a user reply after the scanner selected its candidates.
+	const hook = "test:ticket-reply-after-idle-selection"
+	require.NoError(t, model.DB.Callback().Query().After("gorm:query").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "tickets" && strings.Contains(tx.Statement.SQL.String(), "last_admin_reply_at") {
+			tx.AddError(model.DB.Exec("UPDATE tickets SET status = ?,last_user_reply_at = ?,last_reply_at = ? WHERE id = ?", model.TicketStatusOpen, 210, 210, row.ID).Error)
+		}
+	}))
+	defer model.DB.Callback().Query().Remove(hook)
+	n, err := model.CloseIdleAnsweredTickets(150, 220, 500, 20)
+	require.NoError(t, err)
+	require.Zero(t, n)
+	stored, err := model.GetTicketByID(row.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.TicketStatusOpen, stored.Status)
+}
+
+func TestTicketReplyDeliveryAndReplay(t *testing.T) {
+	setupTicketTest(t)
+	seedTicketUser(t, 1, "ticket_customer", common.RoleCommonUser)
+	seedTicketUser(t, 2, "ticket_operator", common.RoleAdminUser)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 1).Update("email", "buyer@example.test").Error)
+	oldOptions := common.OptionMap
+	common.OptionMap = map[string]string{"ServerAddress": "https://console.example.test/site"}
+	t.Cleanup(func() { common.OptionMap = oldOptions })
+	detail, err := CreateTicket(1, dto.TicketCreateRequest{Title: "private title", Content: "private body"})
+	require.NoError(t, err)
+	id := detail.Ticket.ID
+	for _, input := range []struct {
+		actor           int
+		admin, internal bool
+		key             string
+	}{{2, true, true, "note"}, {1, false, false, "user"}, {2, true, false, "public"}, {2, true, false, "public"}} {
+		_, err := AddTicketMessage(input.actor, input.admin, id, dto.TicketMessageRequest{Content: "private " + input.key, Internal: input.internal, RequestID: input.key})
+		require.NoError(t, err)
+	}
+	detail, err = GetTicketDetail(1, false, id)
+	require.NoError(t, err)
+	require.Len(t, detail.Messages, 3)
+	require.Equal(t, 1, detail.Ticket.UserUnreadCount)
+	var mail model.TicketMessage
+	require.NoError(t, model.DB.Where("email_due_at > 0").Take(&mail).Error)
+	ctx := context.Background()
+	require.True(t, processTicketReplyEmail(ctx, func(context.Context, string, string, string) error { return errors.New("simulated transport outage") }))
+	var after model.TicketMessage
+	require.NoError(t, model.DB.First(&after, mail.ID).Error)
+	require.Equal(t, 1, after.EmailAttempts)
+	require.Greater(t, after.EmailDueAt, time.Now().Unix())
+	require.NoError(t, model.DB.Model(&after).Update("email_due_at", 1).Error)
+	count := 0
+	send := func(_ context.Context, subject, email, body string) error {
+		count++
+		require.Equal(t, "buyer@example.test", email)
+		require.Contains(t, body, "https://console.example.test/site/tickets?ticket="+strconv.Itoa(id))
+		require.NotContains(t, subject+body, "private")
+		return nil
+	}
+	require.True(t, processTicketReplyEmail(ctx, send))
+	require.False(t, processTicketReplyEmail(ctx, send))
+	require.Equal(t, 1, count)
+	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 1).Update("email", "").Error)
+	_, err = AddTicketMessage(2, true, id, dto.TicketMessageRequest{Content: "one more"})
+	require.NoError(t, err)
+	require.True(t, processTicketReplyEmail(ctx, send))
+	require.Equal(t, 1, count)
 }
