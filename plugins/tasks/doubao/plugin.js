@@ -389,9 +389,12 @@ const AUDIO_USAGE_PROFILE = {
       max: AUDIO_MAX_SECONDS * AUDIO_MAX_TRACKS,
       description: { en: "Billable audio duration before post-processing", zh: "后处理前的计费音频时长" },
     },
+    has_reference_video: { type: "boolean", description: { en: "Audio generation with a reference video", zh: "音频生成包含参考视频" } },
     audio_task: { enum: AUDIO_ACTIONS, description: { en: "Audio task type", zh: "音频任务类型" } },
   },
-  examples: AUDIO_ACTIONS.map((action) => ({ label: action + " · 10s", facts: { audio_seconds: 10, audio_task: action } })),
+  examples: AUDIO_ACTIONS.map((action) => ({
+    label: action + " · 10s", facts: { audio_seconds: 10, audio_task: action, has_reference_video: false },
+  })).concat([{ label: "reference video · 10s", facts: { audio_seconds: 10, audio_task: "reference_to_audio", has_reference_video: true } }]),
 };
 
 export const meta = {
@@ -403,7 +406,7 @@ export const meta = {
     en: "Volcengine Doubao Seedance video, Seedream image and SeedAudio audio generation",
     zh: "火山引擎豆包 Seedance 视频生成、Seedream 图片生成与 SeedAudio 音频生成",
   },
-  version: "1.7.0",
+  version: "1.7.1",
   author: { name: "QuantumNous" },
   channelTypes: [54, 45], // VolcEngine-type channels serve Ark video models with the same wire format
   models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS), AUDIO_MODELS),
@@ -1132,7 +1135,10 @@ export function extractUsage(ctx) {
     // Ark accepts no requested output duration. Reserve its maximum, then settle actual milliseconds.
     const action = audioAction(ctx.requestBody);
     const facts = { audio_seconds: maxAudioSeconds(action) };
-    if (ctx.usagePurpose !== "billing_ratios") facts.audio_task = action;
+    if (ctx.usagePurpose !== "billing_ratios") {
+      facts.audio_task = action;
+      facts.has_reference_video = action === "reference_to_audio" && ctx.requestBody.content.some((part) => part.role === "reference_video" && part.type === "video_url");
+    }
     return facts;
   }
   if (imageTask(ctx)) {

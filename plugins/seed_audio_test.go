@@ -129,3 +129,47 @@ func TestSeedAudioHostSettlement(t *testing.T) {
 	require.NotNil(t, taskErr)
 	require.True(t, taskErr.NoRetry)
 }
+
+func TestSeedAudioOfficialMinuteTiers(t *testing.T) {
+	plugin := newDoubaoProfilePlugin(t)
+	const expr = `u("audio_seconds") / 60.0 * (u("audio_task") == "dub_video" ? 4.0 : u("audio_task") == "separate_audio" ? 0.35 : u("has_reference_video") == true ? 6.0 : 1.0) / 7.2`
+	text := map[string]any{"type": "text", "text": "ambient sound"}
+	media := func(kind, role string) any {
+		return map[string]any{"type": kind, "role": role, kind: map[string]any{"url": "https://example.com/file"}}
+	}
+	ref := media("video_url", "reference_video")
+	for _, tc := range []struct {
+		name    string
+		content []any
+		task    string
+		video   bool
+		cents   int
+	}{
+		{"text", []any{text}, "text_to_audio", false, 100},
+		{"audio reference", []any{text, media("audio_url", "reference_audio")}, "reference_to_audio", false, 100},
+		{"image reference", []any{text, media("image_url", "reference_image")}, "reference_to_audio", false, 100},
+		{"video reference", []any{text, ref}, "reference_to_audio", true, 600},
+		{"video and audio references", []any{text, media("audio_url", "reference_audio"), ref}, "reference_to_audio", true, 600},
+		{"dub", []any{media("video_url", "dubbing_video")}, "dub_video", false, 400},
+		{"separate", []any{text, media("audio_url", "separate_audio")}, "separate_audio", false, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := map[string]any{"content": tc.content, "has_reference_video": !tc.video}
+			if tc.task == "dub_video" {
+				body["dubbing_config"] = map[string]any{"target_language": "zh"}
+			}
+			ctx := map[string]any{"model": "doubao-seed-audio-1.5", "action": tc.task, "requestBody": body}
+			v, err := plugin.Engine.Call(t.Context(), "extractUsage", ctx)
+			require.NoError(t, err)
+			reserved := seedanceObject(t, v)
+			require.Equal(t, tc.video, reserved["has_reference_video"])
+			require.Equal(t, tc.task, reserved["audio_task"])
+			v, err = plugin.Engine.Call(t.Context(), "extractUsageOnComplete", ctx, nil, map[string]any{"usage": map[string]any{"duration_ms": 60000, "final_duration_ms": 30000}})
+			require.NoError(t, err)
+			snap := &billingexpr.BillingSnapshot{ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), ExprVersion: 1, TaskUsageBilling: true, UsageFacts: reserved, GroupRatio: 1, QuotaPerUnit: 720}
+			charge, _, err := service.EvaluateTaskCompletionUsage(snap, seedanceObject(t, v))
+			require.NoError(t, err)
+			require.Equal(t, tc.cents, charge.ActualQuotaAfterGroup)
+		})
+	}
+}

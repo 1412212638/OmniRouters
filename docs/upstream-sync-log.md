@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-03 - Distinguish SeedAudio reference video pricing
+
+- Matched the Ark model-pricing table to validated request roles. Doubao 1.7.1 reports `has_reference_video` for audio generation with video input, preserving all previous task enum values, seconds, settlement and operator prices. Added a video example to the model usage profile.
+- Verified the four per-minute tariffs through the real expression settlement path with seven input combinations, including mixed media, false client-provided classifications and distinct final versus billable durations. `go test ./plugins -run '^TestSeedAudio' -count=1` passed. No live generation or pricing changes. Source commit titled `Distinguish SeedAudio reference video pricing` for `origin/main`.
+
 ## 2026-12-03 - Add synchronous SeedAudio 1.5 generation to the Doubao plugin
 
 - Local feature in the Doubao 1.7.0 plugin, Ark route aliases, scoped relay CORS and the default model catalog. Both public paths accept the same four audio task types. The public alias resolves to the official dated model and the synchronous result retains the requested audio tracks, subtitles and video links. Published model samples use the audio payload.

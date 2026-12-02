@@ -167,3 +167,5 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 2026-12-03 核对。豆包任务插件 1.7.0 为 `doubao-seed-audio-1.5` 和方舟版本 `doubao-seed-audio-1-5-261128` 提供同步音频生成。`POST /api/v3/contents/generations` 和加 `/doubao` 前缀的地址共用同一处理流程。方舟返回的 `usage.duration_ms` 除以 1000 得到任务定价字段 `audio_seconds`，保留小数；`audio_task` 可区分生成、参考生成、分轨和翻配。无指定输出时长时按任务上限预扣，普通任务 360 秒、分轨合计 2160 秒，收到有效用量后结算。实际销售单价由站点配置。已验证模拟上游和本地路由，线上权限、价格和真实生成仍待部署验证。
 
 来源：[方舟音频 API](https://docs.volcengine.com/docs/zh/ark/generate-audio-api.md)、[方舟模型清单](https://docs.volcengine.com/docs/zh/ark/model-list.md)、[豆包插件](../../plugins/tasks/doubao/plugin.js)、[计费回归](../../plugins/seed_audio_test.go)。
+
+2026-12-03 按[方舟模型定价](https://docs.volcengine.com/docs/zh/ark/model-pricing.md)核对 SeedAudio。1.7.1 从已校验的参考视频素材派生布尔字段 `has_reference_video`，保持既有 `audio_task` 取值。参考生音频含视频为 6 元/分钟，无视频及文生音频为 1 元/分钟，视频翻配为 4 元/分钟，分轨为 0.35 元/分钟。最终时长结算沿用预扣时的素材分类。汇率和销售倍率由各站点确定。见[四档表达式回归](../../plugins/seed_audio_test.go)，未修改生产价格。
