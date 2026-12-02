@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -138,15 +139,16 @@ export function PhoneAuthForm({
     )
     const id = old ? 'sms-old-code' : 'sms-code'
     return (
-      <div className='space-y-2'>
+      <div className='flex flex-col gap-2'>
         <Label htmlFor={id}>
           {old
             ? t('Code sent to {{phone}}', { phone: maskedPhone })
             : t('SMS verification code')}
         </Label>
-        <div className='flex gap-2'>
+        <div className='grid grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2'>
           <Input
             id={id}
+            placeholder={t('Enter verification code')}
             inputMode='numeric'
             maxLength={6}
             pattern='[0-9]{6}'
@@ -160,6 +162,7 @@ export function PhoneAuthForm({
           <Button
             type='button'
             variant='outline'
+            className='h-auto px-3'
             disabled={busy || seconds > 0}
             onClick={() => void send(old)}
           >
@@ -172,20 +175,22 @@ export function PhoneAuthForm({
     )
   }
   return (
-    <div className='space-y-3'>
-      <Button
-        type='button'
-        variant='outline'
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t(open ? 'Back' : title)}
-        {maskedPhone ? ` · ${maskedPhone}` : ''}
-      </Button>
+    <div className='flex flex-col gap-3'>
+      {purpose !== 'login' && (
+        <Button
+          type='button'
+          variant='outline'
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t(open ? 'Back' : title)}
+          {maskedPhone ? ` · ${maskedPhone}` : ''}
+        </Button>
+      )}
       {!open && children}
-      {open && (
-        <form className='space-y-4' onSubmit={submit}>
-          <div className='space-y-2'>
+      {(purpose === 'login' || open) && (
+        <form className='grid min-w-0 gap-4' onSubmit={submit}>
+          <div className='flex flex-col gap-2'>
             <Label htmlFor='sms-phone'>
               {t(changing ? 'New mobile number (+86)' : 'Mobile number (+86)')}
             </Label>
@@ -207,17 +212,8 @@ export function PhoneAuthForm({
           </div>
           {changing && codeField(true)}
           {!byPassword && codeField(false)}
-          {purpose === 'login' && status?.password_login_enabled !== false && (
-            <Button
-              variant='link'
-              type='button'
-              onClick={() => setByPassword((v) => !v)}
-            >
-              {t(byPassword ? 'Sign in with SMS' : 'Use password instead')}
-            </Button>
-          )}
           {(purpose === 'reset' || purpose === 'register' || byPassword) && (
-            <div className='space-y-2'>
+            <div className='flex flex-col gap-2'>
               <Label htmlFor='sms-password'>
                 {t(byPassword ? 'Password' : 'New password')}
               </Label>
@@ -233,7 +229,7 @@ export function PhoneAuthForm({
             </div>
           )}
           {purpose === 'register' && (
-            <div className='space-y-2'>
+            <div className='flex flex-col gap-2'>
               <Label htmlFor='sms-aff'>{t('Invitation code (optional)')}</Label>
               <Input
                 id='sms-aff'
@@ -249,9 +245,20 @@ export function PhoneAuthForm({
               onExpire={() => bot.setTurnstileToken('')}
             />
           )}
-          <Button type='submit' disabled={busy}>
-            {t(byPassword ? 'Sign in' : title)}
+          <Button type='submit' className='mt-2 w-full' disabled={busy}>
+            {purpose === 'login' && <LogIn data-icon='inline-start' />}
+            {t(purpose === 'login' ? 'Sign in' : title)}
           </Button>
+          {purpose === 'login' && status?.password_login_enabled !== false && (
+            <Button
+              variant='link'
+              type='button'
+              className='justify-self-center'
+              onClick={() => setByPassword((v) => !v)}
+            >
+              {t(byPassword ? 'Sign in with SMS' : 'Use password instead')}
+            </Button>
+          )}
         </form>
       )}
     </div>

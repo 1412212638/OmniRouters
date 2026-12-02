@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { Loader2, LogIn, Mail, KeyRound } from 'lucide-react'
+import { Loader2, LogIn, Mail, KeyRound, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { login, wechatLoginByCode } from '@/features/auth/api'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { PhoneAuthForm } from '@/features/auth/components/phone-auth-form'
 import { WeChatOfficialLoginView } from '@/features/auth/components/wechat-official-login-view'
 import { loginFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
@@ -111,6 +112,9 @@ export function UserAuthForm({
     )
   }, [status])
 
+  if (loginMode === 'phone') {
+    return <PhoneAuthForm purpose='login' redirectTo={redirectTo} />
+  }
   if (loginMode === 'wechat') {
     return (
       <WeChatOfficialLoginView
@@ -274,6 +278,19 @@ export function UserAuthForm({
           />
         )}
 
+        {loginMode === 'options' &&
+          status?.sms_auth_enabled &&
+          !isWeChatDialogOpen && (
+            <Button
+              type='button'
+              variant='outline'
+              className='h-11 w-full justify-center gap-2 rounded-lg'
+              onClick={() => onLoginModeChange?.('phone')}
+            >
+              <Smartphone data-icon='inline-start' />
+              {t('Sign in with SMS')}
+            </Button>
+          )}
         {passwordLoginEnabled && (
           <div className='contents'>
             {!emailLoginExpanded ? (
@@ -295,11 +312,7 @@ export function UserAuthForm({
                       <FormLabel>{t('Username or Email')}</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder={t(
-                            status?.sms_auth_enabled
-                              ? 'Username, email or mobile number'
-                              : 'Enter your username or email'
-                          )}
+                          placeholder={t('Enter your username or email')}
                           {...field}
                         />
                       </FormControl>

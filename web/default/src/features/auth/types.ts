@@ -234,8 +234,10 @@ export interface CustomOAuthProviderInfo {
 // Form Props
 // ============================================================================
 
+export type LoginMode = 'options' | 'email' | 'wechat' | 'phone'
+
 export interface AuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
-  loginMode?: 'options' | 'email' | 'wechat'
-  onLoginModeChange?: (mode: 'options' | 'email' | 'wechat') => void
+  loginMode?: LoginMode
+  onLoginModeChange?: (mode: LoginMode) => void
 }

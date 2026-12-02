@@ -7,8 +7,8 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { AuthLayout } from '../auth-layout'
-import { PhoneAuthForm } from '../components/phone-auth-form'
 import { TermsFooter } from '../components/terms-footer'
+import type { LoginMode } from '../types'
 import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
@@ -16,17 +16,15 @@ export function SignIn() {
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
   const { status } = useStatus()
   const { systemName } = useSystemConfig()
-  const [loginMode, setLoginMode] = useState<'options' | 'email' | 'wechat'>(
-    'options'
-  )
+  const [selectedMode, setLoginMode] = useState<LoginMode>('options')
+  const loginMode =
+    selectedMode === 'phone' && !status?.sms_auth_enabled
+      ? 'options'
+      : selectedMode
 
-  const standardForm = (
-    <UserAuthForm
-      redirectTo={redirect}
-      loginMode={loginMode}
-      onLoginModeChange={setLoginMode}
-    />
-  )
+  let title = t('Welcome to {{name}}', { name: systemName })
+  if (loginMode === 'phone') title = t('Mobile sign-in')
+  if (loginMode === 'wechat') title = t('Official WeChat login')
 
   return (
     <AuthLayout variant='sign-in'>
@@ -43,9 +41,7 @@ export function SignIn() {
             </button>
           )}
           <h2 className='auth-sign-in-title text-center text-2xl font-semibold tracking-tight'>
-            {loginMode === 'wechat'
-              ? t('Official WeChat login')
-              : t('Welcome to {{name}}', { name: systemName })}
+            {title}
           </h2>
           {loginMode === 'email' &&
             !status?.self_use_mode_enabled &&
@@ -63,13 +59,11 @@ export function SignIn() {
             )}
         </div>
 
-        {status?.sms_auth_enabled ? (
-          <PhoneAuthForm purpose='login' redirectTo={redirect}>
-            {standardForm}
-          </PhoneAuthForm>
-        ) : (
-          standardForm
-        )}
+        <UserAuthForm
+          redirectTo={redirect}
+          loginMode={loginMode}
+          onLoginModeChange={setLoginMode}
+        />
 
         <TermsFooter
           variant='sign-in'

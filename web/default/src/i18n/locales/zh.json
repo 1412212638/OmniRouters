@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Mobile sign-in": "手机号登录",
     "Register with mobile number": "手机号注册",
     "Sign in with SMS": "短信验证码登录",
     "Reset password by SMS": "通过短信重置密码",

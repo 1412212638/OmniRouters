@@ -1,5 +1,6 @@
 {
   "translation": {
+    "Mobile sign-in": "Вход по номеру телефона",
     "Register with mobile number": "Регистрация по телефону",
     "Sign in with SMS": "Войти по SMS",
     "Reset password by SMS": "Сбросить пароль по SMS",

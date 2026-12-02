@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-02 - Integrate SMS with the default sign-in method chooser
+
+- Local UI fix following reports of the SMS button above the email and WeChat screens. The default sign-in page now owns the mobile mode alongside email and official WeChat. All three entries use the same button dimensions. The mobile screen uses the shared back navigation, a full-width submit button and a separate password switch.
+- Kept SMS delivery, API contracts, second-factor redirects and existing account actions. Tested the default frontend in Chromium at 320, 375 and 1440 pixels with local API fixtures. Checked entry visibility, return navigation, SMS disabled, password switching and button alignment. Frontend type checking, production bundling, scoped lint and all 37 UI tests passed. External SMS and WeChat services were simulated.
+- Publication pending.
+
 ## 2026-12-02 - Store Tencent Cloud SMS credentials in system settings
 
 - Follow-up to the SMS account feature. Administrators can enter Tencent Cloud SecretId and SecretKey in Authentication > Tencent Cloud SMS. The pair is encrypted with the site's stable secret or a shared credential seed and stored in shared options, synchronized by the existing option polling. Blank fields preserve the stored pair, while legacy environment variables remain a fallback.

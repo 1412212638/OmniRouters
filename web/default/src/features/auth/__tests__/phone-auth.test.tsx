@@ -59,10 +59,9 @@ it("continues SMS login at the second factor with the original destination", asy
     data: { success: true, data: { require_2fa: true } },
   });
   render(<PhoneAuthForm purpose="login" redirectTo="/console" />);
-  fireEvent.click(screen.getByRole("button", { name: "Sign in with SMS" }));
   enter("Mobile number (+86)", "13800000002");
   enter("SMS verification code", "123456");
-  fireEvent.click(screen.getByRole("button", { name: "Sign in with SMS" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() => expect(redirectTo2FA).toHaveBeenCalledWith("/console"));
 });
 
