@@ -6,7 +6,7 @@
 
 来源：[验证码与限额](../../model/phone_auth.go)、[账号流程](../../controller/phone_auth.go)、[腾讯云发送器](../../service/tencent_sms.go)、[后台配置](../../web/default/src/features/system-settings/auth/sms-section.tsx)。
 
-2026-12-02 补充。腾讯云 SecretId 和 SecretKey 可直接在后台保存，使用站点已有稳定密钥加密后写入共享选项，各节点通过现有选项同步读取。后台只返回是否已配置，空白凭据字段保留原值。环境变量仍可作为旧部署兼容回退。未配置稳定站点密钥的极旧部署不能可靠跨重启解密后台凭据，应先配置 CRYPTO_SECRET 或固定的 SESSION_SECRET。
+2026-12-02 补充。腾讯云 SecretId 和 SecretKey 可直接在后台保存，使用站点密钥或共享凭据种子加密后写入共享选项，各节点通过现有选项同步读取。后台只返回是否已配置，空白凭据字段保留原值。环境变量仍可作为旧部署兼容回退。
 
 来源：[凭据保存](../../model/sms_settings.go)、[加密与解析](../../common/sms_credentials.go)、[系统设置接口](../../controller/option.go)。
 

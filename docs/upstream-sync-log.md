@@ -2,7 +2,7 @@
 
 ## 2026-12-02 - Store Tencent Cloud SMS credentials in system settings
 
-- Follow-up to the SMS account feature. Administrators can enter Tencent Cloud SecretId and SecretKey in Authentication > Tencent Cloud SMS. The pair is encrypted with the site's existing stable secret and stored in shared options, synchronized by the existing option polling. Blank fields preserve the stored pair, while legacy environment variables remain a fallback.
+- Follow-up to the SMS account feature. Administrators can enter Tencent Cloud SecretId and SecretKey in Authentication > Tencent Cloud SMS. The pair is encrypted with the site's stable secret or a shared credential seed and stored in shared options, synchronized by the existing option polling. Blank fields preserve the stored pair, while legacy environment variables remain a fallback.
 - The settings API never returns credentials. A configured marker is returned instead. Existing SMS templates, registration, login, recovery, binding, rate limits and auth-version invalidation are preserved.
 - Verified SQLite controller regressions without environment credentials, credential encryption and reload, scoped Go tests, default frontend type checking, production build, scoped Oxlint and 37 UI tests. Live Tencent delivery, MySQL, PostgreSQL and multi-node production polling remain untested.
 - Published in `780e7d2b0` on `origin/main`.
