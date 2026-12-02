@@ -34,6 +34,7 @@ const AUTH_SECTIONS = [
       <SMSSection
         key={settings.TencentSMSConfig}
         raw={settings.TencentSMSConfig}
+        configured={settings.TencentSMSCredentialsConfigured}
       />
     ),
   },

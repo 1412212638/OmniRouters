@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -15,7 +14,7 @@ import (
 )
 
 func SendTencentSMS(ctx context.Context, s common.SMSSettings, p model.PhoneProof) error {
-	creds := tc.NewTokenCredential(os.Getenv("TENCENTCLOUD_SECRET_ID"), os.Getenv("TENCENTCLOUD_SECRET_KEY"), os.Getenv("TENCENTCLOUD_SESSION_TOKEN"))
+	creds := tc.NewTokenCredential(s.Credentials.ID, s.Credentials.Key, s.Credentials.Token)
 	client, err := sms.NewClient(creds, s.Region, profile.NewClientProfile())
 	if err != nil {
 		return err

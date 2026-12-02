@@ -165,3 +165,76 @@ func TestPhoneAccountLifecycle(t *testing.T) {
 	_, err = model.IssuePhoneProof(p, "fixture-ip", 1)
 	require.ErrorIs(t, err, model.ErrPhoneLimit)
 }
+
+func TestPhoneSettingsWithoutEnvironment(t *testing.T) {
+	for _, name := range []string{"TENCENTCLOUD_SECRET_ID", "TENCENTCLOUD_SECRET_KEY", "TENCENTCLOUD_SESSION_TOKEN", "CRYPTO_SECRET", "SESSION_SECRET"} {
+		t.Setenv(name, "")
+	}
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	conn, err := db.DB()
+	require.NoError(t, err)
+	conn.SetMaxOpenConns(1)
+	defer conn.Close()
+	priorDB, priorLogDB, priorOptions, priorCrypto := model.DB, model.LOG_DB, common.OptionMap, common.CryptoSecret
+	priorRedis := common.RedisEnabled
+	common.RedisEnabled = false
+	defer func() { common.RedisEnabled = priorRedis }()
+	defer func() {
+		model.DB, model.LOG_DB, common.OptionMap, common.CryptoSecret = priorDB, priorLogDB, priorOptions, priorCrypto
+	}()
+	model.DB, model.LOG_DB, common.OptionMap = db, db, map[string]string{}
+	require.NoError(t, db.AutoMigrate(&model.Option{}, &model.AuditLog{}, &model.User{}, &model.Log{}))
+	actor := model.User{Username: "sms-admin", Role: common.RoleRootUser}
+	require.NoError(t, db.Create(&actor).Error)
+	cfg := common.SMSSettings{Enabled: true, AppID: "123", Sign: "test", Region: "ap-guangzhou", DailyLimit: 50, Templates: map[string]string{"login": "1", "register": "2", "reset": "3", "old": "4", "bind": "5"}}
+	raw, err := common.Marshal(cfg)
+	require.NoError(t, err)
+	request := func(id, key string, ok bool) {
+		req := OptionUpdateRequest{Key: common.SMSOption, Value: string(raw), SMSSecretID: id, SMSSecretKey: key}
+		payload, err := common.Marshal(req)
+		require.NoError(t, err)
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest("PUT", "/api/option/", bytes.NewReader(payload))
+		c.Set("id", actor.Id)
+		UpdateOption(c)
+		var result struct{ Success bool }
+		require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &result))
+		require.Equal(t, ok, result.Success)
+	}
+	request("", "", false)
+	request("partial", "", false)
+	request("fixture-private-id", "fixture-private-key", true)
+	require.True(t, common.SMSSettingsReady(common.OptionMap[common.SMSOption]))
+	settings := common.CurrentSMSSettings()
+	require.Equal(t, "fixture-private-key", settings.Credentials.Key)
+	require.Equal(t, "fixture-private-id", settings.Credentials.ID)
+	proofDigest := common.SMSProofHMAC("example code")
+	common.CryptoSecret = "different-process-random-secret"
+	common.OptionMap = map[string]string{}
+	// Fresh-process option initialization reloads only shared persisted data.
+	model.InitOptionMap()
+	require.Equal(t, proofDigest, common.SMSProofHMAC("example code"))
+	require.Equal(t, settings.Credentials, common.CurrentSMSSettings().Credentials)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest("GET", "/api/option/", nil)
+	GetOptions(c)
+	for _, hidden := range []string{"fixture-private", common.SMSKeyOption, common.SMSCredentialOption, common.OptionMap[common.SMSKeyOption], common.OptionMap[common.SMSCredentialOption]} {
+		require.NotContains(t, rec.Body.String(), hidden)
+	}
+	require.Contains(t, rec.Body.String(), common.SMSConfiguredOption)
+	request("rotated-id", "rotated-key", true)
+	cfg.Enabled = false
+	raw, err = common.Marshal(cfg)
+	require.NoError(t, err)
+	request("", "", true)
+	require.False(t, common.CurrentSMSSettings().Enabled)
+	require.Equal(t, "rotated-key", common.CurrentSMSSettings().Credentials.Key)
+	cfg.Enabled = true
+	raw, err = common.Marshal(cfg)
+	require.NoError(t, err)
+	request("", "", true)
+	require.True(t, common.SMSConfigured(common.CurrentSMSSettings()))
+}

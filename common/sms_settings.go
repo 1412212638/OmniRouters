@@ -2,7 +2,6 @@ package common
 
 import (
 	"errors"
-	"os"
 	"regexp"
 	"strings"
 )
@@ -10,12 +9,13 @@ import (
 const SMSOption = "TencentSMSConfig"
 
 type SMSSettings struct {
-	Enabled    bool              `json:"enabled"`
-	AppID      string            `json:"app_id"`
-	Region     string            `json:"region"`
-	Sign       string            `json:"sign"`
-	Templates  map[string]string `json:"templates"`
-	DailyLimit int               `json:"daily_limit"`
+	Credentials SMSCredentials    `json:"-"`
+	Enabled     bool              `json:"enabled"`
+	AppID       string            `json:"app_id"`
+	Region      string            `json:"region"`
+	Sign        string            `json:"sign"`
+	Templates   map[string]string `json:"templates"`
+	DailyLimit  int               `json:"daily_limit"`
 }
 
 var smsID = regexp.MustCompile("^[0-9]{1,20}$")
@@ -42,18 +42,27 @@ func ParseSMSSettings(raw string) (SMSSettings, error) {
 	return s, nil
 }
 func SMSConfigured(s SMSSettings) bool {
-	return s.Enabled && os.Getenv("TENCENTCLOUD_SECRET_ID") != "" && os.Getenv("TENCENTCLOUD_SECRET_KEY") != ""
+	return s.Enabled && s.Credentials.ID != "" && s.Credentials.Key != ""
 }
 func SMSSettingsReady(raw string) bool {
 	s, err := ParseSMSSettings(raw)
+	if err != nil || !s.Enabled {
+		return false
+	}
+	OptionMapRWMutex.RLock()
+	sealed, seed := OptionMap[SMSCredentialOption], OptionMap[SMSKeyOption]
+	OptionMapRWMutex.RUnlock()
+	s.Credentials, err = ResolveSMSCredentials(sealed, seed)
 	return err == nil && SMSConfigured(s)
 }
 func CurrentSMSSettings() SMSSettings {
 	OptionMapRWMutex.RLock()
-	defer OptionMapRWMutex.RUnlock()
-	s, err := ParseSMSSettings(OptionMap[SMSOption])
+	raw, sealed, seed := OptionMap[SMSOption], OptionMap[SMSCredentialOption], OptionMap[SMSKeyOption]
+	OptionMapRWMutex.RUnlock()
+	s, err := ParseSMSSettings(raw)
 	if err != nil {
 		return SMSSettings{}
 	}
+	s.Credentials, _ = ResolveSMSCredentials(sealed, seed)
 	return s
 }

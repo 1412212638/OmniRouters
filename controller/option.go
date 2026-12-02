@@ -127,7 +127,7 @@ func GetOptions(c *gin.Context) {
 	optionValues := make(map[string]string)
 	common.OptionMapRWMutex.Lock()
 	for k, v := range common.OptionMap {
-		if k == "ResendKeyConfigured" || k == service.RealNamePersonalConfiguredOption || k == service.RealNameEnterpriseConfiguredOption {
+		if k == common.SMSConfiguredOption || k == "ResendKeyConfigured" || k == service.RealNamePersonalConfiguredOption || k == service.RealNameEnterpriseConfiguredOption {
 			continue
 		}
 		value := common.Interface2String(v)
@@ -146,9 +146,12 @@ func GetOptions(c *gin.Context) {
 		}
 	}
 	resendConfigured := strings.TrimSpace(common.Interface2String(common.OptionMap["ResendApiKey"])) != ""
+	smsSealed, smsSeed := common.OptionMap[common.SMSCredentialOption], common.OptionMap[common.SMSKeyOption]
 	personalAppCodeConfigured := strings.TrimSpace(common.Interface2String(common.OptionMap[service.RealNamePersonalAppCodeOption])) != ""
 	enterpriseAppCodeConfigured := strings.TrimSpace(common.Interface2String(common.OptionMap[service.RealNameEnterpriseAppCodeOption])) != ""
 	common.OptionMapRWMutex.Unlock()
+	smsCredentials, _ := common.ResolveSMSCredentials(smsSealed, smsSeed)
+	options = append(options, &model.Option{Key: common.SMSConfiguredOption, Value: strconv.FormatBool(smsCredentials.ID != "" && smsCredentials.Key != "")})
 	options = append(options, &model.Option{Key: "ResendKeyConfigured", Value: strconv.FormatBool(resendConfigured)})
 	options = append(options,
 		&model.Option{Key: service.RealNamePersonalConfiguredOption, Value: strconv.FormatBool(personalAppCodeConfigured)},
@@ -182,8 +185,10 @@ func GetOptions(c *gin.Context) {
 }
 
 type OptionUpdateRequest struct {
-	Key   string `json:"key"`
-	Value any    `json:"value"`
+	SMSSecretID  string `json:"sms_secret_id"`
+	SMSSecretKey string `json:"sms_secret_key"`
+	Key          string `json:"key"`
+	Value        any    `json:"value"`
 }
 
 func UpdateOption(c *gin.Context) {
@@ -212,16 +217,9 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
-	case common.SMSOption:
-		cfg, err := common.ParseSMSSettings(fmt.Sprint(option.Value))
-		if err != nil {
-			common.ApiError(c, err)
-			return
-		}
-		if cfg.Enabled && !common.SMSConfigured(cfg) {
-			common.ApiError(c, fmt.Errorf("请先在服务端配置腾讯云短信凭据"))
-			return
-		}
+	case common.SMSConfiguredOption, common.SMSCredentialOption, common.SMSKeyOption:
+		common.ApiError(c, fmt.Errorf("请通过腾讯云短信设置更新凭据"))
+		return
 	case service.RealNameEnabledOption:
 		if option.Value == "false" && service.GetRealNameConfig().Required {
 			c.JSON(http.StatusOK, gin.H{"success": false, "message": "请先关闭强制实名认证服务访问开关"})
@@ -597,7 +595,11 @@ func UpdateOption(c *gin.Context) {
 			return
 		}
 	}
-	err = model.UpdateOption(option.Key, option.Value.(string))
+	if option.Key == common.SMSOption {
+		err = model.SaveSMSSettings(option.Value.(string), option.SMSSecretID, option.SMSSecretKey)
+	} else {
+		err = model.UpdateOption(option.Key, option.Value.(string))
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return

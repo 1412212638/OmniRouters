@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-02 - Store Tencent Cloud SMS credentials in system settings
+
+- Follow-up to the SMS account feature. Administrators can enter Tencent Cloud SecretId and SecretKey in Authentication > Tencent Cloud SMS. The pair is encrypted with the site's existing stable secret and stored in shared options, synchronized by the existing option polling. Blank fields preserve the stored pair, while legacy environment variables remain a fallback.
+- The settings API never returns credentials. A configured marker is returned instead. Existing SMS templates, registration, login, recovery, binding, rate limits and auth-version invalidation are preserved.
+- Verified SQLite controller regressions without environment credentials, credential encryption and reload, scoped Go tests, default frontend type checking, production build, scoped Oxlint and 37 UI tests. Live Tencent delivery, MySQL, PostgreSQL and multi-node production polling remain untested.
+- Publication pending.
+
 ## 2026-12-02 - Add Tencent Cloud SMS account access
 
 - Local account feature across the Go user model, migrations, auth handlers, SDK sender, settings and default frontend. Mainland mobile numbers support registration, code login, password recovery, first binding and verified replacement. A replacement requires codes for both numbers. Existing registration rewards, password and email accounts, numeric usernames, and second-factor checks remain supported.

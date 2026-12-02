@@ -90,6 +90,15 @@ it("preserves the other four configured templates when editing the login templat
       ...templates,
       login: "202",
     });
+    expect(option.sms_secret_key).toBeUndefined();
+    enter("SecretId", "fixture-id");
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    enter("SecretKey", "fixture-key");
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    const [withCredentials] = mutate.mock.calls[1];
+    expect(withCredentials.sms_secret_id).toBe("fixture-id");
+    expect(withCredentials.sms_secret_key).toBe("fixture-key");
+    expect(withCredentials.value).not.toContain("fixture-");
   } finally {
     page.unmount();
     actions.remove();

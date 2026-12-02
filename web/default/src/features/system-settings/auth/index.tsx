@@ -17,6 +17,7 @@ const defaultAuthSettings: AuthSettings = {
   'real_name_verification.enterprise_app_code': '',
   'real_name_verification.enterprise_app_code_configured': false,
   TencentSMSConfig: '',
+  TencentSMSCredentialsConfigured: false,
   PasswordLoginEnabled: true,
   PasswordRegisterEnabled: true,
   EmailVerificationEnabled: false,

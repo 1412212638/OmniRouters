@@ -46,12 +46,12 @@ type SMSVerification struct {
 type PhoneProof struct{ Purpose, Phone, Scope, Code string }
 
 func (p PhoneProof) slot() string {
-	return common.GenerateHMAC("sms/code/" + p.Purpose + "/" + p.Phone + "/" + p.Scope)
+	return common.SMSProofHMAC("sms/code/" + p.Purpose + "/" + p.Phone + "/" + p.Scope)
 }
-func (p PhoneProof) digest() string { return common.GenerateHMAC(p.slot() + "/" + p.Code) }
+func (p PhoneProof) digest() string { return common.SMSProofHMAC(p.slot() + "/" + p.Code) }
 
 func takeSMSBudget(tx *gorm.DB, key string, max int, expires int64) error {
-	slot := common.GenerateHMAC("sms/limit/" + key)
+	slot := common.SMSProofHMAC("sms/limit/" + key)
 	row := SMSVerification{Slot: slot, ExpiresAt: expires}
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
 		return err

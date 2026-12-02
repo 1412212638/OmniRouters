@@ -12,6 +12,8 @@ export type SystemOptionsResponse = {
 }
 
 export type UpdateOptionRequest = {
+  sms_secret_id?: string
+  sms_secret_key?: string
   key: string
   value: string | boolean | number
 }
@@ -155,6 +157,7 @@ export type SiteSettings = {
 
 export type AuthSettings = {
   TencentSMSConfig: string
+  TencentSMSCredentialsConfigured: boolean
   'two_fa.enrollment_enabled': boolean
   'real_name_verification.enabled': boolean
   'real_name_verification.enforcement_enabled': boolean
