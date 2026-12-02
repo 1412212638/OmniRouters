@@ -51,6 +51,7 @@ export function PhoneAuthForm({
   const [until, setUntil] = useState({ new: 0, old: 0 })
   const [now, setNow] = useState(Date.now)
   const privateForm = purpose === 'bind'
+  const expandable = purpose === 'register' || purpose === 'reset'
   const changing = privateForm && !!maskedPhone
   const title = changing ? 'Change mobile number' : actions[purpose]
   const base = privateForm ? '/api/user/phone/' : '/api/user/sms/'
@@ -176,7 +177,7 @@ export function PhoneAuthForm({
   }
   return (
     <div className='flex flex-col gap-3'>
-      {purpose !== 'login' && (
+      {expandable && (
         <Button
           type='button'
           variant='outline'
@@ -184,11 +185,10 @@ export function PhoneAuthForm({
           onClick={() => setOpen(!open)}
         >
           {t(open ? 'Back' : title)}
-          {maskedPhone ? ` · ${maskedPhone}` : ''}
         </Button>
       )}
       {!open && children}
-      {(purpose === 'login' || open) && (
+      {(!expandable || open) && (
         <form className='grid min-w-0 gap-4' onSubmit={submit}>
           <div className='flex flex-col gap-2'>
             <Label htmlFor='sms-phone'>

@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-02 - Align mobile binding with the profile account cards
+
+- Local default frontend fix. The profile displays the mobile number next to email in the shared account binding grid. Its Bind or Change action opens the verification form directly in a profile dialog. Added the mobile card label in all seven locales.
+- Preserved the SMS feature switch, masked number display, independent old and new verification codes, and existing sign-in flow after binding.
+- Default frontend type checking, production build, scoped lint and all 38 UI tests passed. Binding tests used mocked APIs without sending SMS.
+- Source commit titled `Align profile mobile binding with account cards` for `origin/main`.
+
 ## 2026-12-02 - Integrate SMS with the default sign-in method chooser
 
 - Local UI fix following reports of the SMS button above the email and WeChat screens. The default sign-in page now owns the mobile mode alongside email and official WeChat. All three entries use the same button dimensions. The mobile screen uses the shared back navigation, a full-width submit button and a separate password switch.

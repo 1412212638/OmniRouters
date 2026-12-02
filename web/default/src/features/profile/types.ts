@@ -151,6 +151,7 @@ export interface BindingItem {
   icon: React.ElementType
   value?: string
   isBound: boolean
+  canChange?: boolean
   isEnabled: boolean
   onBind: () => void
 }

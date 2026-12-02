@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { SMSSection } from "@/features/system-settings/auth/sms-section";
 import { SettingsPageProvider } from "@/features/system-settings/components/settings-page-context";
 
 import { PhoneAuthForm } from "../components/phone-auth-form";
+import { AccountBindingsTab } from "@/features/profile/components/tabs/account-bindings-tab";
+import type { UserProfile } from "@/features/profile/types";
 
 const { post, mutate, redirectTo2FA } = vi.hoisted(() => ({
   post: vi.fn(),
@@ -15,7 +17,8 @@ vi.mock("@/lib/api", () => ({
   api: { post },
   setDashboardAccessToken: vi.fn(),
 }));
-vi.mock("@/hooks/use-status", () => ({ useStatus: () => ({ status: {} }) }));
+const status = vi.hoisted(() => ({ sms_auth_enabled: true }));
+vi.mock("@/hooks/use-status", () => ({ useStatus: () => ({ status }) }));
 vi.mock("../hooks/use-auth-redirect", () => ({
   useAuthRedirect: () => ({ redirectTo2FA }),
 }));
@@ -31,12 +34,54 @@ function enter(label: string | RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  status.sms_auth_enabled = true;
+});
+
+function renderBindings(masked_phone?: string) {
+  const profile: UserProfile = {
+    id: 1,
+    username: "test",
+    display_name: "Test",
+    role: 1,
+    group: "default",
+    quota: 0,
+    used_quota: 0,
+    request_count: 0,
+    status: 1,
+    created_time: 0,
+    aff_count: 0,
+    aff_quota: 0,
+    aff_history_quota: 0,
+    masked_phone,
+  };
+  return render(<AccountBindingsTab profile={profile} onUpdate={vi.fn()} />);
+}
+
+it("opens first binding from the mobile card and hides it when SMS is disabled", async () => {
+  const page = renderBindings();
+  const card = within(screen.getByRole("group", { name: "Mobile number" }));
+  expect(card.getByText("Not bound")).toBeVisible();
+  expect(screen.queryByLabelText("SMS verification code")).toBeNull();
+  fireEvent.click(card.getByRole("button", { name: "Bind" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Bind mobile number" }));
+  expect(dialog.getByLabelText("SMS verification code")).toBeVisible();
+  expect(dialog.queryByLabelText(/Code sent to/)).toBeNull();
+  page.unmount();
+  status.sms_auth_enabled = false;
+  renderBindings();
+  expect(screen.queryByRole("group", { name: "Mobile number" })).toBeNull();
+  expect(screen.getByRole("group", { name: "Email" })).toBeVisible();
+});
 
 it("submits distinct old and new phone proofs when changing the binding", async () => {
   post.mockResolvedValue({ data: { success: false, message: "fixture" } });
-  render(<PhoneAuthForm purpose="bind" maskedPhone="138****0000" />);
-  fireEvent.click(screen.getByRole("button", { name: /Change mobile number/ }));
+  renderBindings("138****0000");
+  const card = within(screen.getByRole("group", { name: "Mobile number" }));
+  expect(card.getByText("138****0000")).toBeVisible();
+  fireEvent.click(card.getByRole("button", { name: "Change" }));
+  await screen.findByRole("dialog", { name: "Change mobile number" });
   enter("New mobile number (+86)", "13800000001");
   enter(/Code sent to/, "111111");
   enter("SMS verification code", "222222");

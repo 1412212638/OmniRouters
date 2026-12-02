@@ -1,4 +1,4 @@
-import { Mail, Shield, Link2, Unlink } from 'lucide-react'
+import { Mail, Shield, Link2, Smartphone, Unlink } from 'lucide-react'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SiGithub, SiWechat, SiLinux } from 'react-icons/si'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { IconDiscord, IconTelegram } from '@/assets/brand-icons'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { OAuthProviderIcon } from '@/features/auth/components/oauth-provider-icon'
@@ -39,7 +40,7 @@ interface AccountBindingsTabProps {
   onUpdate: () => void
 }
 
-type DialogKey = 'email' | 'wechat' | 'telegram'
+type DialogKey = 'email' | 'phone' | 'wechat' | 'telegram'
 
 export function AccountBindingsTab({
   profile,
@@ -132,7 +133,7 @@ export function AccountBindingsTab({
   }, [onUpdate])
 
   const getBindingActionLabel = (binding: BindingItem) => {
-    if (binding.isBound && binding.id === 'email') return t('Change')
+    if (binding.isBound && binding.canChange) return t('Change')
     if (binding.isBound) return t('Bound')
     return t('Bind')
   }
@@ -149,7 +150,18 @@ export function AccountBindingsTab({
         value: profile.email,
         isBound: Boolean(profile.email),
         isEnabled: true,
+        canChange: true,
         onBind: () => dialogs.open('email'),
+      },
+      {
+        id: 'phone',
+        label: t('Mobile number'),
+        icon: Smartphone,
+        value: profile.masked_phone,
+        isBound: Boolean(profile.masked_phone),
+        isEnabled: Boolean(status.sms_auth_enabled),
+        canChange: true,
+        onBind: () => dialogs.open('phone'),
       },
       {
         id: 'wechat',
@@ -258,13 +270,12 @@ export function AccountBindingsTab({
 
   return (
     <>
-      {profile && status?.sms_auth_enabled && (
-        <PhoneAuthForm purpose='bind' maskedPhone={profile.masked_phone} />
-      )}
       <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3'>
         {bindings.map((binding) => (
           <div
             key={binding.id}
+            role='group'
+            aria-label={binding.label}
             className='flex items-center justify-between gap-2.5 rounded-lg border p-2.5 sm:gap-3 sm:p-3'
           >
             <div className='flex min-w-0 items-center gap-2.5 sm:gap-3'>
@@ -292,7 +303,7 @@ export function AccountBindingsTab({
               size='sm'
               className='h-7 shrink-0 px-2.5 text-xs'
               onClick={binding.onBind}
-              disabled={binding.isBound && binding.id !== 'email'}
+              disabled={binding.isBound && !binding.canChange}
             >
               {getBindingActionLabel(binding)}
             </Button>
@@ -390,6 +401,19 @@ export function AccountBindingsTab({
         currentEmail={profile.email}
         onSuccess={onUpdate}
       />
+
+      {status?.sms_auth_enabled && (
+        <Dialog
+          open={dialogs.isOpen('phone')}
+          onOpenChange={(open) => !open && dialogs.close('phone')}
+          title={t(
+            profile.masked_phone ? 'Change mobile number' : 'Bind mobile number'
+          )}
+          contentClassName='sm:max-w-md'
+        >
+          <PhoneAuthForm purpose='bind' maskedPhone={profile.masked_phone} />
+        </Dialog>
+      )}
 
       {/* WeChat Bind Dialog */}
       <WeChatBindDialog
