@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
-	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -44,14 +43,6 @@ func adminUserTokenTarget(c *gin.Context) (int, bool) {
 		return 0, false
 	}
 	return userID, true
-}
-
-func adminUserSelectableGroup(user *model.UserBase, group string) bool {
-	if user == nil || group == "" {
-		return false
-	}
-	_, ok := service.GetUserUsableGroupsWithExtras(user.Group, user.GetExtraGroups())[group]
-	return ok && ratio_setting.ContainsGroupRatio(group)
 }
 
 func GetAdminUserTokens(c *gin.Context) {
@@ -232,8 +223,9 @@ func UpdateAdminUserToken(c *gin.Context) {
 			common.ApiError(c, userErr)
 			return
 		}
+		usableGroups := service.GetUserUsableGroupsWithExtras(user.Group, user.GetExtraGroups())
 		if token.Group != "auto" {
-			if !adminUserSelectableGroup(user, token.Group) {
+			if !service.IsSelectableAutoGroup(usableGroups, token.Group) {
 				common.ApiErrorMsg(c, "invalid API key group")
 				return
 			}
@@ -262,7 +254,7 @@ func UpdateAdminUserToken(c *gin.Context) {
 				}
 				seen := make(map[string]struct{}, len(groups))
 				for _, group := range groups {
-					if _, duplicate := seen[group]; duplicate || group == "auto" || !adminUserSelectableGroup(user, group) {
+					if _, duplicate := seen[group]; duplicate || !service.IsSelectableAutoGroup(usableGroups, group) {
 						common.ApiErrorMsg(c, "invalid Auto group selection")
 						return
 					}

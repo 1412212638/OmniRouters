@@ -66,14 +66,14 @@ func GroupInUserUsableGroupsForContext(c *gin.Context, groupName string) bool {
 }
 
 func IsUserSelectableGroup(userGroup, groupName string) bool {
-	return isUserSelectableGroupWithExtras(userGroup, groupName, nil)
+	return IsSelectableAutoGroup(GetUserUsableGroups(userGroup), groupName)
 }
 
-func isUserSelectableGroupWithExtras(userGroup, groupName string, extraGroups []string) bool {
+func IsSelectableAutoGroup(usableGroups map[string]string, groupName string) bool {
 	if groupName == "" || groupName == "auto" {
 		return false
 	}
-	_, ok := GetUserUsableGroupsWithExtras(userGroup, extraGroups)[groupName]
+	_, ok := usableGroups[groupName]
 	return ok && ratio_setting.ContainsGroupRatio(groupName)
 }
 
@@ -92,7 +92,7 @@ func GetUserAutoGroupWithExtras(userGroup string, extraGroups []string) []string
 	autoGroups := make([]string, 0)
 	seen := make(map[string]struct{})
 	for _, group := range setting.GetAutoGroups() {
-		if _, ok := groups[group]; !ok || !isUserSelectableGroupWithExtras(userGroup, group, extraGroups) {
+		if !IsSelectableAutoGroup(groups, group) {
 			continue
 		}
 		if _, ok := seen[group]; ok {
@@ -121,10 +121,11 @@ func filterUserTokenAutoGroupsLimit(userGroup string, groups, extraGroups []stri
 	if maxCount <= 0 {
 		return []string{}
 	}
+	usableGroups := GetUserUsableGroupsWithExtras(userGroup, extraGroups)
 	filtered := make([]string, 0, min(len(groups), maxCount))
 	seen := make(map[string]struct{})
 	for _, group := range groups {
-		if !isUserSelectableGroupWithExtras(userGroup, group, extraGroups) {
+		if !IsSelectableAutoGroup(usableGroups, group) {
 			continue
 		}
 		if _, ok := seen[group]; ok {

@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -275,4 +276,65 @@ func TestGetTokenAutoGroupsReturnsFullFilteredGlobalOrderAndLimit(t *testing.T) 
 	require.NoError(t, common.Unmarshal(response.Data, &data))
 	assert.Equal(t, []string{"vip", "default"}, data.Groups)
 	assert.Equal(t, 1, data.MaxCount)
+}
+
+func TestPersonalAutoKeyRespectsExtraGroupGrants(t *testing.T) {
+	configureTokenAutoGroupsTest(t, "5", `["openai","default"]`)
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"openai":7.2,"openai-1":7.2,"claude":7.2}`))
+	user := setupTokenAutoGroupsControllerTest(t)
+	request := baseAutoTokenRequest("personal-auto")
+	request["auto_groups"] = []string{"openai"}
+	save := func(method string) bool {
+		t.Helper()
+		ctx, rec := newTokenAutoGroupsAuthenticatedContext(t, method, "/api/token/", request, user.Id)
+		if method == http.MethodPost {
+			AddToken(ctx)
+		} else {
+			UpdateToken(ctx)
+		}
+		return decodeAPIResponse(t, rec).Success
+	}
+	defaults := func(orgID int) []string {
+		t.Helper()
+		ctx, rec := newTokenAutoGroupsAuthenticatedContext(t, http.MethodGet, "/api/token/auto-groups", nil, user.Id)
+		common.SetContextKey(ctx, constant.ContextKeyOrganizationId, orgID)
+		GetTokenAutoGroups(ctx)
+		response := decodeAPIResponse(t, rec)
+		require.True(t, response.Success, response.Message)
+		var data struct {
+			Groups []string `json:"groups"`
+		}
+		require.NoError(t, common.Unmarshal(response.Data, &data))
+		return data.Groups
+	}
+	require.Equal(t, []string{"default"}, defaults(0))
+	require.False(t, save(http.MethodPost))
+	require.NoError(t, model.DB.Model(user).Update("extra_groups", model.StringList{"openai", "openai-1"}).Error)
+	require.Equal(t, []string{"openai", "default"}, defaults(0))
+	require.Empty(t, defaults(9))
+	require.True(t, save(http.MethodPost))
+	var token model.Token
+	require.NoError(t, model.DB.Where("user_id = ? AND name = ?", user.Id, "personal-auto").First(&token).Error)
+	request["id"] = token.Id
+	request["auto_groups"] = []string{"openai-1", "openai"}
+	require.True(t, save(http.MethodPut))
+	request["auto_groups"] = []string{"claude"}
+	require.False(t, save(http.MethodPut))
+	require.NoError(t, model.DB.First(&token, token.Id).Error)
+	order, err := token.GetAutoGroups()
+	require.NoError(t, err)
+	require.Equal(t, []string{"openai-1", "openai"}, order)
+	routeGroups := func() []string {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		owner, err := model.GetUserCache(user.Id)
+		require.NoError(t, err)
+		owner.WriteContext(ctx)
+		common.SetContextKey(ctx, constant.ContextKeyTokenAutoGroups, order)
+		return service.GetRequestAutoGroups(ctx, owner.Group)
+	}
+	require.Equal(t, order, routeGroups())
+	require.NoError(t, model.DB.Model(user).Update("extra_groups", model.StringList{}).Error)
+	require.Empty(t, routeGroups())
+	request["auto_groups"] = order
+	require.False(t, save(http.MethodPut))
 }

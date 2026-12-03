@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-04 - Honor personal extra group grants in Auto key settings
+
+- Local fix in the personal token controller. Read the authenticated key owner's current group and extra grants for create, edit and inherited Auto defaults. Share the configured-group check with the admin key editor and relay. Preserve the explicit order, current permission checks at request time, subscription restrictions and organization key isolation. Global Auto configuration and pricing are unchanged.
+- Verified the screenshot scenario in SQLite through the token handlers and route candidate resolver. Covered ungranted, granted, revoked and non-global Auto candidates, as well as organization isolation. All 18 top-level tests from the selected token controller files and the full service suite passed. Fixed test recorder and database setup for those token tests. External DB integration cases were skipped. Unrelated channel/model/stream test sources still block the full controller test package. No live deployment test.
+- Source commit titled `Honor extra group grants when saving personal Auto keys` for push to `origin/main`.
+
 ## 2026-12-04 - Repair channel ordering and service regression tests
 
 - Local test maintenance. Use the default UI order established by `b27dcec4a` and `bfeaf578b` (Sub2API followed by New API). Update service fixtures for unique user identities, relay error types and current single/batch polling interfaces. Assert recorded search usage takes precedence over the legacy count, model-specific query pricing and raw input token counts for weighted 12-hour writes.

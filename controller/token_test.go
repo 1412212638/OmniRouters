@@ -15,7 +15,8 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
-	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -75,17 +76,21 @@ func openTokenControllerTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
 	gin.SetMode(gin.TestMode)
-	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
-	common.RedisEnabled = false
-
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
-	if err != nil {
-		t.Fatalf("failed to open sqlite db: %v", err)
-	}
-	model.DB = db
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousPath, previousMaster, previousRedis := common.SQLitePath, common.IsMasterNode, common.RedisEnabled
+	previousMainType, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.SQLitePath, common.IsMasterNode, common.RedisEnabled = previousPath, previousMaster, previousRedis
+		common.SetDatabaseTypes(previousMainType, previousLogType)
+	})
+	t.Setenv("SQL_DSN", "local")
+	t.Setenv("LOG_SQL_DSN", "")
+	common.SQLitePath = fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
+	common.IsMasterNode, common.RedisEnabled = false, false
+	require.NoError(t, model.InitDB())
+	db := model.DB
 	model.LOG_DB = db
-
 	t.Cleanup(func() {
 		sqlDB, err := db.DB()
 		if err == nil {
@@ -558,7 +563,8 @@ func TestGetTokenUsageExposesOwnerQuotaOnlyWhenEnabled(t *testing.T) {
 	require.NoError(t, db.Model(token).Update("allow_user_quota_query", false).Error)
 
 	requestUsage := func() map[string]any {
-		ctx, recorder := gin.CreateTestContext(httptest.NewRecorder())
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
 		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/usage/token/", nil)
 		ctx.Request.Header.Set("Authorization", "Bearer sk-"+token.Key)
 		GetTokenUsage(ctx)
