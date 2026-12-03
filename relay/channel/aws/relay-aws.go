@@ -366,6 +366,7 @@ func handleNovaRequest(c *gin.Context, info *relaycommon.RelayInfo, a *Adaptor) 
 		},
 	}
 
+	response.Model = info.ClientModelForOutput(response.Model)
 	c.JSON(http.StatusOK, response)
 	return nil, &response.Usage
 }

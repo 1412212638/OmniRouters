@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Return the requested model name": "リクエスト時のモデル名を返す",
+    "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Chat Completions、Responses、Messages の応答にはリクエスト時のモデル名を使用します。管理ログには上流のモデル名を記録します。",
+    "Upstream returned model": "上流が返したモデル",
+    "Client response model": "クライアントに返したモデル",
     "minute": "分",
     "Task type": "タスクの種類",
     "Price per minute": "1分あたりの料金",

@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Return the requested model name": "Return the requested model name",
+    "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.",
+    "Upstream returned model": "Upstream returned model",
+    "Client response model": "Client response model",
     "minute": "minute",
     "Task type": "Task type",
     "Price per minute": "Price per minute",

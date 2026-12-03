@@ -156,7 +156,8 @@ export function ModelBadge(props: ModelBadgeProps) {
       label: t('Mapped Model'),
       value: observation?.upstream_model || props.actualModel,
     },
-    { label: t('Returned Model'), value: observation?.returned_model },
+    { label: t('Upstream returned model'), value: observation?.returned_model },
+    { label: t('Client response model'), value: observation?.client_model },
   ]
   return (
     <Popover>

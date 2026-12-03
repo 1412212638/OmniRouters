@@ -99,6 +99,7 @@ export interface ResponseModelInfo {
   requested_model: string
   upstream_model: string
   returned_model: string
+  client_model?: string
 }
 
 export interface LogOtherData {

@@ -14,6 +14,7 @@ import (
 type ChannelSettings struct {
 	TaskPluginKey         string   `json:"task_plugin_key,omitempty"`
 	TaskExtendPluginKeys []string `json:"task_extend_plugin_keys,omitempty"`
+	ReturnRequestedModel bool `json:"return_requested_model,omitempty"`
 	ForceFormat            bool   `json:"force_format,omitempty"`
 	ThinkingToContent      bool   `json:"thinking_to_content,omitempty"`
 	Proxy                  string `json:"proxy"`

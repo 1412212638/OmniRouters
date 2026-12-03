@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
@@ -218,6 +219,9 @@ func ClaudeData(c *gin.Context, resp dto.ClaudeResponse) error {
 	if err != nil {
 		common.SysError("error marshalling stream response: " + err.Error())
 	} else {
+		if resp.Type == "message_start" {
+			jsonData = relaycommon.ClientModelJSON(c, jsonData, "message.model")
+		}
 		c.Render(-1, common.CustomEvent{Data: fmt.Sprintf("event: %s\n", resp.Type)})
 		c.Render(-1, common.CustomEvent{Data: "data: " + string(jsonData)})
 	}
@@ -230,6 +234,9 @@ func ClaudeChunkData(c *gin.Context, resp dto.ClaudeResponse, data string) {
 		return
 	}
 
+	if resp.Type == "message_start" {
+		data = relaycommon.ClientModelJSON(c, data, "message.model")
+	}
 	c.Render(-1, common.CustomEvent{Data: fmt.Sprintf("event: %s\n", resp.Type)})
 	c.Render(-1, common.CustomEvent{Data: fmt.Sprintf("data: %s\n", data)})
 	_ = FlushWriter(c)
@@ -240,6 +247,15 @@ func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data st
 		return streamContextError(c)
 	}
 
+	// Converted lifecycle events may carry only the type in the Go envelope.
+	switch resp.Type {
+	case "response.created", "response.in_progress", "response.completed", "response.done", "response.failed", "response.incomplete", "response.queued", "response.cancelled", "response.canceled":
+		data = relaycommon.ClientModelJSON(c, data, "response.model")
+	default:
+		if resp.Response != nil {
+			data = relaycommon.ClientModelJSON(c, data, "response.model")
+		}
+	}
 	event := common.CustomEvent{Data: fmt.Sprintf("event: %s\n", resp.Type)}
 	if err := event.Render(c.Writer); err != nil {
 		return err
@@ -260,6 +276,9 @@ func StringData(c *gin.Context, str string) error {
 		return streamContextError(c)
 	}
 
+	if str != "[DONE]" {
+		str = relaycommon.ClientModelJSON(c, str, "model")
+	}
 	c.Render(-1, common.CustomEvent{Data: "data: " + str})
 	return FlushWriter(c)
 }

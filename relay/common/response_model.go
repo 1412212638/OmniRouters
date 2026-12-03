@@ -4,12 +4,14 @@ import "strings"
 
 // ResponseModel records upstream declarations before response conversion. It is
 // diagnostic only: it must never change routing, pricing, or downstream output.
-// Only the three names are stored; whether they disagree is computed on demand
+// The optional client name records the downstream presentation separately.
+// Whether the upstream names disagree is computed on demand
 // so every consumer applies the current comparison rule to old rows as well.
 type ResponseModel struct {
 	RequestedModel string `json:"requested_model"`
 	UpstreamModel  string `json:"upstream_model"`
 	ReturnedModel  string `json:"returned_model"`
+	ClientModel    string `json:"client_model,omitempty"`
 }
 
 // matches reports whether an upstream declaration is compatible with the

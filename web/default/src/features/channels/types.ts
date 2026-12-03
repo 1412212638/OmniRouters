@@ -66,6 +66,7 @@ export interface ChannelSettings {
   task_plugin_key?: string
   task_extend_plugin_keys?: string[]
   force_format?: boolean
+  return_requested_model?: boolean
   thinking_to_content?: boolean
   proxy?: string
   pass_through_body_enabled?: boolean

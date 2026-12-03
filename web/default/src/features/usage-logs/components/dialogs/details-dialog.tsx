@@ -1463,10 +1463,17 @@ export function UsageLogDetailsSheet(props: UsageLogDetailsSheetProps) {
                   mono
                 />
                 <DetailRow
-                  label={t('Returned Model')}
+                  label={t('Upstream returned model')}
                   value={adminInfo.response_model.returned_model}
                   mono
                 />
+                {adminInfo.response_model.client_model && (
+                  <DetailRow
+                    label={t('Client response model')}
+                    value={adminInfo.response_model.client_model}
+                    mono
+                  />
+                )}
                 <p className='text-muted-foreground text-xs'>
                   {t(
                     'The returned model name is reported by the upstream provider and does not change billing.'

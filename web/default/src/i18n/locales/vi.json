@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Return the requested model name": "Trả về tên mô hình được yêu cầu",
+    "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Phản hồi Chat Completions, Responses và Messages sử dụng tên mô hình trong yêu cầu. Nhật ký quản trị giữ tên từ nhà cung cấp.",
+    "Upstream returned model": "Mô hình nhà cung cấp trả về",
+    "Client response model": "Mô hình trả về cho máy khách",
     "minute": "phút",
     "Task type": "Loại tác vụ",
     "Price per minute": "Giá mỗi phút",

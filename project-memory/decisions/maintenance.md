@@ -173,3 +173,10 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 2026-12-03 国内站按运营方确认的 1 美元 = 1 元定价，上述人民币分钟单价可直接用作该站任务表达式的基础价格。默认模型广场在卡片展示当前分组的分钟价区间，在详情按分组列出五种任务场景。价格取自后台表达式和有效倍率。见[分钟价格解析](../../web/default/src/features/pricing/lib/seed-audio-pricing.ts)及[场景回归](../../web/default/src/features/pricing/lib/seed-audio-pricing.test.ts)。已用模拟定价完成浏览器核验，生产配置和部署未核验。
 
 2026-12-03 后台 SeedAudio 任务定价与广场共用五种任务场景。参考生音频按是否含参考视频分两行，管理员填写每分钟单价及可选固定费。旧四行的参考价在两个新场景初始相同，已有分档表达式则分别回显。来源：[后台编辑器](../../web/default/src/features/system-settings/models/seed-audio-pricing-editor.tsx)、[编辑与重开回归](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.test.tsx)。已在本地以表格生成的表达式核验 Go 引擎计算，生产部署尚未核验。
+
+
+## 渠道级响应模型名
+
+2026-12-04 核对。默认前端的渠道额外设置可单独启用「响应模型名使用请求名」。每次重试采用当次渠道的配置。模型映射继续决定发给上游的请求名，回包只在客户端输出位置替换 Chat、Responses 和 Messages 协议的模型字段。已观察到的上游回显与对外名称在管理员诊断中分开记录。流式按分片处理，Responses 文本增量保持直通。已完成本地协议回归和内存写出基准，线上端到端延迟尚未测量。
+
+来源：[输出策略](../../relay/common/client_response_model.go)、[写出与诊断回归](../../relay/channel/openai/client_response_model_test.go)、[渠道设置](../../web/default/src/features/channels/lib/channel-form.ts)。

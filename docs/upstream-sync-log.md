@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-04 - Optional requested model name in channel responses
+
+- Local relay and default UI change. Channel extra settings can return the request alias in Chat Completions, Responses and Messages. The option defaults off on new and existing channels. Rewrite the protocol model field at the downstream write boundary, including SSE lifecycle events and converted replies. Routing and usage accounting retain the original data. Admin usage logs can show the observed upstream model and the client-facing model separately.
+- Verified native Chat and Responses, cached usage, conversion, escaping, retry across channels, Messages start events, unchanged content and the settings round trip. Built all channel adapters and the service package, type checked and built the default UI. In a four-worker in-memory benchmark the median for 256 Chat SSE writes was 49.2 µs off and 60.8 µs on (three runs). Production latency and rollout were not tested. Broader suites have existing failures in the New API channel ordering assertion and service task billing test compilation.
+- Source commit titled `Add per-channel requested model names in responses` for push to `origin/main`.
+
 ## 2026-12-03 - Split SeedAudio reference pricing in the admin editor
 
 - Local default UI change. The model and Doubao plugin pricing editors share the catalog's five reachable audio scenarios. Administrators edit fixed charges and minute prices, including reference generation with and without video. Read existing minute expressions, legacy per-second task tiers and inherited model expressions. Keep custom rules accessible as expressions and preserve saved data when the panel opens. Backend usage, currency and existing production pricing are unchanged.
