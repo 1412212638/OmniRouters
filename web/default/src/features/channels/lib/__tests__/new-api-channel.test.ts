@@ -31,12 +31,10 @@ describe('New API channel', () => {
       value: CHANNEL_TYPE_NEW_API,
       label: 'New API',
     })
-    assert.equal(
-      CHANNEL_TYPE_OPTIONS.findIndex(
-        (item) => item.value === CHANNEL_TYPE_NEW_API
-      ) + 1,
-      CHANNEL_TYPE_OPTIONS.findIndex((item) => item.value === 58)
+    const newApiIndex = CHANNEL_TYPE_OPTIONS.findIndex(
+      (item) => item.value === CHANNEL_TYPE_NEW_API
     )
+    assert.equal(CHANNEL_TYPE_OPTIONS[newApiIndex - 1]?.label, 'Sub2API')
     assert.equal(MODEL_FETCHABLE_TYPES.has(CHANNEL_TYPE_NEW_API), true)
     assert.equal(getChannelTypeIcon(CHANNEL_TYPE_NEW_API), 'NewAPI')
     assert.equal(

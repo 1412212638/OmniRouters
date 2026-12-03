@@ -845,7 +845,8 @@ func TestBuildTieredTokenParams_GPT_12HourCacheWrites(t *testing.T) {
 	fallback := BuildTieredTokenParams(usage, false, map[string]bool{"cc": true})
 	assert.Equal(t, float64(300), fallback.CC)
 	assert.Equal(t, float64(0), fallback.CC12h)
-	assert.Equal(t, float64(700), fallback.P)
+	// The write multiplier prices 200 actual cache tokens as 300 units of CC.
+	assert.Equal(t, float64(800), fallback.P)
 }
 
 func TestBuildTieredTokenParams_GPT_AudioOutput(t *testing.T) {

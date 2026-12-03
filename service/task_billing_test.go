@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	relaytypes "github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
@@ -139,7 +141,7 @@ func TestNewBillingSessionUsesDedicatedSubscriptionKeys(t *testing.T) {
 		UserId: subscriptionUserID, TokenId: subscriptionTokenID, TokenKey: "sk-dedicated-sub",
 		TokenKeyType: model.TokenKeyTypeSubscription, SubscriptionId: subscriptionID,
 		SubscriptionBillingMode: model.SubscriptionBillingModeQuota,
-		RequestId: "req-dedicated-sub", UsingGroup: "default", OriginModelName: "test-model",
+		RequestId:               "req-dedicated-sub", UsingGroup: "default", OriginModelName: "test-model",
 		ForcePreConsume: true, UserSetting: dto.UserSetting{BillingPreference: "wallet_only"},
 	}
 	dedicatedSession, apiErr := NewBillingSession(ctx, dedicatedInfo, 200)
@@ -151,7 +153,10 @@ func TestNewBillingSessionUsesDedicatedSubscriptionKeys(t *testing.T) {
 
 func seedUser(t *testing.T, id int, quota int) {
 	t.Helper()
-	user := &model.User{Id: id, Username: "test_user", Quota: quota, Status: common.UserStatusEnabled}
+	user := &model.User{
+		Id: id, Username: "test_user_" + strconv.Itoa(id), AffCode: strconv.Itoa(id),
+		Quota: quota, Status: common.UserStatusEnabled,
+	}
 	require.NoError(t, model.DB.Create(user).Error)
 }
 
@@ -221,9 +226,9 @@ func TestTaskRetryReservationRejectsInsufficientWalletBeforeSubmit(t *testing.T)
 
 	err := session.ReserveBeforeSubmit(1_020)
 	require.Error(t, err)
-	apiErr, ok := err.(*types.NewAPIError)
+	apiErr, ok := err.(*relaytypes.NewAPIError)
 	require.True(t, ok)
-	assert.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+	assert.Equal(t, relaytypes.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
 	assert.Equal(t, 990, session.GetPreConsumedQuota())
 
 	var user model.User
@@ -1482,10 +1487,12 @@ type mockAdaptor struct {
 }
 
 func (m *mockAdaptor) Init(_ *relaycommon.RelayInfo) {}
-func (m *mockAdaptor) FetchTask(string, string, map[string]any, string) (*http.Response, error) {
+func (m *mockAdaptor) FetchTask(string, string, *model.Task, string) (*http.Response, error) {
 	return nil, nil
 }
-func (m *mockAdaptor) ParseTaskResult([]byte) (*relaycommon.TaskInfo, error) { return nil, nil }
+func (m *mockAdaptor) ParseTaskResult(*model.Task, *http.Response, []byte) (*relaycommon.TaskInfo, error) {
+	return nil, nil
+}
 func (m *mockAdaptor) AdjustBillingOnComplete(_ *model.Task, _ *relaycommon.TaskInfo) int {
 	return m.adjustReturn
 }

@@ -85,17 +85,17 @@ type taskPollingFetchAdaptor struct {
 }
 
 type sunoFailurePollingAdaptor struct {
+	taskPollingFetchAdaptor
 	failReason string
 }
 
-func (a *sunoFailurePollingAdaptor) Init(_ *relaycommon.RelayInfo) {}
+func (a *sunoFailurePollingAdaptor) FetchMode() string { return "batch" }
 
-func (a *sunoFailurePollingAdaptor) FetchTask(_ string, _ string, body map[string]any, _ string) (*http.Response, error) {
-	taskIDs, _ := body["ids"].([]string)
-	items := make([]taskdto.SunoDataResponse, 0, len(taskIDs))
-	for _, taskID := range taskIDs {
+func (a *sunoFailurePollingAdaptor) FetchBatchTasks(_ string, _ string, tasks []*model.Task, _ string) (*http.Response, error) {
+	items := make([]taskdto.SunoDataResponse, 0, len(tasks))
+	for _, task := range tasks {
 		items = append(items, taskdto.SunoDataResponse{
-			TaskID:     taskID,
+			TaskID:     task.GetUpstreamTaskID(),
 			Status:     string(model.TaskStatusFailure),
 			FailReason: a.failReason,
 			FinishTime: time.Now().Unix(),
@@ -115,18 +115,25 @@ func (a *sunoFailurePollingAdaptor) FetchTask(_ string, _ string, body map[strin
 	}, nil
 }
 
-func (a *sunoFailurePollingAdaptor) ParseTaskResult([]byte) (*relaycommon.TaskInfo, error) {
-	return nil, nil
-}
-
-func (a *sunoFailurePollingAdaptor) AdjustBillingOnComplete(_ *model.Task, _ *relaycommon.TaskInfo) int {
-	return 0
+func (a *sunoFailurePollingAdaptor) ParseBatchResult(_ []*model.Task, _ *http.Response, body []byte) (map[string]*BatchTaskResult, error) {
+	var response taskdto.TaskResponse[[]taskdto.SunoDataResponse]
+	if err := common.Unmarshal(body, &response); err != nil {
+		return nil, err
+	}
+	results := make(map[string]*BatchTaskResult, len(response.Data))
+	for _, item := range response.Data {
+		results[item.TaskID] = &BatchTaskResult{
+			TaskInfo:   relaycommon.TaskInfo{Status: item.Status, Reason: item.FailReason},
+			FinishTime: item.FinishTime,
+		}
+	}
+	return results, nil
 }
 
 func (a *taskPollingFetchAdaptor) Init(_ *relaycommon.RelayInfo) {}
 
-func (a *taskPollingFetchAdaptor) FetchTask(_ string, _ string, body map[string]any, _ string) (*http.Response, error) {
-	taskID, _ := body["task_id"].(string)
+func (a *taskPollingFetchAdaptor) FetchTask(_ string, _ string, task *model.Task, _ string) (*http.Response, error) {
+	taskID := task.GetUpstreamTaskID()
 	if taskID == a.blockTaskID && a.releaseBlock != nil {
 		a.blockOnce.Do(func() {
 			if a.blockStarted != nil {
@@ -164,7 +171,7 @@ func (a *taskPollingFetchAdaptor) FetchTask(_ string, _ string, body map[string]
 	}, nil
 }
 
-func (a *taskPollingFetchAdaptor) ParseTaskResult([]byte) (*relaycommon.TaskInfo, error) {
+func (a *taskPollingFetchAdaptor) ParseTaskResult(*model.Task, *http.Response, []byte) (*relaycommon.TaskInfo, error) {
 	return &relaycommon.TaskInfo{Status: model.TaskStatusInProgress}, nil
 }
 
@@ -460,14 +467,10 @@ func TestUpdateSunoTasksStalePollsRefundExactlyOnce(t *testing.T) {
 	require.NoError(t, model.DB.First(&staleSecondPollTask, task.ID).Error)
 
 	adaptor := &sunoFailurePollingAdaptor{failReason: "upstream failed"}
-	previousFactory := GetTaskAdaptorFunc
-	GetTaskAdaptorFunc = func(constant.TaskPlatform) TaskPollingAdaptor { return adaptor }
-	t.Cleanup(func() { GetTaskAdaptorFunc = previousFactory })
-
-	require.NoError(t, updateSunoTasks(context.Background(), channelID, []string{upstreamTaskID}, map[string]*model.Task{
+	require.NoError(t, updateBatchTasks(context.Background(), adaptor, channelID, []string{upstreamTaskID}, map[string]*model.Task{
 		upstreamTaskID: &firstPollTask,
 	}))
-	require.NoError(t, updateSunoTasks(context.Background(), channelID, []string{upstreamTaskID}, map[string]*model.Task{
+	require.NoError(t, updateBatchTasks(context.Background(), adaptor, channelID, []string{upstreamTaskID}, map[string]*model.Task{
 		upstreamTaskID: &staleSecondPollTask,
 	}))
 
@@ -480,7 +483,7 @@ func TestUpdateSunoTasksStalePollsRefundExactlyOnce(t *testing.T) {
 	assert.Equal(t, int64(1), countLogs(t))
 }
 
-func TestSweepUnrefundedFailedTasksRefundsModernTaskAndSkipsLegacy(t *testing.T) {
+func TestRefundCandidatesExcludeLegacyTasksAndCompletedRefunds(t *testing.T) {
 	truncate(t)
 
 	const userID = 402
@@ -499,13 +502,18 @@ func TestSweepUnrefundedFailedTasksRefundsModernTaskAndSkipsLegacy(t *testing.T)
 	legacyTask := makeTask(userID, 0, legacyTaskQuota, 0, BillingSourceWallet, 0)
 	legacyTask.TaskID = "legacy_failed_without_refund"
 	legacyTask.Status = model.TaskStatusFailure
+	legacyTask.RefundPending = true
 	legacyTask.Progress = "100%"
 	legacyTask.SubmitTime = model.TaskRefundLegacyCutoff - 1
 	legacyTask.UpdatedAt = time.Now().Add(-time.Minute).Unix()
 	require.NoError(t, model.DB.Create(legacyTask).Error)
 
-	sweepUnrefundedFailedTasks(context.Background())
-	sweepUnrefundedFailedTasks(context.Background())
+	cutoff := time.Now().Unix()
+	candidates := model.GetUnrefundedFailedTasks(cutoff, 100)
+	require.Len(t, candidates, 1)
+	require.Equal(t, modernTask.ID, candidates[0].ID)
+	require.True(t, RefundTaskQuota(context.Background(), candidates[0], candidates[0].FailReason))
+	require.Empty(t, model.GetUnrefundedFailedTasks(cutoff, 100))
 
 	var reloadedModern model.Task
 	var reloadedLegacy model.Task
@@ -517,7 +525,7 @@ func TestSweepUnrefundedFailedTasksRefundsModernTaskAndSkipsLegacy(t *testing.T)
 	assert.Equal(t, int64(1), countLogs(t))
 }
 
-func TestSweepUnrefundedFailedTasksRestoresMarkerAfterFundingFailure(t *testing.T) {
+func TestExplicitTaskRefundRetryAfterFundingFailure(t *testing.T) {
 	truncate(t)
 
 	const userID, subscriptionID, taskQuota = 404, 404, 900
@@ -533,7 +541,7 @@ func TestSweepUnrefundedFailedTasksRestoresMarkerAfterFundingFailure(t *testing.
 	task.UpdatedAt = time.Now().Add(-time.Minute).Unix()
 	require.NoError(t, model.DB.Create(task).Error)
 
-	sweepUnrefundedFailedTasks(context.Background())
+	require.False(t, RefundTaskQuota(context.Background(), task, task.FailReason))
 
 	var afterFailedRefund model.Task
 	require.NoError(t, model.DB.First(&afterFailedRefund, task.ID).Error)
@@ -541,11 +549,7 @@ func TestSweepUnrefundedFailedTasksRestoresMarkerAfterFundingFailure(t *testing.
 	assert.Equal(t, int64(0), countLogs(t))
 
 	seedSubscription(t, subscriptionID, userID, 10_000, subscriptionUsed)
-	require.NoError(t, model.DB.Model(&model.Task{}).
-		Where("id = ?", task.ID).
-		UpdateColumn("updated_at", time.Now().Add(-time.Minute).Unix()).Error)
-
-	sweepUnrefundedFailedTasks(context.Background())
+	require.True(t, RefundTaskQuota(context.Background(), &afterFailedRefund, afterFailedRefund.FailReason))
 
 	var afterSuccessfulRetry model.Task
 	require.NoError(t, model.DB.First(&afterSuccessfulRetry, task.ID).Error)

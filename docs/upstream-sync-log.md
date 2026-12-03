@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-04 - Repair channel ordering and service regression tests
+
+- Local test maintenance. Use the default UI order established by `b27dcec4a` and `bfeaf578b` (Sub2API followed by New API). Update service fixtures for unique user identities, relay error types and current single/batch polling interfaces. Assert recorded search usage takes precedence over the legacy count, model-specific query pricing and raw input token counts for weighted 12-hour writes.
+- The old failed-task refund sweep is absent from `RunTaskPollingOnce`. Exercise the live batch poller's stale-update guard, candidate filtering and explicit retry after a funding failure separately. Automatic retry of an already failed refund remains a production coverage gap. No production selection, pricing, settlement or refund behavior changed.
+- Verified all 257 top-level service tests locally with SQLite and all eight selected channel and log tests with Bun. Source commit titled `Repair channel ordering and service regression tests` for `origin/main`.
+
 ## 2026-12-04 - Optional requested model name in channel responses
 
 - Local relay and default UI change. Channel extra settings can return the request alias in Chat Completions, Responses and Messages. The option defaults off on new and existing channels. Rewrite the protocol model field at the downstream write boundary, including SSE lifecycle events and converted replies. Routing and usage accounting retain the original data. Admin usage logs can show the observed upstream model and the client-facing model separately.
