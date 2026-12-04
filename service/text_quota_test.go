@@ -110,12 +110,16 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 		usage                                     *dto.Usage
 		audio, stream, refund, insufficient, tool bool
 		realtime, reserveInsufficient             bool
+		disconnected, localEstimate               bool
 		wallet, outboundImages                    int
 		groupRatio                                float64
 		want                                      int
 		unit                                      billingexpr.BillingUnit
 		requestedImages, actualImages             int
 	}{
+		{name: "disconnect with upstream usage charges once", expression: mixed, stream: true, disconnected: true, estimate: 60000, usage: &dto.Usage{PromptTokens: 50000, TotalTokens: 50000}, want: 50000, unit: billingexpr.BillingUnitToken},
+		{name: "disconnect with estimate releases reservation", expression: mixed, stream: true, disconnected: true, localEstimate: true, estimate: 60000, usage: &dto.Usage{PromptTokens: 50000, TotalTokens: 50000}, unit: billingexpr.BillingUnitToken},
+		{name: "disconnect with missing usage releases reservation", expression: mixed, stream: true, disconnected: true, estimate: 60000, unit: billingexpr.BillingUnitToken},
 		{name: "missing usage charges once", expression: flat, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "zero usage charges once", expression: flat, usage: &dto.Usage{}, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "stream charges once", expression: flat, stream: true, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120}, want: 5000, unit: billingexpr.BillingUnitRequest},
@@ -183,6 +187,13 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 				ctx.Request.URL.Path = "/v1/images/generations"
 				info.RelayMode = relayconstant.RelayModeImagesGenerations
 			}
+			if tc.disconnected {
+				ctx.Request.URL.Path = "/v1/responses"
+				info.RelayFormat = types.RelayFormatOpenAIResponses
+				info.StreamStatus = relaycommon.NewStreamStatus()
+				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, nil)
+				common.SetContextKey(ctx, constant.ContextKeyLocalCountTokens, tc.localEstimate)
+			}
 			apiErr := PreConsumeBilling(ctx, reservation, info)
 			if tc.insufficient {
 				require.NotNil(t, apiErr)
@@ -244,6 +255,15 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					assert.NotContains(t, log.Content, "无法扣费")
 					var other map[string]any
 					require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+					if tc.disconnected {
+						admin, _ := other["admin_info"].(map[string]any)
+						if tc.want == 0 {
+							assert.Equal(t, true, admin["usage_reconciliation_required"])
+							assert.Contains(t, log.Content, "待对账")
+						} else {
+							assert.NotContains(t, admin, "usage_reconciliation_required")
+						}
+					}
 					assert.Equal(t, string(tc.unit), other["billing_unit"])
 					if tc.requestedImages > 0 {
 						count := tc.actualImages

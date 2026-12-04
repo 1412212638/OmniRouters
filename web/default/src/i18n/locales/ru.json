@@ -1,5 +1,8 @@
 {
   "translation": {
+    "Customize Responses API capabilities": "Настроить возможности Responses API",
+    "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "В автоматическом режиме используется адрес провайдера. При ручной настройке выберите операции, доступные помимо генерации.",
+    "Generation only": "Только генерация",
     "Return the requested model name": "Возвращать запрошенное имя модели",
     "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Ответы Chat Completions, Responses и Messages используют запрошенное имя. Исходное имя провайдера сохраняется в журнале администратора.",
     "Upstream returned model": "Модель в ответе провайдера",

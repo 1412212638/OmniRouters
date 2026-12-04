@@ -36,6 +36,7 @@ type ChannelPin struct {
 type ChannelFilterKind string
 
 const (
+	FilterResponsesOperation ChannelFilterKind = "responses_operation"
 	FilterRequestPath        ChannelFilterKind = "request_path"
 	FilterTaskPluginEndpoint ChannelFilterKind = "task_plugin_endpoint"
 	FilterTaskPluginIdentity ChannelFilterKind = "task_plugin_identity"
@@ -43,6 +44,8 @@ const (
 
 type ChannelFilter struct {
 	Kind                   ChannelFilterKind
+	ResponsesOperation     string
+	ResponseChannelID      int
 	RequestPath            string
 	TaskPluginKey          string
 	TaskPluginKeys         []string
@@ -118,4 +121,3 @@ func (cc *ChannelConstraints) SuppressesRetry() bool {
 	pin, found, _ := cc.ResolvedPin()
 	return found && pin.RetryMode == PinRetrySingleAttempt
 }
-

@@ -104,6 +104,9 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 	oldMode, oldTimeout := gin.Mode(), constant.StreamingTimeout
 	gin.SetMode(gin.TestMode)
 	constant.StreamingTimeout = 1
+	priorDrain := operation_setting.GetClientGoneDrainTimeoutSeconds()
+	operation_setting.SetClientGoneDrainTimeoutSeconds(1)
+	t.Cleanup(func() { operation_setting.SetClientGoneDrainTimeoutSeconds(priorDrain) })
 	t.Cleanup(func() {
 		gin.SetMode(oldMode)
 		constant.StreamingTimeout = oldTimeout
@@ -131,13 +134,13 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 		{name: "midstream disconnect", event: "response.output_text.delta", cancel: true, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
 		{name: "midstream disconnect followed by cleanup EOF", event: "response.output_text.delta", cancel: true, closeEOF: true, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
 		{name: "cancellation before flush", event: "response.completed", responseStatus: "completed", cancel: true, cancelBeforeFlush: true, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
-		{name: "event write failure", event: "response.completed", responseStatus: "completed", failWrite: 1, wantEnd: relaycommon.StreamEndReasonHandlerStop, wantError: true},
-		{name: "data write failure", event: "response.completed", responseStatus: "completed", failWrite: 2, wantEnd: relaycommon.StreamEndReasonHandlerStop, wantError: true},
-		{name: "delimiter write failure", event: "response.completed", responseStatus: "completed", failWrite: 3, wantEnd: relaycommon.StreamEndReasonHandlerStop, wantError: true},
-		{name: "flush failure", event: "response.completed", responseStatus: "completed", failFlush: true, wantEnd: relaycommon.StreamEndReasonHandlerStop, wantError: true},
+		{name: "event write failure", event: "response.completed", responseStatus: "completed", failWrite: 1, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
+		{name: "data write failure", event: "response.completed", responseStatus: "completed", failWrite: 2, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
+		{name: "delimiter write failure", event: "response.completed", responseStatus: "completed", failWrite: 3, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
+		{name: "flush failure", event: "response.completed", responseStatus: "completed", failFlush: true, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
 		{name: "protocol error before completion", event: "response.completed", responseStatus: "completed", priorError: true, cancel: true, wantEnd: relaycommon.StreamEndReasonClientGone, wantError: true},
 		{name: "upstream read failure before handler returns", event: "response.completed", responseStatus: "completed", scannerError: true, wantEnd: relaycommon.StreamEndReasonScannerErr, wantError: true},
-		{name: "done with failed response", event: "response.done", responseStatus: "failed", eof: true, wantEnd: relaycommon.StreamEndReasonEOF, wantError: true},
+		{name: "done with failed response", event: "response.done", responseStatus: "failed", eof: true, wantEnd: relaycommon.StreamEndReasonEOF},
 		{name: "done with incomplete response", event: "response.done", responseStatus: "incomplete", eof: true, wantEnd: relaycommon.StreamEndReasonEOF},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -190,6 +193,9 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 			require.NotNil(t, info.StreamStatus)
 			assert.Equal(t, tc.wantEnd, info.StreamStatus.EndReason)
 			assert.Equal(t, tc.responseStatus, info.StreamStatus.ResponseOutcome())
+			if tc.responseStatus == "failed" {
+				assert.False(t, info.StreamStatus.RequestSucceeded())
+			}
 			log := service.GenerateTextOtherInfo(c, info, 1, 1, 1, 0, 1, 0, 1).Snapshot()["stream_status"].(map[string]any)
 			assert.Equal(t, tc.wantError, log["status"] == "error")
 			if tc.responseStatus != "" {
@@ -198,7 +204,11 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 				assert.Equal(t, 12, usage.TotalTokens)
 				require.NotNil(t, info.ResponsesUsageInfo)
 				require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, dto.BuildInToolImageGeneration)
-				assert.Equal(t, 1, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
+				wantImageCalls := 0
+				if tc.responseStatus == "completed" {
+					wantImageCalls = 1
+				}
+				assert.Equal(t, wantImageCalls, info.ResponsesUsageInfo.BuiltInTools[dto.BuildInToolImageGeneration].CallCount)
 			}
 			if tc.failWrite == 0 {
 				assert.Contains(t, writer.Body.String(), payload+"\n\n")
@@ -215,6 +225,83 @@ func TestOaiResponsesStreamHandlerCompletionLifecycle(t *testing.T) {
 					t.Fatal("upstream body was not closed")
 				}
 			}
+		})
+	}
+}
+
+// Leave the upstream pipe open after its terminal frame, as some providers do.
+// A failed downstream write alone must start the same bounded drain as a canceled request.
+func TestResponsesDisconnectUsageDrain(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	priorDrain := operation_setting.GetClientGoneDrainTimeoutSeconds()
+	operation_setting.SetClientGoneDrainTimeoutSeconds(1)
+	t.Cleanup(func() {
+		constant.StreamingTimeout = oldTimeout
+		operation_setting.SetClientGoneDrainTimeoutSeconds(priorDrain)
+	})
+	for _, tc := range []struct {
+		name, event, counts string
+		canceled            bool
+		in, out             int
+	}{
+		{"canceled before later usage", "response.completed", `"input_tokens":71,"output_tokens":3,"input_tokens_details":{"cached_tokens":51}`, true, 71, 3},
+		{"write failure before later usage", "response.incomplete", `"input_tokens":71,"output_tokens":0,"input_tokens_details":{"cached_tokens":51}`, false, 71, 0},
+		{"explicit zero usage", "response.done", `"input_tokens":0,"output_tokens":0`, true, 0, 0},
+		{"silent upstream after write failure", "", "", false, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reader, writer := io.Pipe()
+			t.Cleanup(func() { _ = reader.Close(); _ = writer.Close() })
+			downstream := &responsesLifecycleWriter{ResponseRecorder: httptest.NewRecorder(), needle: "never-match", failWrite: 1, writeErr: errors.New("downstream closed")}
+			c, _ := gin.CreateTestContext(downstream)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.canceled {
+				cancel()
+			}
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil).WithContext(ctx)
+			info := &relaycommon.RelayInfo{IsStream: true, DisablePing: true, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "test"}}
+			finished := make(chan struct{})
+			var usage *dto.Usage
+			var apiErr *types.NewAPIError
+			go func() {
+				defer close(finished)
+				usage, apiErr = OaiResponsesStreamHandler(c, info, &http.Response{Body: reader, Header: http.Header{}})
+			}()
+			_, err := fmt.Fprintln(writer, `data: {"type":"response.created"}`)
+			require.NoError(t, err)
+			if tc.event != "" {
+				_, err = fmt.Fprintf(writer, `data: {"type":%q,"response":{"usage":{%s}}}`+"\n", tc.event, tc.counts)
+				require.NoError(t, err)
+			}
+			select {
+			case <-finished:
+			case <-time.After(4 * time.Second):
+				_ = writer.Close()
+				<-finished
+				t.Fatal("drain did not release upstream within deadline")
+			}
+			require.Nil(t, apiErr)
+			require.Equal(t, relaycommon.StreamEndReasonClientGone, info.StreamStatus.EndReason)
+			require.False(t, info.StreamStatus.RequestSucceeded())
+			require.Empty(t, downstream.Body.String())
+			wantWrites := 1
+			if tc.canceled {
+				wantWrites = 0
+			}
+			require.Equal(t, wantWrites, downstream.writes)
+			if tc.event == "" {
+				require.Nil(t, usage)
+				return
+			}
+			require.NotNil(t, usage)
+			require.Equal(t, tc.in, usage.PromptTokens)
+			require.Equal(t, tc.out, usage.CompletionTokens)
+			if tc.in > 0 {
+				require.Equal(t, 51, usage.PromptTokensDetails.CachedTokens)
+			}
+			require.False(t, common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens))
 		})
 	}
 }

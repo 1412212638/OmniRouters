@@ -371,7 +371,7 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	if avoidEstimatedCharge {
 		quota = 0
 		totalTokens = 0
-		logContent += "，客户端已断开且上游未提供真实用量，不按本地估算扣费"
+		logContent += "，客户端已断开且上游未提供真实用量，待对账，不按本地估算扣费"
 	}
 	if totalTokens == 0 && !fixedPriceBilling {
 		// in this case, must be some error happened
@@ -397,6 +397,9 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 	}
 	other := GenerateAudioOtherInfo(ctx, relayInfo, usage, modelRatio, groupRatio,
 		completionRatio.InexactFloat64(), audioRatio.InexactFloat64(), audioCompletionRatio.InexactFloat64(), modelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
+	if avoidEstimatedCharge {
+		other.SetAdmin("usage_reconciliation_required", true)
+	}
 	if tieredResult != nil {
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
@@ -35,6 +36,10 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
 
+	if err := observeStoredResponse(c, info, &responsesResponse); err != nil {
+		logger.LogError(c, err.Error())
+		return nil, types.NewError(fmt.Errorf("response registration failed"), types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+	}
 	info.ObserveResponseModel(responsesResponse.Model)
 	info.StreamStatus = relaycommon.NewStreamStatus()
 	service.ObserveResponsesOutcome(info, &dto.ResponsesStreamResponse{Response: &responsesResponse})
@@ -48,6 +53,9 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		usage.PromptTokens = responsesResponse.Usage.InputTokens
 		usage.CompletionTokens = responsesResponse.Usage.OutputTokens
 		usage.TotalTokens = responsesResponse.Usage.TotalTokens
+		if responsesResponse.Usage.OutputTokensDetails != nil {
+			usage.CompletionTokenDetails = *responsesResponse.Usage.OutputTokensDetails
+		}
 		if responsesResponse.Usage.InputTokensDetails != nil {
 			usage.PromptTokensDetails = responsesResponse.Usage.InputTokensDetails.Clone()
 		}
@@ -89,8 +97,10 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	var responseTextBuilder strings.Builder
 	imageCounter := &relaycommon.ImageGenerationCallCounter{}
 	imageCommitted := false
+	reportedUsage := false
+	var registrationErr error
 
-	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
+	helper.StreamScannerWithUsageDrain(c, resp, info, func(data string, sr *helper.StreamResult) {
 
 		// 检查当前数据是否包含 completed 状态和 usage 信息
 		var streamResponse dto.ResponsesStreamResponse
@@ -99,29 +109,43 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			sr.Error(err)
 			return
 		}
+		if err := observeStoredResponse(c, info, streamResponse.Response); err != nil {
+			registrationErr = err
+			logger.LogError(c, err.Error())
+			sr.Stop(err)
+			return
+		}
 		service.ObserveResponsesOutcome(info, &streamResponse)
 		if streamResponse.Response != nil {
 			info.ObserveResponseModel(streamResponse.Response.Model)
 		}
-		if err := helper.ResponseChunkData(c, streamResponse, data); err != nil {
-			sr.Stop(err)
-			return
+		// Read billing facts before attempting to deliver this event to the client.
+		terminal := false
+		switch streamResponse.Type {
+		case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
+			terminal = true
+		}
+		if terminal && streamResponse.Response != nil && streamResponse.Response.Usage != nil {
+			reported := streamResponse.Response.Usage
+			reportedUsage = reportedUsage || dto.HasOpenAIUsageTokens(reported)
+			if !reportedUsage {
+				// Distinguish explicitly reported zero totals from an empty usage object.
+				counts := gjson.GetMany(data, "response.usage.input_tokens", "response.usage.output_tokens")
+				reportedUsage = counts[0].Type == gjson.Number && counts[1].Type == gjson.Number
+			}
+			incoming := &dto.Usage{PromptTokens: reported.InputTokens, CompletionTokens: reported.OutputTokens, TotalTokens: reported.TotalTokens}
+			if reported.InputTokensDetails != nil {
+				incoming.PromptTokensDetails = reported.InputTokensDetails.Clone()
+			}
+			if reported.OutputTokensDetails != nil {
+				incoming.CompletionTokenDetails = *reported.OutputTokensDetails
+			}
+			usage = dto.MergeUsageNonZero(usage, incoming)
 		}
 		switch streamResponse.Type {
 		case "response.completed", "response.done":
 			if streamResponse.Response != nil {
 				info.ApplyVendorToolUsage(common.StringToByteSlice(data))
-				if streamResponse.Response.Usage != nil {
-					incomingUsage := &dto.Usage{
-						PromptTokens:     streamResponse.Response.Usage.InputTokens,
-						CompletionTokens: streamResponse.Response.Usage.OutputTokens,
-						TotalTokens:      streamResponse.Response.Usage.TotalTokens,
-					}
-					if streamResponse.Response.Usage.InputTokensDetails != nil {
-						incomingUsage.PromptTokensDetails = streamResponse.Response.Usage.InputTokensDetails.Clone()
-					}
-					usage = dto.MergeUsageNonZero(usage, incomingUsage)
-				}
 				if !imageCommitted {
 					if relaycommon.IsNonBillableResponsesStatus(streamResponse.Response.Status) {
 						imageCounter.Reset()
@@ -148,7 +172,9 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			}
 		case "response.output_text.delta":
 			// 处理输出文本
-			responseTextBuilder.WriteString(streamResponse.Delta)
+			if !sr.DownstreamGone() && c.Request.Context().Err() == nil {
+				responseTextBuilder.WriteString(streamResponse.Delta)
+			}
 		case dto.ResponsesOutputTypeItemDone:
 			if streamResponse.Item != nil {
 				switch streamResponse.Item.Type {
@@ -165,34 +191,38 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 				}
 			}
 		}
+		if !sr.DownstreamGone() {
+			sr.DrainAfterWriteError(helper.ResponseChunkData(c, streamResponse, data))
+		}
+		if sr.DownstreamGone() && terminal {
+			// Stop the drain without reporting successful delivery to the client.
+			sr.Stop(nil)
+			return
+		}
 		if (streamResponse.Type == "response.completed" || streamResponse.Type == "response.done") &&
 			streamResponse.Response != nil && info.StreamStatus.ResponseOutcome() == string(relaycommon.ResponseOutcomeCompleted) {
 			sr.Done()
 		}
 	})
+	if registrationErr != nil {
+		return nil, types.NewError(fmt.Errorf("response registration failed"), types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+	}
 	info.StreamStatus.RequireTerminal()
 
-	estimatedUsage := false
-	if usage.CompletionTokens == 0 {
-		// 计算输出文本的 token 数量
-		tempStr := responseTextBuilder.String()
-		if len(tempStr) > 0 {
-			// 非正常结束，使用输出文本的 token 数量
-			completionTokens := service.CountTextToken(tempStr, info.UpstreamModelName)
-			usage.CompletionTokens = completionTokens
-			estimatedUsage = true
+	// Real input-only or output-only usage takes precedence over a partial text estimate.
+	if reportedUsage {
+		return usage, nil
+	}
+	if responseTextBuilder.Len() == 0 && info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone {
+		return nil, nil
+	}
+	if responseTextBuilder.Len() > 0 {
+		usage.CompletionTokens = service.CountTextToken(responseTextBuilder.String(), info.UpstreamModelName)
+		if usage.CompletionTokens > 0 {
+			usage.PromptTokens = info.GetEstimatePromptTokens()
 		}
-	}
-
-	if usage.PromptTokens == 0 && usage.CompletionTokens != 0 {
-		usage.PromptTokens = info.GetEstimatePromptTokens()
-		estimatedUsage = true
-	}
-	if estimatedUsage {
 		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 	}
-
 	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
-
 	return usage, nil
 }

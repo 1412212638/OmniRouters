@@ -257,6 +257,7 @@ export const channelFormSchema = z
     azure_responses_version: z.string().optional(), // Azure specific
     // Field passthrough controls (stored in settings JSON)
     allow_service_tier: z.boolean().optional(), // OpenAI/Anthropic
+    responses_operations: z.array(z.string()).nullable().optional(),
     disable_store: z.boolean().optional(), // OpenAI only
     allow_safety_identifier: z.boolean().optional(), // OpenAI only
     allow_include_obfuscation: z.boolean().optional(), // OpenAI: include usage obfuscation
@@ -442,6 +443,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   azure_responses_version: '',
   // Field passthrough controls
   allow_service_tier: false,
+  responses_operations: null,
   disable_store: false,
   allow_safety_identifier: false,
   allow_include_obfuscation: false,
@@ -512,6 +514,7 @@ export function transformChannelToFormDefaults(
   let isEnterpriseAccount = false
   let awsKeyType: 'ak_sk' | 'api_key' = 'ak_sk'
   let allowServiceTier = false
+  let responsesOperations: string[] | null = null
   let disableStore = false
   let allowSafetyIdentifier = false
   let allowIncludeObfuscation = false
@@ -533,6 +536,11 @@ export function transformChannelToFormDefaults(
       isEnterpriseAccount = parsed.openrouter_enterprise === true
       awsKeyType = parsed.aws_key_type || 'ak_sk'
       allowServiceTier = parsed.allow_service_tier === true
+      if (Array.isArray(parsed.responses_operations)) {
+        responsesOperations = parsed.responses_operations.filter(
+          (op: unknown) => typeof op === 'string'
+        )
+      }
       disableStore = parsed.disable_store === true
       allowSafetyIdentifier = parsed.allow_safety_identifier === true
       allowIncludeObfuscation = parsed.allow_include_obfuscation === true
@@ -595,6 +603,7 @@ export function transformChannelToFormDefaults(
     azure_responses_version: azureResponsesVersion,
     aws_key_type: awsKeyType,
     allow_service_tier: allowServiceTier,
+    responses_operations: responsesOperations,
     disable_store: disableStore,
     allow_include_obfuscation: allowIncludeObfuscation,
     allow_inference_geo: allowInferenceGeo,
@@ -680,6 +689,12 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
   } else {
     delete settingsObj.vertex_key_type
     delete settingsObj.vertex_project_id
+  }
+
+  if ([1, 3].includes(formData.type) && Array.isArray(formData.responses_operations)) {
+    settingsObj.responses_operations = formData.responses_operations
+  } else {
+    delete settingsObj.responses_operations
   }
 
   // Add azure_responses_version for Azure channels (type 3)

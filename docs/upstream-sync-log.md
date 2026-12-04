@@ -1,5 +1,19 @@
 # Upstream Sync Log
 
+## 2026-12-04 - Route native Responses lifecycle calls to their creating upstream
+
+- Added per-channel capabilities, default UI configuration/locales, scoped origin storage and migrations, retrieval, cancellation, deletion, input items, stream resumption and input counting. Existing compaction, ordinary generation, native tools and plugin retrieval keep their own handlers. Documented the public endpoints and the limits of provider detection.
+- Background submissions persist encrypted pricing/reservation context before exposing the queued ID. Workers poll the original upstream credential and claim settlement across nodes. User reads do not charge. Expired unresolved usage releases the reservation when possible. Interrupted or partial financial updates are retained for review without automatic recharging.
+- Local validation used Go production packages, actual Gin routes, simulated OpenAI and Azure upstreams, SQLite balance/ownership tests, disconnect and pricing regressions, plus the default UI type check/capability round-trip. Full model and controller test packages have unrelated obsolete test references (including UpdateUserAccessToken and SupportsResponsesCompact). Ran the worker test with all controller production sources. No production provider or external database calls.
+- Source commit titled `Support the Responses lifecycle across upstream channels` for `origin/main`, together with the disconnect fix below.
+
+## 2026-12-04 - Retain Responses usage after downstream disconnects
+
+- Local billing fix in the native Responses SSE handler and shared scanner. Collect terminal usage and token details before delivery. On downstream cancellation or a write/flush failure, suppress further downstream writes and use the existing bounded drain. Keep failed delivery visible separately from upstream completion. Preserve the existing settlement entry point, wallet fixed-price rules and separately metered subscription tool fees.
+- Text and audio settlement flag unresolved disconnect usage in the consume log and admin metadata. Token subscriptions release estimated tokens instead of debiting them. No migration, retroactive charges, or additional provider requests.
+- Verified with Go 1.26.10, simulated SSE and SQLite accounting tests, including delayed terminal usage, bounded timeout, canceled/failed delivery, cache details, explicit zero counts, wallet reservations and token subscription settlement. Two unrelated assertions (Seedream reservation and AlphaSearch format type) also fail against HEAD. No production test.
+- Included in the Responses lifecycle source commit above after the user authorized the combined push.
+
 ## 2026-12-04 - Honor personal extra group grants in Auto key settings
 
 - Local fix in the personal token controller. Read the authenticated key owner's current group and extra grants for create, edit and inherited Auto defaults. Share the configured-group check with the admin key editor and relay. Preserve the explicit order, current permission checks at request time, subscription restrictions and organization key isolation. Global Auto configuration and pricing are unchanged.

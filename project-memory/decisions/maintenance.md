@@ -186,3 +186,11 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 2026-12-04 核对。[任务轮询](../../service/task_polling.go)在首次进入失败终态后按结算结果处理退款，过时的重复批量轮询由状态条件更新拦截。[退款实现](../../service/task_billing.go)在资金来源退还失败时保留额度，后续可以显式重试。轮询入口没有调用已失败退款的定期补偿扫描。SQLite 下已验证候选过滤、重复轮询只退款一次、资金恢复后显式重试，见[回归用例](../../service/task_polling_test.go)。生产环境是否存在待处理记录未核验。
 
 2026-12-04 核对个人 API 密钥的 Auto 分组权限。密钥编辑器保存自定义顺序时按密钥所属账号的主分组和额外授权校验；即使分组没有向全站开放，也可以授权给单个用户加入自定义顺序。继承全局 Auto 时仍只取全局顺序中有权限的分组。请求时按当前授权再次过滤，撤权后旧密钥也会排除该组。组织密钥使用组织自身分组。来源：[个人密钥](../../controller/token.go)、[请求路由分组](../../service/group.go)、[授权与撤权验证](../../controller/token_auto_groups_test.go)。已验证本地 SQLite，线上未核验。
+
+## Responses 断连结算
+
+2026-12-04 本地核验。原生 Responses 流先采集上游终帧用量，再写给下游。客户端取消或写入失败时，在配置的断连等待窗口内继续读取上游；收到真实用量后沿原结算入口处理一次。计量请求缺少实报时，消费日志注明待对账，并记录管理员字段 `admin_info.usage_reconciliation_required`。Token 套餐释放估算预扣，按次钱包规则和独立计价的工具费沿用原规则。线上渠道实际返回率及历史金额待上线后按上游请求 ID 核验。来源：[Responses 流处理](../../relay/channel/openai/relay_responses.go)、[等待窗口](../../relay/helper/stream_scanner.go)、[结算](../../service/text_quota.go)、[回归用例](../../relay/channel/openai/relay_responses_billing_test.go)。
+
+## Responses 多渠道归属与后台结算
+
+2026-12-04 核对。需要持久化的原生响应按用户、组织、平台 Key、渠道和上游凭据定位。后台响应返回前登记预扣快照，集群轮询与用户 GET 分离。无法确认已执行多少财务更新时进入人工核对，避免重复扣款。其他类型的上游继续承担普通生成；兼容网关的管理端可显式配置原生能力。已用模拟服务和 SQLite 检验，生产供应商的版本和留存期仍需按实际部署确认。见[接口和维护说明](../../docs/responses-api.md)、[路由回归](../../router/native_responses_test.go)、[轮询和余额回归](../../controller/response_polling_test.go)。

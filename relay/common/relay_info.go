@@ -82,6 +82,9 @@ type TokenCountMeta struct {
 }
 
 type RelayInfo struct {
+	StoredResponseID             string
+	ResponsePending              bool
+	ResponseSettlementQueued     bool
 	TokenId                      int
 	TokenKey                     string
 	TokenGroup                   string
@@ -321,6 +324,9 @@ func (info *RelayInfo) RequestedImageCount() int {
 // ResetResponseAttempt prevents a failed channel attempt from poisoning the
 // success-limit decision for a later successful retry, including non-streams.
 func (info *RelayInfo) ResetResponseAttempt(c *gin.Context) {
+	info.StoredResponseID = ""
+	info.ResponsePending = false
+	info.ResponseSettlementQueued = false
 	info.OutputImageCount = 0
 	info.StreamStatus = nil
 	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)

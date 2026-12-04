@@ -8,6 +8,7 @@ import (
 )
 
 var filterEvalOrder = []dto.ChannelFilterKind{
+	dto.FilterResponsesOperation,
 	dto.FilterRequestPath,
 	dto.FilterTaskPluginEndpoint,
 	dto.FilterTaskPluginIdentity,
@@ -89,6 +90,17 @@ func candidatePassesKindFilters(ch *Channel, exists bool, modelName string, kind
 
 func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilter) bool {
 	switch filter.Kind {
+	case dto.FilterResponsesOperation:
+		if filter.ResponseChannelID == 0 && (filter.ResponsesOperation == "background" || filter.ResponsesOperation == "retrieve") && len(filter.TaskPluginKeys) > 0 {
+			// Protocol bindings may execute on native plugin channels or a gateway with the same extension installed.
+			if ch.Type == constant.ChannelTypeTaskPlugin || ch.Type == constant.ChannelTypeNewAPI {
+				return slices.ContainsFunc(filter.TaskPluginKeys, ch.GetSetting().BindsTaskPlugin)
+			}
+			if slices.Contains(filter.TaskPluginChannelTypes, ch.Type) {
+				return true
+			}
+		}
+		return (filter.ResponseChannelID == 0 || ch.Id == filter.ResponseChannelID) && ch.SupportsResponseOperation(filter.ResponsesOperation)
 	case dto.FilterRequestPath:
 		if filter.RequestPath == "" {
 			return true

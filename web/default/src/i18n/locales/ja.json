@@ -1,5 +1,8 @@
 {
   "translation": {
+    "Customize Responses API capabilities": "Responses API の機能を指定",
+    "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "自動モードでは接続先のアドレスから判定します。手動では、生成以外に使用できる操作を選択してください。",
+    "Generation only": "生成のみ",
     "Return the requested model name": "リクエスト時のモデル名を返す",
     "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Chat Completions、Responses、Messages の応答にはリクエスト時のモデル名を使用します。管理ログには上流のモデル名を記録します。",
     "Upstream returned model": "上流が返したモデル",

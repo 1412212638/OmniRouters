@@ -12,15 +12,15 @@ import (
 )
 
 type ChannelSettings struct {
-	TaskPluginKey         string   `json:"task_plugin_key,omitempty"`
-	TaskExtendPluginKeys []string `json:"task_extend_plugin_keys,omitempty"`
-	ReturnRequestedModel bool `json:"return_requested_model,omitempty"`
-	ForceFormat            bool   `json:"force_format,omitempty"`
-	ThinkingToContent      bool   `json:"thinking_to_content,omitempty"`
-	Proxy                  string `json:"proxy"`
-	PassThroughBodyEnabled bool   `json:"pass_through_body_enabled,omitempty"`
-	SystemPrompt           string `json:"system_prompt,omitempty"`
-	SystemPromptOverride   bool   `json:"system_prompt_override,omitempty"`
+	TaskPluginKey          string   `json:"task_plugin_key,omitempty"`
+	TaskExtendPluginKeys   []string `json:"task_extend_plugin_keys,omitempty"`
+	ReturnRequestedModel   bool     `json:"return_requested_model,omitempty"`
+	ForceFormat            bool     `json:"force_format,omitempty"`
+	ThinkingToContent      bool     `json:"thinking_to_content,omitempty"`
+	Proxy                  string   `json:"proxy"`
+	PassThroughBodyEnabled bool     `json:"pass_through_body_enabled,omitempty"`
+	SystemPrompt           string   `json:"system_prompt,omitempty"`
+	SystemPromptOverride   bool     `json:"system_prompt_override,omitempty"`
 	// HTTPProtocol controls outbound HTTP version negotiation for this channel.
 	// Accepted values: "", "auto" (default), "http1".
 	HTTPProtocol string `json:"http_protocol,omitempty"`
@@ -88,6 +88,7 @@ const (
 )
 
 type ChannelOtherSettings struct {
+	ResponsesOperations                   []string              `json:"responses_operations"`
 	AzureResponsesVersion                 string                `json:"azure_responses_version,omitempty"`
 	VertexKeyType                         VertexKeyType         `json:"vertex_key_type,omitempty"` // "json" or "api_key"
 	VertexProjectID                       string                `json:"vertex_project_id,omitempty"`

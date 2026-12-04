@@ -1,5 +1,8 @@
 {
   "translation": {
+    "Customize Responses API capabilities": "自訂 Responses API 功能",
+    "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "自動模式會依上游位址識別。自訂模式可勾選此管道除生成以外支援的操作。",
+    "Generation only": "僅支援生成",
     "Return the requested model name": "回應使用請求的模型名稱",
     "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Chat Completions、Responses 和 Messages 回應使用用戶端請求的模型名稱。管理員日誌保留上游原名。",
     "Upstream returned model": "上游回傳模型",

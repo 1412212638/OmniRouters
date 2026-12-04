@@ -281,6 +281,7 @@ const SENSITIVE_FORM_FIELDS = [
   'system_prompt',
   'system_prompt_override',
   'allow_service_tier',
+  'responses_operations',
   'disable_store',
   'allow_safety_identifier',
   'allow_include_obfuscation',
@@ -2284,6 +2285,65 @@ export function ChannelMutateDrawer({
                           />
                         )}
 
+                        {(currentType === 1 || currentType === 3) && (
+                          <FormField
+                            control={form.control}
+                            name='responses_operations'
+                            render={({ field }) => (
+                              <FormItem>
+                                <div className='flex items-center justify-between gap-3'>
+                                  <FormLabel>
+                                    {t('Customize Responses API capabilities')}
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Switch
+                                      disabled={sensitiveLocked}
+                                      checked={Array.isArray(field.value)}
+                                      onCheckedChange={(custom) =>
+                                        field.onChange(custom ? [] : null)
+                                      }
+                                    />
+                                  </FormControl>
+                                </div>
+                                <FormDescription>
+                                  {t(
+                                    'Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.',
+                                  )}
+                                </FormDescription>
+                                {Array.isArray(field.value) && (
+                                  <MultiSelect
+                                    disabled={sensitiveLocked}
+                                    selected={field.value}
+                                    onChange={field.onChange}
+                                    options={[
+                                      ['retrieve', 'GET /responses/{id}'],
+                                      ['background', 'background: true'],
+                                      [
+                                        'resume',
+                                        'GET /responses/{id}?stream=true',
+                                      ],
+                                      ['delete', 'DELETE /responses/{id}'],
+                                      ['cancel', 'POST /responses/{id}/cancel'],
+                                      [
+                                        'input_items',
+                                        'GET /responses/{id}/input_items',
+                                      ],
+                                      [
+                                        'input_tokens',
+                                        'POST /responses/input_tokens',
+                                      ],
+                                      ['compact', 'POST /responses/compact'],
+                                    ].map(([value, label]) => ({
+                                      value,
+                                      label,
+                                    }))}
+                                    placeholder={t('Generation only')}
+                                  />
+                                )}
+                              </FormItem>
+                            )}
+                          />
+                        )}
                         {currentType === 1 && (
                           <fieldset
                             disabled={sensitiveLocked}

@@ -285,6 +285,259 @@
         ]
       }
     },
+    "/v1/responses/{response_id}": {
+      "get": {
+        "operationId": "getStoredResponse",
+        "summary": "获取响应或恢复事件流",
+        "tags": [
+          "OpenAI格式(Responses)"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "response_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "include_obfuscation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求或渠道操作不受支持"
+          },
+          "404": {
+            "description": "响应不存在或无权访问"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteStoredResponse",
+        "summary": "删除已存储的响应",
+        "tags": [
+          "OpenAI格式(Responses)"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "response_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求或渠道操作不受支持"
+          },
+          "404": {
+            "description": "响应不存在或无权访问"
+          }
+        }
+      }
+    },
+    "/v1/responses/{response_id}/cancel": {
+      "post": {
+        "operationId": "cancelStoredResponse",
+        "summary": "取消后台响应",
+        "tags": [
+          "OpenAI格式(Responses)"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "response_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求或渠道操作不受支持"
+          },
+          "404": {
+            "description": "响应不存在或无权访问"
+          }
+        }
+      }
+    },
+    "/v1/responses/{response_id}/input_items": {
+      "get": {
+        "operationId": "listResponseInputItems",
+        "summary": "分页读取输入项",
+        "tags": [
+          "OpenAI格式(Responses)"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "response_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求或渠道操作不受支持"
+          },
+          "404": {
+            "description": "响应不存在或无权访问"
+          }
+        }
+      }
+    },
+    "/v1/responses/input_tokens": {
+      "post": {
+        "operationId": "countResponseInputTokens",
+        "summary": "统计输入 token",
+        "tags": [
+          "OpenAI格式(Responses)"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求或渠道操作不受支持"
+          },
+          "404": {
+            "description": "响应不存在或无权访问"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "input": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
 	    "/v1/responses/compact": {
 	      "post": {
 	        "summary": "压缩对话 (OpenAI Responses API)",
@@ -3094,6 +3347,7 @@
               }
             }
           },
+          "background": {"type": "boolean", "description": "后台创建；要求渠道支持后台执行和查询。"},
           "previous_response_id": {
             "type": "string"
           },

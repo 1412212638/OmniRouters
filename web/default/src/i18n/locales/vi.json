@@ -1,5 +1,8 @@
 {
   "translation": {
+    "Customize Responses API capabilities": "Tùy chỉnh tính năng Responses API",
+    "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "Chế độ tự động nhận diện theo địa chỉ nhà cung cấp. Khi tùy chỉnh, hãy chọn các thao tác được hỗ trợ ngoài việc tạo phản hồi.",
+    "Generation only": "Chỉ tạo phản hồi",
     "Return the requested model name": "Trả về tên mô hình được yêu cầu",
     "Use the requested model name in Chat Completions, Responses and Messages replies. Admin logs retain the upstream name.": "Phản hồi Chat Completions, Responses và Messages sử dụng tên mô hình trong yêu cầu. Nhật ký quản trị giữ tên từ nhà cung cấp.",
     "Upstream returned model": "Mô hình nhà cung cấp trả về",

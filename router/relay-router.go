@@ -105,7 +105,11 @@ func SetRelayRouter(router *gin.Engine) {
 		// response related routes
 		// POST /responses is registered by SetTaskPluginProtocolRouter so task
 		// plugins and the legacy relay fallback share one endpoint.
-		httpRouter.POST("/responses/compact", func(c *gin.Context) {
+		relayV1Router.POST("/responses/input_tokens", middleware.PrepareResponseOperation, middleware.Distribute(), controller.CountResponseInputTokens)
+		relayV1Router.DELETE("/responses/:response_id", controller.StoredResponseOperation)
+		relayV1Router.POST("/responses/:response_id/cancel", controller.StoredResponseOperation)
+		relayV1Router.GET("/responses/:response_id/input_items", controller.StoredResponseOperation)
+		relayV1Router.POST("/responses/compact", middleware.PrepareResponseOperation, middleware.Distribute(), func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAIResponsesCompaction)
 		})
 

@@ -11,9 +11,11 @@ import (
 // to record soft errors, signal fatal stops, or mark normal completion.
 // StreamScannerHandler checks IsStopped() after each callback invocation.
 type StreamResult struct {
-	status  *relaycommon.StreamStatus
-	stopped bool
-	done    bool
+	status           *relaycommon.StreamStatus
+	stopped          bool
+	done             bool
+	downstreamFailed chan struct{}
+	deliveryError    error
 }
 
 func newStreamResult(status *relaycommon.StreamStatus) *StreamResult {
@@ -35,6 +37,28 @@ func (r *StreamResult) Error(err error) bool {
 	}
 	r.status.RecordError(err.Error())
 	return true
+}
+
+// DownstreamGone is read under the scanner write mutex or after its workers exit.
+func (r *StreamResult) DownstreamGone() bool { return r.deliveryError != nil }
+
+// DrainAfterWriteError is used by StreamScannerWithUsageDrain. Data and ping
+// writes are serialized. The first failure starts one fixed drain deadline.
+func (r *StreamResult) DrainAfterWriteError(err error) {
+	if err == nil || r.DownstreamGone() {
+		return
+	}
+	if r.downstreamFailed == nil {
+		r.Stop(err)
+		return
+	}
+	r.deliveryError = err
+	if !errors.Is(err, errStreamRequestContextDone) {
+		r.status.RecordDownstreamWriteError(err)
+	}
+	r.Error(err)
+	r.status.SetEndReason(relaycommon.StreamEndReasonClientGone, err)
+	close(r.downstreamFailed)
 }
 
 // Stop records a fatal error and marks the stream to stop after this chunk.

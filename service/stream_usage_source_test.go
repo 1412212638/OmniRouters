@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -71,6 +72,40 @@ func TestMarkStreamUsageSource(t *testing.T) {
 			markStreamUsageSource(c, info, tt.usage)
 			require.Equal(t, tt.want, info.StreamStatus.UsageSource)
 			require.Equal(t, tt.usage != nil, info.StreamStatus.UsagePresent)
+		})
+	}
+}
+
+func TestTokenSubscriptionDisconnectSettlesOnlyMeasuredUsage(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		estimated bool
+		want      int64
+	}{{"real usage", false, 19}, {"estimate", true, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			const id = 964
+			seedUser(t, id, 2000)
+			seedSubscription(t, id, id, 5000, 100)
+			seedToken(t, id, id, "subscription-drain", 5000)
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest("POST", "/v1/responses", nil)
+			info := &relaycommon.RelayInfo{
+				UserId: id, TokenId: id, OriginModelName: "test-model", ChannelMeta: &relaycommon.ChannelMeta{},
+				TokenKeyType: model.TokenKeyTypeSubscription, SubscriptionBillingMode: model.SubscriptionBillingModeToken,
+				IsStream: true, StreamStatus: relaycommon.NewStreamStatus(), StartTime: time.Now(),
+			}
+			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, nil)
+			funding := &SubscriptionFunding{subscriptionId: id, preConsumed: 100}
+			session := &BillingSession{relayInfo: info, funding: funding, tokenFunding: funding, tokenSubscription: true}
+			info.Billing = session
+			common.SetContextKey(ctx, constant.ContextKeyLocalCountTokens, tc.estimated)
+			PostTextConsumeQuota(ctx, info, &dto.Usage{PromptTokens: 15, CompletionTokens: 4, TotalTokens: 19}, nil)
+			require.True(t, info.StreamStatus.BillingSettled)
+			require.Equal(t, tc.want, getSubscriptionUsed(t, id))
+			require.Equal(t, 2000, getUserQuota(t, id))
+			require.NoError(t, session.SettleTokenBilling(19, 0))
+			require.Equal(t, tc.want, getSubscriptionUsed(t, id))
 		})
 	}
 }

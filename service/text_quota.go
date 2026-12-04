@@ -464,10 +464,10 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 			}
 		}
 	}
-	avoidEstimatedCharge := shouldSkipEstimatedClientGoneUsage(relayInfo) && !summary.FixedPriceBilling
+	avoidEstimatedCharge := shouldSkipEstimatedClientGoneUsage(relayInfo) && (tokenSubscription || !summary.FixedPriceBilling)
 	if avoidEstimatedCharge {
 		summary.Quota = 0
-		extraContent = append(extraContent, "客户端已断开且上游未提供真实用量，不按本地估算扣费")
+		extraContent = append(extraContent, "客户端已断开且上游未提供真实用量，待对账，不按本地估算扣费")
 	}
 
 	for _, item := range summary.ToolSurchargeItems {
@@ -494,7 +494,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		toolQuota, clamp = common.QuotaFromDecimalChecked(summary.ToolCallSurchargeQuota)
 		noteQuotaClamp(relayInfo, clamp)
 	}
-	if tokenSubscription {
+	if tokenSubscription && !avoidEstimatedCharge {
 		// Token subscriptions charge raw LLM input+output tokens. Tool fees
 		// remain separate and are settled against the wallet below.
 		summary.Quota = summary.TotalTokens
@@ -513,7 +513,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	var settleErr error
 	if tokenSubscription {
 		if session, ok := relayInfo.Billing.(*BillingSession); ok {
-			settleErr = session.SettleTokenBilling(summary.TotalTokens, toolQuota)
+			settleErr = session.SettleTokenBilling(summary.Quota, toolQuota)
 		} else {
 			settleErr = fmt.Errorf("token subscription billing session is missing")
 		}
@@ -549,6 +549,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other.SetPublic("usage_semantic", "anthropic")
 	} else {
 		other = GenerateTextOtherInfo(ctx, relayInfo, summary.ModelRatio, summary.GroupRatio, summary.CompletionRatio, summary.CacheTokens, summary.CacheRatio, summary.ModelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
+	}
+	if avoidEstimatedCharge {
+		other.SetAdmin("usage_reconciliation_required", true)
 	}
 	appendUsageBillingPathForLog(other, common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens), originUsage)
 	if settleErr != nil {

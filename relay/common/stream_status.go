@@ -1,6 +1,8 @@
 package common
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -102,7 +104,7 @@ func (s *StreamStatus) SetEndReason(reason StreamEndReason, err error) {
 	if s == nil {
 		return
 	}
-	if reason == StreamEndReasonClientGone {
+	if reason == StreamEndReasonClientGone && (err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 		s.mu.Lock()
 		s.observeContextDone(time.Now())
 		s.mu.Unlock()

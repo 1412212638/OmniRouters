@@ -424,7 +424,7 @@ type Message struct {
 	ToolCallId       string          `json:"tool_call_id,omitempty"`
 	// Tools carries Kimi K3 dynamic tool loading declarations on a system message.
 	// Same shape as the top-level tools array; passthrough-only for OpenAI-compatible upstreams.
-	Tools            json.RawMessage `json:"tools,omitempty"`
+	Tools json.RawMessage `json:"tools,omitempty"`
 	// Annotations is an official Chat response field. Keeping it on the shared
 	// message type also preserves annotations when clients replay assistant output.
 	Annotations   json.RawMessage `json:"annotations,omitempty"`
@@ -973,11 +973,10 @@ type WebSearchOptions struct {
 
 // https://platform.openai.com/docs/api-reference/responses/create
 type OpenAIResponsesRequest struct {
-	Model   string          `json:"model"`
-	Input   json.RawMessage `json:"input,omitempty"`
-	Include json.RawMessage `json:"include,omitempty"`
-	// 在后台运行推理，暂时还不支持依赖的接口
-	// Background         json.RawMessage `json:"background,omitempty"`
+	Model             string          `json:"model"`
+	Input             json.RawMessage `json:"input,omitempty"`
+	Include           json.RawMessage `json:"include,omitempty"`
+	Background        *bool           `json:"background,omitempty"`
 	Conversation      json.RawMessage `json:"conversation,omitempty"`
 	ContextManagement json.RawMessage `json:"context_management,omitempty"`
 	Instructions      json.RawMessage `json:"instructions,omitempty"`

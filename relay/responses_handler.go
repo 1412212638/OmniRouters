@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -17,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/model_setting"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
@@ -108,6 +110,13 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 			}
 		}
 
+		if len(info.ParamOverride) > 0 && info.RelayMode == relayconstant.RelayModeResponses {
+			// Routing and billing use these client-selected fields. Overrides may adjust the model's parameters but cannot substitute another stored resource or silently change its lifecycle.
+			previous, store, background := gjson.GetBytes(jsonData, "previous_response_id"), gjson.GetBytes(jsonData, "store"), gjson.GetBytes(jsonData, "background")
+			if previous.String() != responsesReq.PreviousResponseID || background.Bool() != (responsesReq.Background != nil && *responsesReq.Background) || (store.Raw != string(responsesReq.Store) && !(info.ChannelOtherSettings.DisableStore && !store.Exists())) {
+				return types.NewError(fmt.Errorf("channel override conflicts with Responses storage or routing parameters"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
+			}
+		}
 		logger.LogDebug(c, "requestBody: %s", jsonData)
 		body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
 		if err != nil {
@@ -129,7 +138,7 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	if resp != nil {
 		httpResp = resp.(*http.Response)
 
-		if httpResp.StatusCode != http.StatusOK {
+		if httpResp.StatusCode != http.StatusOK && !(httpResp.StatusCode == http.StatusAccepted && request.Background != nil && *request.Background) {
 			newAPIError = service.RelayErrorHandler(c.Request.Context(), httpResp, false)
 			// reset status code 重置状态码
 			service.ResetStatusCode(newAPIError, statusCodeMappingStr)
@@ -144,7 +153,17 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 		return newAPIError
 	}
 
+	if info.ResponseSettlementQueued {
+		return nil
+	}
 	usageDto := usage.(*dto.Usage)
+	if info.StoredResponseID != "" && (info.ResponsePending || (info.StreamStatus != nil && info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone && (usageDto == nil || common.GetContextKeyBool(c, constant.ContextKeyLocalCountTokens)))) {
+		if err := service.QueueResponseSettlement(info); err == nil {
+			return nil
+		} else {
+			logger.LogError(c, "cannot queue response settlement: "+err.Error())
+		}
+	}
 	if info.RelayMode == relayconstant.RelayModeResponsesCompact {
 		originModelName := info.OriginModelName
 		originPriceData := info.PriceData

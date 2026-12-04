@@ -164,6 +164,16 @@ func findStreamResponseWriter(writer http.ResponseWriter) *streamResponseWriter 
 }
 
 func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo, dataHandler func(data string, sr *StreamResult)) {
+	streamScannerHandler(c, resp, info, dataHandler, false)
+}
+
+// StreamScannerWithUsageDrain lets handlers consume billing events after a
+// downstream write fails, even before net/http cancels the request.
+func StreamScannerWithUsageDrain(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo, dataHandler func(string, *StreamResult)) {
+	streamScannerHandler(c, resp, info, dataHandler, true)
+}
+
+func streamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo, dataHandler func(string, *StreamResult), drainWriteErrors bool) {
 
 	if resp == nil || dataHandler == nil {
 		return
@@ -245,6 +255,11 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 
 	ctx = context.WithValue(ctx, "stop_chan", stopChan)
 
+	sr := newStreamResult(info.StreamStatus)
+	if drainWriteErrors {
+		sr.downstreamFailed = make(chan struct{})
+	}
+
 	// Handle ping data sending with improved error handling
 	if pingEnabled && pingTicker != nil {
 		wg.Add(1)
@@ -272,7 +287,12 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 					func() {
 						writeMutex.Lock()
 						defer writeMutex.Unlock()
-						err = PingData(c)
+						if !sr.DownstreamGone() {
+							err = PingData(c)
+							if err != nil && drainWriteErrors {
+								sr.DrainAfterWriteError(err)
+							}
+						}
 					}()
 					if err != nil {
 						logger.LogError(c, "ping data error: "+err.Error())
@@ -280,6 +300,8 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 						return
 					}
 					logger.LogDebug(c, "ping data sent")
+				case <-sr.downstreamFailed:
+					return
 				case <-ctx.Done():
 					return
 				case <-stopChan:
@@ -296,7 +318,6 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	}
 
 	dataChan := make(chan string, 10)
-	sr := newStreamResult(info.StreamStatus)
 
 	wg.Add(1)
 	gopool.Go(func() {
@@ -392,17 +413,19 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	})
 
 	// 主循环等待完成或超时
+	var drain bool
 	select {
 	case <-ticker.C:
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonTimeout, nil)
 	case <-stopChan:
 		// EndReason already set by the goroutine that triggered stopChan
 	case <-c.Request.Context().Done():
-		// 客户端断开后不要立即关闭上游 body。很多 provider 只在终止事件
-		// 中发送 usage；让 scanner 在有限窗口内继续消费，才能保留真实用量。
-		// dataHandler 仍会运行，但所有标准写出函数都会看到已取消的请求
-		// 上下文并跳过向下游写入。
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, c.Request.Context().Err())
+		drain = true
+	case <-sr.downstreamFailed:
+		drain = true
+	}
+	if drain {
 		drainTimer := time.NewTimer(operation_setting.GetClientGoneDrainTimeout())
 		select {
 		case <-stopChan:
@@ -418,6 +441,17 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	}
 
 	cleanup()
+	// A buffered event can fail delivery after the reader has already seen EOF or [DONE].
+	if drainWriteErrors && info.StreamStatus.IsNormalEnd() && !sr.done {
+		disconnect := sr.deliveryError
+		if disconnect == nil {
+			disconnect = c.Request.Context().Err()
+		}
+		if disconnect != nil {
+			info.StreamStatus.EndReason = relaycommon.StreamEndReasonClientGone
+			info.StreamStatus.EndError = disconnect
+		}
+	}
 	// All stream goroutines have joined. Done from a successfully delivered
 	// protocol completion can now correct a cancellation that won while its
 	// callback was still running. Bare EOF and failed writes never qualify.
