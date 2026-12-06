@@ -436,6 +436,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
               cell: (perf) => (
                 <UptimeSparkline
                   size='sm'
+                  overallRate={perf.success_rate}
                   series={uptimeByGroup[perf.group] ?? []}
                 />
               ),

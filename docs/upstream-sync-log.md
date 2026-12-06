@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-06 - Preserve upstream errors at Auto retry exhaustion
+
+- Local fix for the reported single-group Auto key with two retries. The selector resets the retry budget only when another candidate group exists. If a text relay tries the remaining Auto candidates and none serve the request, it retains the previous attempt's error. Initial selection failures and actual lookup errors retain their existing handling.
+- The default model detail group row uses the API's group success rate and the same formatting as the selected group's summary. Individual bars retain their bucket rates. Sampling still uses the configured exclusions and existing historical counters.
+- Verified single- and multi-group retry termination, controller error identity for 400 and 502, missing initial channels, and the metrics tests. A local SQLite metrics replay gave 100% for 53 successes plus 16 excluded 400s and 98.15% after adding a 502. The default frontend type check passed. Rendered the detail page with the reported uneven bucket sizes and verified both percentages show 76.81%. Source commit titled `Preserve upstream errors when Auto retries are exhausted` for push to `origin/main`. Production rollout pending.
+
 ## 2026-12-04 - Route native Responses lifecycle calls to their creating upstream
 
 - Added per-channel capabilities, default UI configuration/locales, scoped origin storage and migrations, retrieval, cancellation, deletion, input items, stream resumption and input counting. Existing compaction, ordinary generation, native tools and plugin retrieval keep their own handlers. Documented the public endpoints and the limits of provider detection.

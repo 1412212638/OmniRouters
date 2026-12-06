@@ -48,6 +48,8 @@
 
 ## 模型路由的权限与可用性
 
+2026-12-06 已在本地验证。Auto 只有在后面还有候选分组时才重置重试预算。同步中继尝试过上游后，若剩余候选中没有可用渠道，会保留上一次尝试的错误供客户端响应和成功率排除规则使用。模型详情分组行与单分组顶部均使用后端按请求汇总的成功率，柱形保留逐时段比例。历史聚合不回算，生产部署待验证。见[选路](../../service/channel_select.go)、[中继](../../controller/relay.go)、[详情页](../../web/default/src/features/pricing/components/model-details-performance.tsx)。
+
 2026-11-30 核对上游 `50a976702` 及本地实现。Token 订阅套餐按最终路由模型名精确校验白名单。插件请求使用解析后的模型名，指定固定渠道时也须通过校验。套餐外返回 HTTP 403 和 `access_denied`。thinking 通配和 `@effort` 基础模型回退只用于选渠。额度套餐沿用原有授权，独立 Search/Fetch 请求沿用钱包按次计费。见[分发入口](../../middleware/distributor.go)、[插件模型解析](../../middleware/task_plugin.go)、[订阅权限](../../service/subscription_access.go)。
 
 Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选分组顺序和套餐分组限制。普通和插件请求在最终选不到渠道时才查询能力表区分原因。当前可选分组都未配置该模型返回 404，已配置但渠道停用或条件筛选后无可用渠道返回 503。若某次查询出错，仍可使用后续分组或插件规范名选中的健康渠道。查询出错且最终未选到渠道时返回 503。普通固定渠道沿用原有错误处理，客户端错误中省略插件身份。数据库方言的本地回归覆盖 SQLite，MySQL、PostgreSQL 和线上路由仍待核验。见[可用性判断](../../service/channel_select.go)、[渠道能力表](../../model/ability.go)、[分发回归](../../middleware/distributor_availability_test.go)。

@@ -126,4 +126,28 @@ func TestCacheGetRandomSatisfiedChannelUsesTokenAutoGroupsWhenGlobalAutoIsEmpty(
 	assert.Equal(t, 2102, second.Id)
 	assert.Equal(t, "default", selectedGroup)
 	assert.Equal(t, "default", common.GetContextKeyString(ctx, constant.ContextKeyAutoGroup))
+	param.IncreaseRetry()
+	require.Greater(t, param.GetRetry(), common.RetryTimes, "the last group must end the retry loop")
+}
+
+func TestAutoGroupWithTwoRetriesStopsAfterThreeAttempts(t *testing.T) {
+	db := setupChannelSelectAutoGroupsTest(t)
+	common.RetryTimes = 2
+	const modelName = "single-auto-retry-model"
+	createChannelSelectAutoGroupsChannel(t, db, 2103, "vip", modelName)
+	model.InitChannelCache()
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	common.SetContextKey(ctx, constant.ContextKeyUserGroup, "default")
+	common.SetContextKey(ctx, constant.ContextKeyTokenAutoGroups, []string{"vip"})
+	common.SetContextKey(ctx, constant.ContextKeyTokenCrossGroupRetry, true)
+	param := &RetryParam{Ctx: ctx, TokenGroup: "auto", ModelName: modelName}
+	for attempt := 0; attempt <= common.RetryTimes; attempt++ {
+		ch, group, err := CacheGetRandomSatisfiedChannel(param)
+		require.NoError(t, err)
+		require.NotNil(t, ch)
+		require.Equal(t, "vip", group)
+		require.Equal(t, attempt, param.GetRetry())
+		param.IncreaseRetry()
+	}
+	require.Greater(t, param.GetRetry(), common.RetryTimes)
 }

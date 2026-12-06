@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +18,24 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
+
+func TestExhaustedAutoSelectionKeepsLastAttemptError(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+	common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, []string{"default"})
+	common.SetContextKey(c, constant.ContextKeyAutoGroupIndex, 1)
+	param := &service.RetryParam{Ctx: c, TokenGroup: "auto", ModelName: "test-model"}
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}}
+
+	_, err := getChannel(c, info, param)
+	require.NotNil(t, err)
+	require.Equal(t, types.ErrorCodeGetChannelFailed, err.GetErrorCode())
+	for _, status := range []int{http.StatusBadRequest, http.StatusBadGateway} {
+		info.LastError = types.NewOpenAIError(errors.New("upstream rejected request"), types.ErrorCodeBadResponseStatusCode, status)
+		_, err = getChannel(c, info, param)
+		require.Same(t, info.LastError, err)
+	}
+}
 
 func TestImageRelayRetryAndAutoDisableForLocalFailures(t *testing.T) {
 	previousAutoDisable := common.AutomaticDisableChannelEnabled
