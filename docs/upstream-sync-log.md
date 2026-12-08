@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-08 - Support HappyWan video generation in Alibaba Bailian
+
+- Local feature based on the [HappyWan API contract](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference) and [Bailian pricing](https://help.aliyun.com/zh/model-studio/model-pricing). Alibaba factory plugin 1.4.3 declares `happywan` and `happywan-prime`. The native video submission and query, OpenAI Videos and Responses share validation and conversion. Both models accept smart or 2–45 second duration, frame and multimodal references, edit and extension. Optional JPEG last-frame output is available alongside the video.
+- The task pricing matrix exposes generated seconds and reference-video seconds per output resolution. Automatic output and unknown reference input reserve at most 45 seconds each. Valid completion facts settle independently. A total and one component can recover the other. A total alone cannot split the Prime tariffs. Wan3 retains its existing combined meter. Existing per-call pricing can be used for a flat task price.
+- Verified Alibaba plugin and router tests, JS syntax, and 27 existing catalog/pricing tests. Corrected an existing test expectation for the default audio fact of wan2.6-i2v-flash. No live paid generation, cluster deployment or production price change.
+- Source commit titled `Support HappyWan video generation in Alibaba Bailian` for push to `origin/main`.
+
 ## 2026-12-08 - Add monthly channel usage to the admin channel list
 
 - Local feature. The default channel table and cards open a six-month report from the visible used amount. The report uses Beijing calendar months, supports earlier periods and per-model expansion, and shows recorded net quota and input, output, cache read and cache write tokens. The existing permissioned reset and upstream balance actions remain separate.

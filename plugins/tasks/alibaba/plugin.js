@@ -1,6 +1,9 @@
 // Protocol capabilities, not prices. Keep defaults and validation shared by
 // native requests, compatibility protocols, and submission billing facts.
+const HAPPYWAN = { kind: "all", resolutions: ["480P", "720P", "1080P"], defaultResolution: "1080P", maxDuration: 45 };
 const WAN_MODELS = {
+  happywan: HAPPYWAN,
+  "happywan-prime": HAPPYWAN,
   "wan3.0-video": { kind: "all", resolutions: ["480P", "720P", "1080P"], defaultResolution: "1080P", maxDuration: 30 },
   "wan3.0-video-prime": { kind: "all", resolutions: ["480P", "720P", "1080P"], defaultResolution: "1080P", maxDuration: 30 },
   "wan2.7-t2v": { kind: "t2v", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15 },
@@ -204,13 +207,20 @@ function wanVideoUsageProfiles() {
     const resolutions = WAN_MODELS[key].resolutions;
     const audio = WAN_AUDIO_VIDEO_MODELS.includes(key);
     const wan3 = key === "wan3.0-video" || key === "wan3.0-video-prime";
+    const happywan = WAN_MODELS[key] === HAPPYWAN;
     const shape =
       resolutions.join("/") +
       (audio ? "+audio" : "") +
-      (wan3 ? "+wan3" : "");
+      (wan3 ? "+wan3" : "") + (happywan ? "+happywan" : "");
     let profile = profiles.find((entry) => entry.shape === shape);
     if (!profile) {
       profile = { shape: shape, models: [], schema: wanVideoUsageSchema(resolutions, audio, wan3) };
+      if (happywan) {
+        profile.schema.input_video_seconds = {
+          type: "number", unit: "second",
+          description: { en: "Input video unit price", zh: "输入视频单价" },
+        };
+      }
       profiles.push(profile);
     }
     profile.models.push(model);
@@ -224,15 +234,16 @@ export const meta = {
   name: "Alibaba Bailian",
   icon: "Bailian.Color",
   description: {
-    en: "Alibaba Cloud Bailian image and video generation (Wan, Qwen-Image, Z-Image)",
-    zh: "阿里云百炼图片与视频生成（万相、千问图像、Z-Image）",
+    en: "Alibaba Cloud Bailian image and video generation (HappyWan, Wan, Qwen-Image, Z-Image)",
+    zh: "阿里云百炼图片与视频生成（HappyWan、万相、千问图像、Z-Image）",
   },
-  // Compatible backport of the independent Alibaba 1.5.0 protocol changes.
-  version: "1.4.2",
+  version: "1.4.3",
   author: { name: "QuantumNous" },
   channelTypes: [17],
   // Literal metadata also supports the dashboard's static script preview.
   models: [
+    "happywan",
+    "happywan-prime",
     "wan3.0-video",
     "wan3.0-video-prime",
     "wan2.7-t2v",
@@ -741,10 +752,16 @@ function normalizeResolution(value) {
   return resolution;
 }
 
-function videoSize(value) {
+const HAPPYWAN_SIZES = {
+  "480P": { "16:9": "854*480", "4:3": "752*560", "1:1": "640*640", "3:4": "560*752", "9:16": "480*854", "21:9": "992*432" },
+  "720P": { "16:9": "1280*720", "4:3": "1112*834", "1:1": "960*960", "3:4": "834*1112", "9:16": "720*1280", "21:9": "1470*630" },
+  "1080P": { "16:9": "1920*1080", "4:3": "1664*1248", "1:1": "1440*1440", "3:4": "1248*1664", "9:16": "1080*1920", "21:9": "2206*946" },
+};
+
+function videoSize(value, tables = [LEGACY_SIZES, MODERN_SIZES]) {
   const size = trimmed(value).replace(/x/i, "*");
   if (!size.includes("*")) return { resolution: normalizeResolution(size) };
-  for (const sizes of [LEGACY_SIZES, MODERN_SIZES]) {
+  for (const sizes of tables) {
     for (const resolution of Object.keys(sizes)) {
       for (const ratio of Object.keys(sizes[resolution])) {
         if (sizes[resolution][ratio] === size) return { resolution: resolution, ratio: ratio };
@@ -762,6 +779,7 @@ function videoAction(req) {
       trimmed(source.img_url) ||
       trimmed(source.image_url) ||
       trimmed(source.first_frame_url) ||
+      trimmed(source.last_frame_url) ||
       (Array.isArray(source.media) && source.media.length)
     )
       return "image_to_video";
@@ -769,10 +787,21 @@ function videoAction(req) {
   return "text_to_video";
 }
 
+function validateHappyWanMode(mode, counts, parameters) {
+  if (!["auto", "reference", "edit", "extend"].includes(mode)) throw new Error("invalid reference_task_type");
+  if (mode !== "auto" && !counts.reference_video && !counts.reference_image && !counts.reference_audio)
+    throw new Error(mode + " requires reference media");
+  if (mode === "edit" && (!counts.reference_video || parameters.duration !== -1 || parameters.ratio !== "adaptive"))
+    throw new Error("edit requires a reference video, adaptive ratio and smart duration");
+  if (mode === "extend" && (!counts.reference_video || counts.reference_image || counts.reference_audio || parameters.ratio !== "adaptive"))
+    throw new Error("extend requires only reference videos and adaptive ratio");
+}
+
 function convert(ctx) {
   const req = ctx.requestBody;
   const upstreamModel = ctx.upstreamModel || req.model;
   const profile = modelProfile(upstreamModel);
+  const happywan = profile === HAPPYWAN;
   const metadata = objectValue(req.metadata, "metadata");
   if (metadata.model !== undefined && metadata.model !== upstreamModel) throw new Error("can't change model with metadata");
   const input = {};
@@ -783,11 +812,20 @@ function convert(ctx) {
   if (image && input.img_url === undefined) input.img_url = image;
   Object.assign(input, objectValue(metadata.input, "metadata.input"));
   const nativeParameters = objectValue(metadata.parameters, "metadata.parameters");
-  const parameters = profile.kind === "speech" ? {} : { prompt_extend: true };
-  for (const key of ["resolution", "ratio", "prompt_extend", "watermark", "audio", "seed", "shot_type"]) {
+  const parameters = profile.kind === "speech" || happywan ? {} : { prompt_extend: true };
+  const parameterKeys = happywan
+    ? ["resolution", "ratio", "watermark", "audio", "reference_task_type", "return_last_frame", "output_format"]
+    : ["resolution", "ratio", "prompt_extend", "watermark", "audio", "seed", "shot_type"];
+  for (const key of parameterKeys) {
     if (req[key] !== undefined) parameters[key] = req[key];
+    if (nativeParameters[key] !== undefined) parameters[key] = nativeParameters[key];
   }
-  Object.assign(parameters, nativeParameters);
+  if (happywan) {
+    if (parameters.return_last_frame !== undefined && typeof parameters.return_last_frame !== "boolean")
+      throw new Error("return_last_frame must be a boolean");
+    if (parameters.output_format !== undefined && !["mp4", "mov"].includes(parameters.output_format))
+      throw new Error("output_format must be mp4 or mov");
+  } else Object.assign(parameters, nativeParameters);
   for (const key of ["prompt_extend", "watermark", "audio"]) {
     if (parameters[key] != null && typeof parameters[key] !== "boolean") throw new Error(key + " must be a boolean");
   }
@@ -795,7 +833,7 @@ function convert(ctx) {
     throw new Error("seed must be an integer between " + (profile.kind === "all" ? -1 : 0) + " and 2147483647");
 
   const sizeValue = nativeParameters.size ?? req.size;
-  const size = sizeValue == null || sizeValue === "" ? {} : videoSize(sizeValue);
+  const size = sizeValue == null || sizeValue === "" ? {} : videoSize(sizeValue, happywan ? [HAPPYWAN_SIZES] : undefined);
   let resolution = normalizeResolution(parameters.resolution ?? size.resolution ?? profile.defaultResolution);
   let ratio = parameters.ratio ?? size.ratio ?? (profile.kind === "all" ? "adaptive" : "16:9");
   // In the legacy T2V protocol the explicit native size is authoritative.
@@ -825,8 +863,8 @@ function convert(ctx) {
   const rawDuration = nativeParameters.duration ?? (req.auto_duration === true ? -1 : (req.duration ?? req.seconds));
   if (rawDuration != null && ((typeof rawDuration !== "number" && typeof rawDuration !== "string") || String(rawDuration).trim() === ""))
     throw new Error("duration must be a number");
-  const duration = rawDuration == null ? 5 : Number(rawDuration);
-  if (duration === -1 && profile.kind !== "all") throw new Error("duration -1 (smart duration) is only supported by wan3.0 models");
+  const duration = rawDuration == null ? (happywan ? -1 : 5) : Number(rawDuration);
+  if (duration === -1 && profile.kind !== "all") throw new Error("duration -1 (smart duration) is only supported by wan3.0 and HappyWan models");
   if (profile.kind === "speech") {
     if (rawDuration != null && (!Number.isFinite(duration) || duration <= 0 || duration >= 20))
       throw new Error("wan2.2-s2v duration must be positive and less than 20 seconds; output follows the audio");
@@ -844,19 +882,26 @@ function convert(ctx) {
     if (input.media !== undefined && !Array.isArray(input.media)) throw new Error("input.media must be an array");
     if (!input.media || input.media.length === 0) {
       input.media = [];
-      const first = trimmed(input.first_frame_url) || trimmed(input.img_url) || firstImage(req);
+      const first = trimmed(input.first_frame_url) || trimmed(input.img_url) || (happywan && trimmed(input.image_url)) || firstImage(req);
       const last = trimmed(input.last_frame_url) || secondImage(req);
-      if (first) input.media.push({ type: "first_frame", url: first });
-      if (last) input.media.push({ type: "last_frame", url: last });
+      if (happywan && req.images && (req.images.length > 2 || parameters.reference_task_type === "reference")) {
+        for (const url of req.images) input.media.push({ type: "reference_image", url: url });
+      } else {
+        if (first) input.media.push({ type: "first_frame", url: first });
+        if (last) input.media.push({ type: "last_frame", url: last });
+      }
       if (trimmed(input.audio_url)) input.media.push({ type: profile.kind === "media" ? "driving_audio" : "reference_audio", url: input.audio_url });
     }
     const counts = {};
     const limits =
-      profile.kind === "media"
+      happywan
+        ? { first_frame: 1, last_frame: 1, reference_image: 50, reference_video: 10, reference_audio: 10 }
+        : profile.kind === "media"
         ? { first_frame: 1, last_frame: 1, driving_audio: 1, first_clip: 1 }
         : { first_frame: 1, last_frame: 1, reference_image: 10, reference_video: 5, reference_audio: 5, file: 1, link: 1 };
     for (const media of input.media) {
       if (!media || !Object.prototype.hasOwnProperty.call(limits, media.type) || !trimmed(media.url)) throw new Error("invalid input.media type or url");
+      if (happywan && typeof media.url !== "string") throw new Error("input.media url must be a string");
       counts[media.type] = (counts[media.type] || 0) + 1;
       if (counts[media.type] > limits[media.type]) throw new Error("too many input.media entries for " + media.type);
     }
@@ -866,9 +911,13 @@ function convert(ctx) {
     } else {
       const frames = counts.first_frame || counts.last_frame;
       const references = counts.reference_image || counts.reference_video || counts.reference_audio || counts.file || counts.link;
-      if ((frames && references) || (counts.file && counts.link) || (counts.last_frame && !counts.first_frame))
-        throw new Error("unsupported wan3.0 input.media combination");
-      if (!trimmed(input.prompt) && !input.media.length) throw new Error("wan3.0-video requires prompt or input.media");
+      if ((frames && references) || (counts.file && counts.link) || (!happywan && counts.last_frame && !counts.first_frame))
+        throw new Error("unsupported " + upstreamModel + " input.media combination");
+      if (!trimmed(input.prompt) && !input.media.length) throw new Error(upstreamModel + " requires prompt or input.media");
+      if (happywan) {
+        validateHappyWanMode(parameters.reference_task_type ?? "auto", counts, parameters);
+        delete input.image_url;
+      }
     }
     if (!input.media.length) delete input.media;
     delete input.img_url;
@@ -998,10 +1047,13 @@ export function buildSubmitRequest(ctx) {
   const body = convert(ctx);
   const kind = modelProfile(body.model).kind;
   const service = kind === "frames" || kind === "speech" ? "image2video" : "video-generation";
+  const headers = { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json", "X-DashScope-Async": "enable" };
+  if (modelProfile(body.model) === HAPPYWAN && (body.input.media || []).some((item) => item.url.startsWith("oss://")))
+    headers["X-DashScope-OssResourceResolve"] = "enable";
   return {
     url: apiRoot(ctx) + "/api/v1/services/aigc/" + service + "/video-synthesis",
     method: "POST",
-    headers: { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json", "X-DashScope-Async": "enable" },
+    headers: headers,
     body: body,
     action: videoAction(body.input),
   };
@@ -1092,6 +1144,15 @@ export function extractUsage(ctx) {
   const hasVideo = (body.input.media || []).some(function (media) {
     return media.type === "reference_video";
   });
+  if (modelProfile(body.model) === HAPPYWAN) {
+    // Per-call pricing is flat. Per-second tariffs use the two independent expression facts.
+    if (ctx.usagePurpose === "billing_ratios") return {};
+    return {
+      seconds: body.parameters.duration === -1 ? HAPPYWAN.maxDuration : body.parameters.duration,
+      input_video_seconds: hasVideo ? HAPPYWAN.maxDuration : 0,
+      resolution: body.parameters.resolution,
+    };
+  }
   let seconds = body.parameters.duration;
   if (kind === "speech") seconds = 20;
   else if (kind === "all" && (hasVideo || seconds === -1)) seconds = 30;
@@ -1123,6 +1184,20 @@ export function extractUsageOnComplete(task, taskResult, body) {
   const usage = (body && body.usage) || {};
   const facts = {};
   const model = modelKey(task && (task.upstreamModel || task.model));
+  if (WAN_MODELS[model] === HAPPYWAN) {
+    // duration is the sum. A known component can recover the other if absent.
+    let input = usage.input_video_duration, generated = usage.output_video_duration;
+    const valid = (value) => Number.isFinite(value) && value >= 0 && value <= HAPPYWAN.maxDuration;
+    if (Number.isFinite(usage.duration) && usage.duration > 0 && usage.duration <= 2 * HAPPYWAN.maxDuration) {
+      if (input == null && valid(generated) && generated > 0) input = usage.duration - generated;
+      else if (generated == null && valid(input)) generated = usage.duration - input;
+    }
+    if (valid(input)) facts.input_video_seconds = input;
+    if (valid(generated) && generated > 0) facts.seconds = generated;
+    const resolution = normalizeResolution(usage.SR);
+    if (HAPPYWAN.resolutions.includes(resolution)) facts.resolution = resolution;
+    return facts;
+  }
   if (model === "wan3.0-video" || model === "wan3.0-video-prime" || (!model && usage.input_video_duration != null)) {
     const inputSeconds = usage.input_video_duration;
     const outputSeconds = usage.output_video_duration ?? usage.duration;
@@ -1202,12 +1277,16 @@ export function listArtifacts(task) {
     return images.map(function (_, index) {
       return { key: "image-" + (index + 1), type: "image" };
     });
-  return videoURL(body) ? [{ key: "video", type: "video" }] : [];
+  if (!videoURL(body)) return [];
+  const artifacts = [{ key: "video", type: "video" }];
+  if (trimmed(body.output.last_frame_url)) artifacts.push({ key: "last-frame", type: "image" });
+  return artifacts;
 }
 
 export function buildContentRequest(ctx) {
   let url;
   if (ctx.artifactKey === "video") url = videoURL(artifactData(ctx));
+  else if (ctx.artifactKey === "last-frame") url = trimmed((artifactData(ctx).output || {}).last_frame_url);
   else {
     const images = imageContent(artifactData(ctx)).filter(function (part) {
       return part.image;
@@ -1306,6 +1385,9 @@ export const protocols = {
         "duration",
         "seconds",
         "auto_duration",
+        "reference_task_type",
+        "return_last_frame",
+        "output_format",
         "prompt_extend",
         "watermark",
         "audio",
@@ -1510,7 +1592,7 @@ export const protocols = {
         else if (req.duration !== undefined) req.seconds = Number(req.duration);
         if (req.duration !== undefined) req.duration = Number(req.duration);
         if (req.seed !== undefined) req.seed = Number(req.seed);
-        for (const key of ["prompt_extend", "watermark", "audio", "auto_duration"]) {
+        for (const key of ["prompt_extend", "watermark", "audio", "auto_duration", "return_last_frame"]) {
           if (req[key] === undefined) continue;
           if (req[key] !== "true" && req[key] !== "false") throw new Error(key + " must be true or false");
           req[key] = req[key] === "true";

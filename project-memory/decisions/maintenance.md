@@ -200,3 +200,9 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 ## Responses 多渠道归属与后台结算
 
 2026-12-04 核对。需要持久化的原生响应按用户、组织、平台 Key、渠道和上游凭据定位。后台响应返回前登记预扣快照，集群轮询与用户 GET 分离。无法确认已执行多少财务更新时进入人工核对，避免重复扣款。其他类型的上游继续承担普通生成；兼容网关的管理端可显式配置原生能力。已用模拟服务和 SQLite 检验，生产供应商的版本和留存期仍需按实际部署确认。见[接口和维护说明](../../docs/responses-api.md)、[路由回归](../../router/native_responses_test.go)、[轮询和余额回归](../../controller/response_polling_test.go)。
+
+## 百炼 HappyWan 视频计费
+
+2026-12-08 核实。内置 Alibaba Bailian 1.4.3 为 `happywan` 和 `happywan-prime` 提供分辨率分档的输入、输出视频秒价。百炼的 `usage.duration` 是总时长；任务定价字段 `seconds` 只记录生成视频秒数，`input_video_seconds` 单独记录参考视频秒数。自动生成时长和未知参考视频时长分别按 45 秒预扣。百炼回传有效分项后更新对应预估。旧 Wan3 仍用合计秒数。渠道使用与业务空间、地域匹配的 Base URL 和密钥。文档对延长任务的素材组合有两种描述，目前按参数表限定仅参考视频，混合素材延长尚未实测。已验证本地模拟响应，线上生成和站点销售单价待部署确认。
+
+来源：[百炼 API](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)、[官方定价](https://help.aliyun.com/zh/model-studio/model-pricing)、[插件](../../plugins/tasks/alibaba/plugin.js)、[回归测试](../../plugins/alibaba_happywan_test.go)。

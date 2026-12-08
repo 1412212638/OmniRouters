@@ -356,7 +356,11 @@ func TestAlibabaWanModelCapabilities(t *testing.T) {
 			request := alibabaObject(t, value)["requestBody"].(map[string]any)
 			body, facts, url := submitAlibabaRequest(t, plugin, tc.model, request)
 			assert.Equal(t, "https://dashscope.aliyuncs.com/api/v1/services/aigc/"+tc.service+"/video-synthesis", url)
-			assert.Equal(t, map[string]any{"seconds": tc.seconds, "resolution": tc.resolution}, facts)
+			wantFacts := map[string]any{"seconds": tc.seconds, "resolution": tc.resolution}
+			if tc.model == "wan2.6-i2v-flash" {
+				wantFacts["audio"] = true
+			}
+			assert.Equal(t, wantFacts, facts)
 			assert.Equal(t, tc.input, body["input"])
 			parameters := body["parameters"].(map[string]any)
 			if tc.size != "" {
@@ -585,6 +589,12 @@ func TestAlibabaWanCompletionFactsAndArtifacts(t *testing.T) {
 		facts map[string]any
 	}{
 		{"digital human fractional duration", "wan2.2-s2v", map[string]any{"duration": 18.13, "SR": 480}, map[string]any{"seconds": 18.13, "resolution": "480P"}},
+		{"HappyWan separate meters", "happywan-prime", map[string]any{"input_video_duration": 4.25, "output_video_duration": 6.5, "duration": 10.75, "SR": 720}, map[string]any{"input_video_seconds": 4.25, "seconds": 6.5, "resolution": "720P"}},
+		{"HappyWan no input video", "happywan", map[string]any{"input_video_duration": 0, "output_video_duration": 5}, map[string]any{"input_video_seconds": float64(0), "seconds": float64(5)}},
+		{"HappyWan partial usage with total", "happywan-prime", map[string]any{"duration": 10, "output_video_duration": 6}, map[string]any{"seconds": float64(6), "input_video_seconds": float64(4)}},
+		{"HappyWan partial usage without total", "happywan-prime", map[string]any{"output_video_duration": 6}, map[string]any{"seconds": float64(6)}},
+		{"HappyWan total alone cannot be split", "happywan", map[string]any{"duration": 12.5}, nil},
+		{"HappyWan rejects invalid usage", "happywan", map[string]any{"input_video_duration": -1, "output_video_duration": 46, "SR": 4320}, nil},
 		{"Wan3 input plus output", "wan3.0-video", map[string]any{"input_video_duration": 4.25, "output_video_duration": 6.5, "duration": 6.5, "SR": 720}, map[string]any{"seconds": 10.75, "resolution": "720P"}},
 		{"Wan3 without reference video", "wan3.0-video-prime", map[string]any{"input_video_duration": 0, "output_video_duration": 8, "SR": 1080}, map[string]any{"seconds": float64(8), "resolution": "1080P"}},
 		{"Wan3 missing input duration preserves reserved seconds", "wan3.0-video", map[string]any{"output_video_duration": 6, "SR": 720}, map[string]any{"resolution": "720P"}},
