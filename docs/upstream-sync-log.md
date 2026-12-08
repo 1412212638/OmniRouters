@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-09 - Retire the UI redesign drafts
+
+- At the user's request, removed the P0 brief and rollout plan added in `4ded5de6d` and updated the project memory. Deleted the local design-system draft, prototype worktree and branch, and stopped the loopback prototype server.
+- Documentation-only cleanup on main. Verified the prototype branch and worktree were removed, and checked the scoped diff. Commit titled "Retire UI redesign drafts" for push to origin/main.
+
 ## 2026-12-09 - Define the OmniRouters UI redesign review
 
 - The three feature entries below shipped to GitHub in `c3c108cd0` on `origin/main`. Before pushing, reran the default frontend typecheck and production build, Pancake service tests, and the focused invoice-access and historical-reconciliation controller tests. The latter included the production controller sources and their required test fixtures. Production rollout and live merchant payment validation are separate.
