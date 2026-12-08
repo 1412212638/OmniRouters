@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-09 - Define the OmniRouters UI redesign review
+
+- The three feature entries below shipped to GitHub in `c3c108cd0` on `origin/main`. Before pushing, reran the default frontend typecheck and production build, Pancake service tests, and the focused invoice-access and historical-reconciliation controller tests. The latter included the production controller sources and their required test fixtures. Production rollout and live merchant payment validation are separate.
+- Added a Chinese P0 product brief and staged UI redesign plan under `docs/ui-redesign/`. Documented personal and organization pricing, customer and administrator navigation, domestic and overseas differences, prototype acceptance and rollout criteria. This planning commit does not implement the proposed UI.
+- Cross-checked implementation entry points and relative documentation links. The documents are review drafts. Source commit titled "Define P0 and staged rollout for the OmniRouters UI redesign" for push to `origin/main`.
+
 ## 2026-12-09 - Group personal profile settings by task
 
 - Local UI request. The default profile uses a single content column with tabs for account bindings, account security, preferences and site-enabled identity verification. The security panel places two-step verification beside password management and brings together passkeys, login devices and panel access tokens. Preferences include language, notifications and permitted sidebar controls.
