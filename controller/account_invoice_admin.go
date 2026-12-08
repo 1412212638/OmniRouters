@@ -142,6 +142,8 @@ func UpdateAdminAccountInvoice(c *gin.Context) {
 		handleAccountInvoiceError(c, model.ErrAccountInvoiceInvalid)
 		return
 	}
+	c.Set("audit_action", "invoice."+input.Action)
+	c.Set("audit_category", "operation")
 	invoice, err := model.UpdateAccountInvoice(id, c.GetInt("id"), true, input)
 	if err != nil {
 		handleAccountInvoiceError(c, err)

@@ -111,6 +111,14 @@ func SetApiRouter(router *gin.Engine) {
 			selfRoute := userRoute.Group("/")
 			selfRoute.Use(middleware.UserAuth())
 			{
+				selfRoute.GET("/sessions", middleware.DisableCache(), controller.GetLoginSessions)
+				selfRoute.DELETE("/sessions/:sid", middleware.DisableCache(), controller.DeleteLoginSession)
+				selfRoute.POST("/sessions/revoke-others", middleware.DisableCache(), controller.RevokeOtherLoginSessions)
+				panelTokens := selfRoute.Group("/access_tokens", middleware.DisableCache())
+				panelTokens.GET("", controller.ListPanelTokens)
+				panelTokens.POST("", middleware.UserCriticalRateLimit("access-token"), controller.SavePanelToken)
+				panelTokens.PATCH("/:id", middleware.UserCriticalRateLimit("access-token"), controller.SavePanelToken)
+				panelTokens.DELETE("/:id", middleware.UserCriticalRateLimit("access-token"), controller.DeletePanelToken)
 				selfRoute.GET("/self/groups", controller.GetUserGroups)
 				selfRoute.GET("/self", controller.GetSelf)
 				selfRoute.GET("/self/wallet/funding", controller.GetSelfWalletFunding)
@@ -454,7 +462,7 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute := apiRouter.Group("/log")
 		logRoute.GET("/", middleware.AdminAuth(), controller.GetAllLogs)
 		apiRouter.GET("/audit", middleware.AdminAuth(), controller.GetSecurityAuditLogs)
-		apiRouter.GET("/audit/self", middleware.UserAuth(), controller.GetSecurityAuditLogs)
+		apiRouter.GET("/audit/self", middleware.UserAuth(), middleware.DisableCache(), controller.GetSecurityAuditLogs)
 		// Legacy synchronous direct-delete route used only by the classic frontend.
 		// TODO: remove once the classic frontend is removed; the default frontend uses /system-task/log-cleanup.
 		logRoute.DELETE("/", middleware.RootAuth(), controller.DeleteHistoryLogs)

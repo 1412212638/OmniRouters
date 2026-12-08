@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -55,6 +56,41 @@ func authHelper(c *gin.Context, minRole int) {
 	status := session.Get("status")
 	userGroup := session.Get("group")
 	useAccessToken := false
+	scopedTokenID := 0
+	// A presented scoped credential must keep its constraints even if the
+	// client also carries an old dashboard cookie.
+	rawPanelToken := strings.TrimSpace(c.GetHeader("Authorization"))
+	if len(rawPanelToken) > 7 && strings.EqualFold(rawPanelToken[:7], "Bearer ") {
+		rawPanelToken = strings.TrimSpace(rawPanelToken[7:])
+	}
+	if strings.HasPrefix(rawPanelToken, model.AccessTokenPrefix) {
+		token, err := model.FindUserAccessTokenByHash(model.AccessTokenFingerprint(rawPanelToken))
+		if err != nil {
+			c.AbortWithStatusJSON(500, gin.H{"success": false, "message": "Authentication unavailable"})
+			return
+		}
+		if token == nil || token.Expired(common.GetTimestamp()) {
+			c.AbortWithStatusJSON(401, gin.H{"success": false, "message": "Access token is invalid or expired"})
+			return
+		}
+		user, err := model.GetUserById(token.UserId, false)
+		if err != nil || user.Status != common.UserStatusEnabled {
+			c.AbortWithStatusJSON(401, gin.H{"success": false, "message": "Account unavailable"})
+			return
+		}
+		c.Set("audit_token_ref", token.TokenHash)
+		c.Set("use_access_token", true)
+		c.Set("id", user.Id)
+		c.Set("username", user.Username)
+		scope := service.PanelRouteScope(c.Request.Method, c.FullPath())
+		if scope == "" || !slices.Contains(token.GetScopes(), scope) || strings.TrimSpace(c.GetHeader("New-Api-Organization")) != "" {
+			c.AbortWithStatusJSON(403, gin.H{"success": false, "message": "Access token does not grant this operation"})
+			return
+		}
+		username, role, id, status, userGroup = user.Username, user.Role, user.Id, user.Status, user.Group
+		useAccessToken = true
+		scopedTokenID = token.Id
+	}
 	if username == nil {
 		// Check access token
 		accessToken := c.Request.Header.Get("Authorization")
@@ -212,6 +248,11 @@ func authHelper(c *gin.Context, minRole int) {
 	// 管理/root 写操作审计兜底：内聚在鉴权链路里，保证任何经过 AdminAuth/RootAuth
 	// 的写接口都会自动留痕（无需在路由上单独挂审计中间件，避免漏挂）。
 	// handler 内手动埋点者会设置 ContextKeyAuditLogged，finishAdminAudit 据此跳过。
+	if scopedTokenID > 0 {
+		if err := model.TouchUserAccessToken(scopedTokenID, c.ClientIP(), common.GetTimestamp()); err != nil {
+			common.SysError("panel token activity update failed")
+		}
+	}
 	var auditWriter *auditResponseWriter
 	if minRole >= common.RoleAdminUser {
 		auditWriter = beginAdminAudit(c)

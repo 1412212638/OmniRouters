@@ -16,6 +16,7 @@ import {
   ProfileSettingsCard,
   type ProfileSettingsTab,
 } from './components/profile-settings-card'
+import { SessionAccess } from './components/session-access'
 import { SidebarModulesCard } from './components/sidebar-modules-card'
 import { TwoFACard } from './components/two-fa-card'
 import { useProfile } from './hooks'
@@ -64,6 +65,9 @@ export function Profile({
                   onProfileUpdate={refreshProfile}
                 />
                 <ProfileSecurityCard profile={profile} loading={loading} />
+                {profile && (
+                  <SessionAccess key={profile.id} userId={profile.id} />
+                )}
               </div>
 
               <div className='space-y-4 sm:space-y-6 xl:sticky xl:top-6'>

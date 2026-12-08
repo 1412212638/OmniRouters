@@ -121,6 +121,8 @@ func CreateOrganization(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	c.Set("audit_target", organization.Name)
+	c.Set("audit_label_params", map[string]interface{}{"id": organization.Id})
 	item, err := organizationOverview(organization.Id, userId)
 	if err != nil {
 		common.ApiError(c, err)

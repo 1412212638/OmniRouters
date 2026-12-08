@@ -50,6 +50,7 @@ import { Route as AuthenticatedRedemptionCodesIndexRouteImport } from './routes/
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedPlaygroundIndexRouteImport } from './routes/_authenticated/playground/index'
 import { Route as AuthenticatedOrganizationsIndexRouteImport } from './routes/_authenticated/organizations/index'
+import { Route as AuthenticatedMyAuditIndexRouteImport } from './routes/_authenticated/my-audit/index'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models/index'
 import { Route as AuthenticatedMemberTiersIndexRouteImport } from './routes/_authenticated/member-tiers/index'
 import { Route as AuthenticatedKeysIndexRouteImport } from './routes/_authenticated/keys/index'
@@ -300,6 +301,12 @@ const AuthenticatedOrganizationsIndexRoute =
   AuthenticatedOrganizationsIndexRouteImport.update({
     id: '/organizations/',
     path: '/organizations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMyAuditIndexRoute =
+  AuthenticatedMyAuditIndexRouteImport.update({
+    id: '/my-audit/',
+    path: '/my-audit/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedModelsIndexRoute =
@@ -557,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/keys/': typeof AuthenticatedKeysIndexRoute
   '/member-tiers/': typeof AuthenticatedMemberTiersIndexRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
+  '/my-audit/': typeof AuthenticatedMyAuditIndexRoute
   '/organizations/': typeof AuthenticatedOrganizationsIndexRoute
   '/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/profile/': typeof AuthenticatedProfileIndexRoute
@@ -632,6 +640,7 @@ export interface FileRoutesByTo {
   '/keys': typeof AuthenticatedKeysIndexRoute
   '/member-tiers': typeof AuthenticatedMemberTiersIndexRoute
   '/models': typeof AuthenticatedModelsIndexRoute
+  '/my-audit': typeof AuthenticatedMyAuditIndexRoute
   '/organizations': typeof AuthenticatedOrganizationsIndexRoute
   '/playground': typeof AuthenticatedPlaygroundIndexRoute
   '/profile': typeof AuthenticatedProfileIndexRoute
@@ -711,6 +720,7 @@ export interface FileRoutesById {
   '/_authenticated/keys/': typeof AuthenticatedKeysIndexRoute
   '/_authenticated/member-tiers/': typeof AuthenticatedMemberTiersIndexRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
+  '/_authenticated/my-audit/': typeof AuthenticatedMyAuditIndexRoute
   '/_authenticated/organizations/': typeof AuthenticatedOrganizationsIndexRoute
   '/_authenticated/playground/': typeof AuthenticatedPlaygroundIndexRoute
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
@@ -789,6 +799,7 @@ export interface FileRouteTypes {
     | '/keys/'
     | '/member-tiers/'
     | '/models/'
+    | '/my-audit/'
     | '/organizations/'
     | '/playground/'
     | '/profile/'
@@ -864,6 +875,7 @@ export interface FileRouteTypes {
     | '/keys'
     | '/member-tiers'
     | '/models'
+    | '/my-audit'
     | '/organizations'
     | '/playground'
     | '/profile'
@@ -942,6 +954,7 @@ export interface FileRouteTypes {
     | '/_authenticated/keys/'
     | '/_authenticated/member-tiers/'
     | '/_authenticated/models/'
+    | '/_authenticated/my-audit/'
     | '/_authenticated/organizations/'
     | '/_authenticated/playground/'
     | '/_authenticated/profile/'
@@ -1282,6 +1295,13 @@ declare module '@tanstack/react-router' {
       path: '/organizations'
       fullPath: '/organizations/'
       preLoaderRoute: typeof AuthenticatedOrganizationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/my-audit/': {
+      id: '/_authenticated/my-audit/'
+      path: '/my-audit'
+      fullPath: '/my-audit/'
+      preLoaderRoute: typeof AuthenticatedMyAuditIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/models/': {
@@ -1636,6 +1656,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKeysIndexRoute: typeof AuthenticatedKeysIndexRoute
   AuthenticatedMemberTiersIndexRoute: typeof AuthenticatedMemberTiersIndexRoute
   AuthenticatedModelsIndexRoute: typeof AuthenticatedModelsIndexRoute
+  AuthenticatedMyAuditIndexRoute: typeof AuthenticatedMyAuditIndexRoute
   AuthenticatedOrganizationsIndexRoute: typeof AuthenticatedOrganizationsIndexRoute
   AuthenticatedPlaygroundIndexRoute: typeof AuthenticatedPlaygroundIndexRoute
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
@@ -1678,6 +1699,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKeysIndexRoute: AuthenticatedKeysIndexRoute,
   AuthenticatedMemberTiersIndexRoute: AuthenticatedMemberTiersIndexRoute,
   AuthenticatedModelsIndexRoute: AuthenticatedModelsIndexRoute,
+  AuthenticatedMyAuditIndexRoute: AuthenticatedMyAuditIndexRoute,
   AuthenticatedOrganizationsIndexRoute: AuthenticatedOrganizationsIndexRoute,
   AuthenticatedPlaygroundIndexRoute: AuthenticatedPlaygroundIndexRoute,
   AuthenticatedProfileIndexRoute: AuthenticatedProfileIndexRoute,

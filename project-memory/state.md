@@ -11,6 +11,10 @@
 - 仓库中的初始设置为前端主题 classic、模型广场 catalog。来源：[theme.go](../setting/system_setting/theme.go)。
 - GitHub Actions 工作流处理镜像构建与推送。来源：[docker-image-ghcr.yml](../.github/workflows/docker-image-ghcr.yml)。
 
+## 部署范围
+
+2026-12-01 用户确认，国内站和海外业务分别部署在独立集群。本地集群运维记录（docs/cluster/README.md）覆盖国内站及其洛杉矶节点。海外集群的节点、数据层配置和运行版本尚未核对。
+
 ## 待核实
 
 - 实际运行实例的主题、模型广场设置、部署版本和镜像状态。

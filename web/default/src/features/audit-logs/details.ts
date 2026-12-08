@@ -5,6 +5,7 @@ export type AuditDetails = {
   method?: string
   route?: string
   target?: string
+  user_agent?: string
   auth_method?: string
   impersonator_id?: number
   http_status?: number
@@ -36,6 +37,7 @@ export function readAuditDetails(item: AuditLog): AuditDetails {
       'route',
       'target',
       'auth_method',
+      'user_agent',
       'outcome',
       'failure',
     ] as const) {
@@ -74,6 +76,19 @@ export function auditValue(value: unknown): string {
 }
 
 export const actionLabels: Record<string, string> = {
+  'user.sms.bind': 'Bind mobile number',
+  'user.sms.reset': 'Reset password',
+  'organization.suspend': 'Suspend organization',
+  'organization.restore': 'Restore organization',
+  'invoice.start_processing': 'Start processing',
+  'invoice.request_info': 'Request invoice information',
+  'invoice.reject': 'Reject application',
+  'invoice.issue': 'Record issued invoice',
+  'invoice.cancel': 'Cancel application',
+  'invoice.resubmit': 'Resubmit invoice application',
+  'panel_token.create': 'Create access token',
+  'panel_token.update': 'Edit access token',
+  'panel_token.revoke': 'Revoke access token',
   request: 'Request',
   generic: 'Operation',
   'login.success': 'Login successful',

@@ -189,6 +189,7 @@ func UpdateAdminUserToken(c *gin.Context) {
 		common.ApiErrorMsg(c, "only general API keys can be managed here")
 		return
 	}
+	original := *token
 	if request.Name != nil {
 		name := strings.TrimSpace(*request.Name)
 		if name == "" || len(name) > 50 {
@@ -297,6 +298,7 @@ func UpdateAdminUserToken(c *gin.Context) {
 		return
 	}
 	recordManageAuditFor(c, userID, "user.token.update", map[string]interface{}{"id": token.Id, "name": token.Name, "status": token.Status, "group": token.Group, "target_user_id": userID})
+	recordTokenAuditChanges(c, &original, token)
 	common.ApiSuccess(c, buildMaskedTokenResponse(token))
 }
 

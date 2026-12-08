@@ -97,6 +97,7 @@ func CreateTicket(c *gin.Context) {
 		handleTicketError(c, err)
 		return
 	}
+	c.Set("audit_label_params", map[string]interface{}{"id": resp.Ticket.ID})
 	common.ApiSuccess(c, resp)
 }
 

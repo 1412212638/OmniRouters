@@ -106,6 +106,7 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/member-tiers': { section: 'personal', module: 'tiers' },
   '/tickets': { section: 'personal', module: 'ticket' },
   '/profile': { section: 'personal', module: 'personal' },
+  '/my-audit': { section: 'personal', module: 'personal' },
   '/channels': { section: 'admin', module: 'channel' },
   '/models': { section: 'admin', module: 'models' },
   '/models/metadata': { section: 'admin', module: 'models' },

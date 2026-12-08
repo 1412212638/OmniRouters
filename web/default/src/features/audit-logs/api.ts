@@ -30,6 +30,7 @@ type AuditLogApiResponse = {
 }
 
 export type AuditFilters = {
+  token_ref?: string
   view: string
   username?: string
   user_id?: string
@@ -44,13 +45,17 @@ export type AuditFilters = {
 export async function getAuditLogs(
   page = 1,
   pageSize = 20,
-  filters: AuditFilters = { view: 'all' }
+  filters: AuditFilters = { view: 'all' },
+  personal = false
 ) {
-  const response = await api.get<AuditLogApiResponse>('/api/audit', {
-    params: { p: page, page_size: pageSize, ...filters },
-    skipBusinessError: true,
-    skipErrorHandler: true,
-  })
+  const response = await api.get<AuditLogApiResponse>(
+    personal ? '/api/audit/self' : '/api/audit',
+    {
+      params: { p: page, page_size: pageSize, ...filters },
+      skipBusinessError: true,
+      skipErrorHandler: true,
+    }
+  )
   if (!response.data.success || !response.data.data) {
     throw new Error('Audit request failed')
   }

@@ -67,6 +67,7 @@ func TestAuditRequestsCaptureCompressedBusinessFailureAndExcludeAuditReads(t *te
 	var details model.AuditDetails
 	require.NoError(t, common.UnmarshalJsonStr(entries[0].Other, &details))
 	require.Equal(t, "/api/example/:id #8", details.Target)
+	require.EqualValues(t, 8, details.Params["id"])
 	require.Equal(t, "security", entries[1].Category)
 	require.Zero(t, entries[1].UserId)
 }

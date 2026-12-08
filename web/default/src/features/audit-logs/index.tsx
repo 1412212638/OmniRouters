@@ -36,10 +36,12 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip'
-import { renderAuditContent } from '@/features/usage-logs/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getAuditLogs, type AuditFilters, type AuditLog } from './api'
-import { actionLabels, auditValue, readAuditDetails } from './details'
+import { auditValue, readAuditDetails } from './details'
+import { auditFieldName, describeAuditEvent } from './event'
 
 const emptyFilters = {
   username: '',
@@ -58,17 +60,36 @@ const tabs = {
   all: 'All',
 }
 
-export function AuditLogs() {
-  const { t } = useTranslation()
-  const [view, setView] = useState('important')
+export function AuditLogs({
+  personal = false,
+  tokenRef,
+}: { personal?: boolean; tokenRef?: string } = {}) {
+  const { t, i18n } = useTranslation()
+  const userId = useAuthStore((s) => s.auth.user?.id)
+  const [view, setView] = useState('all')
   const [draft, setDraft] = useState(emptyFilters)
   const [filters, setFilters] = useState<Omit<AuditFilters, 'view'>>({})
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [selected, setSelected] = useState<AuditLog | null>(null)
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: ['audit-logs', view, filters, page, pageSize],
-    queryFn: () => getAuditLogs(page, pageSize, { ...filters, view }),
+    queryKey: [
+      'audit-logs',
+      userId,
+      personal,
+      tokenRef,
+      view,
+      filters,
+      page,
+      pageSize,
+    ],
+    queryFn: () =>
+      getAuditLogs(
+        page,
+        pageSize,
+        { ...filters, view, token_ref: tokenRef },
+        personal
+      ),
     retry: false,
   })
   const details = selected ? readAuditDetails(selected) : {}
@@ -87,37 +108,6 @@ export function AuditLogs() {
     two_factor: 'Two-factor authentication',
     passkey: 'Passkey',
     oauth: 'OAuth',
-  }
-  const actionName = (item: AuditLog) => {
-    if (actionLabels[item.action]) return t(actionLabels[item.action])
-    const meta = readAuditDetails(item)
-    const params = {
-      id: '-',
-      name: '-',
-      username: '-',
-      role: '-',
-      count: '-',
-      type: '-',
-      quota: '-',
-      from: '-',
-      to: '-',
-      key: '-',
-      tag: '-',
-      plan_id: '-',
-      target_user_id: '-',
-      sourceId: '-',
-      bindingType: '-',
-      action: '-',
-      method: meta.method || '',
-      route: meta.route || '',
-      ...meta.params,
-    }
-    return (
-      renderAuditContent(
-        { op: { action: item.action, params } },
-        (key, options) => t(key, options)
-      ) || t('Operation')
-    )
   }
   const resultName = (item: AuditLog) =>
     item.outcome
@@ -152,9 +142,10 @@ export function AuditLogs() {
   if (isLoading) emptyLabel = 'Loading...'
   else if (isError) emptyLabel = 'Failed to load audit logs'
 
+  const title = personal && tokenRef ? 'Token activity' : 'Audit Logs'
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>{t('Audit Logs')}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>{t(title)}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <div className='flex min-w-0 flex-col gap-4'>
           <Tabs
@@ -201,6 +192,9 @@ export function AuditLogs() {
                   'end',
                 ] as const
               ).map((key) => {
+                if (personal && (key === 'username' || key === 'user_id')) {
+                  return null
+                }
                 const label = {
                   username: 'Username',
                   user_id: 'User ID',
@@ -283,34 +277,36 @@ export function AuditLogs() {
             <Table className='min-w-[900px] table-fixed'>
               <TableHeader>
                 <TableRow>
-                  {[
-                    'Time',
-                    'User',
-                    'Action',
-                    'Target',
-                    'Status',
-                    'IP',
-                    'Details',
-                  ].map((label) => (
-                    <TableHead
-                      key={label}
-                      className={label === 'Details' ? 'w-20' : ''}
-                    >
-                      {t(label)}
-                    </TableHead>
-                  ))}
+                  {['Time', 'User', 'Event', 'Status', 'IP', 'Details'].map(
+                    (label) => (
+                      <TableHead
+                        key={label}
+                        className={
+                          (
+                            { Details: 'w-16', Event: 'w-[40%]' } as Record<
+                              string,
+                              string
+                            >
+                          )[label]
+                        }
+                      >
+                        {t(label)}
+                      </TableHead>
+                    )
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading || isError || !data?.items?.length ? (
                   <TableRow>
-                    <TableCell colSpan={7} className='h-32 text-center'>
+                    <TableCell colSpan={6} className='h-32 text-center'>
                       {t(emptyLabel)}
                     </TableCell>
                   </TableRow>
                 ) : (
                   data.items.map((item) => {
                     const meta = readAuditDetails(item)
+                    const event = describeAuditEvent(item, meta, t)
                     return (
                       <TableRow key={item.id}>
                         <TableCell className='whitespace-normal'>
@@ -318,33 +314,38 @@ export function AuditLogs() {
                         </TableCell>
                         <TableCell>
                           <div className='truncate' title={item.username}>
-                            {item.username ||
-                              (item.user_id
-                                ? `#${item.user_id}`
-                                : t('Anonymous'))}
+                            {meta.impersonator_id
+                              ? `${t('Acting administrator')} #${meta.impersonator_id}`
+                              : item.username ||
+                                (item.user_id
+                                  ? `#${item.user_id}`
+                                  : t('Anonymous'))}
                           </div>
                           {item.user_id > 0 && (
                             <div className='text-muted-foreground text-xs'>
+                              {meta.impersonator_id
+                                ? `${item.username || t('User')} · `
+                                : ''}
                               ID: {item.user_id}
                             </div>
                           )}
                         </TableCell>
-                        <TableCell>
-                          <div className='truncate' title={actionName(item)}>
-                            {actionName(item)}
+                        <TableCell className='whitespace-normal'>
+                          <div className='font-medium break-words'>
+                            {event.title}
                           </div>
-                          <div
-                            className='text-muted-foreground truncate text-xs'
-                            title={item.action}
-                          >
-                            {item.action}
-                          </div>
-                        </TableCell>
-                        <TableCell
-                          className='truncate'
-                          title={meta.target || meta.route}
-                        >
-                          {meta.target || meta.route || '-'}
+                          {!!event.fields.length && (
+                            <div className='text-muted-foreground mt-1 text-xs break-words'>
+                              {t('Modified fields: {{fields}}', {
+                                fields: new Intl.ListFormat(
+                                  toIntlLocale(
+                                    i18n.resolvedLanguage || i18n.language
+                                  ),
+                                  { style: 'short', type: 'unit' }
+                                ).format(event.fields),
+                              })}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -419,7 +420,7 @@ export function AuditLogs() {
           <DialogContent className='max-h-[85dvh] overflow-y-auto sm:max-w-2xl'>
             <DialogTitle>{t('Audit details')}</DialogTitle>
             <DialogDescription>
-              {selected ? actionName(selected) : ''}
+              {selected ? describeAuditEvent(selected, details, t).title : ''}
             </DialogDescription>
             {selected && (
               <>
@@ -452,6 +453,7 @@ export function AuditLogs() {
                     Method: details.method || '-',
                     Route: details.route || '-',
                     'HTTP status': details.http_status || '-',
+                    'Client software': details.user_agent || t('Not recorded'),
                     'Request ID': selected.request_id || '-',
                     'Event ID': selected.event_id || '-',
                     'Failure reason':
@@ -482,7 +484,7 @@ export function AuditLogs() {
                         ([field, change]) => (
                           <TableRow key={field}>
                             <TableCell className='break-all whitespace-pre-wrap'>
-                              {field}
+                              {auditFieldName(field, t)}
                             </TableCell>
                             {(['before', 'after'] as const).map((side) => (
                               <TableCell

@@ -335,6 +335,7 @@ func GetTokenKey(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	c.Set("audit_target", fmt.Sprintf("%s (#%d)", token.Name, token.Id))
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
 	})
@@ -523,6 +524,7 @@ func AddToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	c.Set("audit_target", fmt.Sprintf("%s (#%d)", cleanToken.Name, cleanToken.Id))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -532,7 +534,13 @@ func AddToken(c *gin.Context) {
 func DeleteToken(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	userId := c.GetInt("id")
-	err := model.DeleteTokenById(id, userId, common.GetContextKeyInt(c, constant.ContextKeyOrganizationId))
+	token, err := model.GetTokenByIds(id, userId, common.GetContextKeyInt(c, constant.ContextKeyOrganizationId))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.Set("audit_target", fmt.Sprintf("%s (#%d)", token.Name, token.Id))
+	err = model.DeleteTokenById(id, userId, common.GetContextKeyInt(c, constant.ContextKeyOrganizationId))
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -573,6 +581,8 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	original := *cleanToken
+	c.Set("audit_target", fmt.Sprintf("%s (#%d)", original.Name, original.Id))
 	if cleanToken.OrganizationId > 0 {
 		var name *string
 		if statusOnly == "" {
@@ -591,6 +601,7 @@ func UpdateToken(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		recordTokenAuditChanges(c, &original, updated)
 		common.ApiSuccess(c, buildMaskedTokenResponse(updated))
 		return
 	}
@@ -610,6 +621,7 @@ func UpdateToken(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+		recordTokenAuditChanges(c, &original, cleanToken)
 		common.ApiSuccess(c, buildMaskedTokenResponse(cleanToken, buildTokenSubscriptionMap([]*model.Token{cleanToken})))
 		return
 	}
@@ -647,11 +659,49 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	recordTokenAuditChanges(c, &original, cleanToken)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 		"data":    buildMaskedTokenResponse(cleanToken, buildTokenSubscriptionMap([]*model.Token{cleanToken})),
 	})
+}
+
+// Use editable fields only. List contents and IP restrictions are redacted.
+func recordTokenAuditChanges(c *gin.Context, before, after *model.Token) {
+	changes := make(map[string]model.AuditChange)
+	for field, change := range map[string]model.AuditChange{
+		"name":                   {Before: before.Name, After: after.Name},
+		"group":                  {Before: before.Group, After: after.Group},
+		"status":                 {Before: before.Status, After: after.Status},
+		"expired_time":           {Before: before.ExpiredTime, After: after.ExpiredTime},
+		"remain_quota":           {Before: before.RemainQuota, After: after.RemainQuota},
+		"unlimited_quota":        {Before: before.UnlimitedQuota, After: after.UnlimitedQuota},
+		"model_limits_enabled":   {Before: before.ModelLimitsEnabled, After: after.ModelLimitsEnabled},
+		"allow_user_quota_query": {Before: before.AllowUserQuotaQuery, After: after.AllowUserQuotaQuery},
+		"cross_group_retry":      {Before: before.CrossGroupRetry, After: after.CrossGroupRetry},
+		"auto_route_strategy":    {Before: before.AutoRouteStrategy, After: after.AutoRouteStrategy},
+	} {
+		if change.Before != change.After {
+			changes[field] = change
+		}
+	}
+	ipRestriction := func(token *model.Token) string {
+		if token.AllowIps == nil {
+			return ""
+		}
+		return *token.AllowIps
+	}
+	for field, changed := range map[string]bool{
+		"model_limits": before.ModelLimits != after.ModelLimits,
+		"auto_groups":  before.AutoGroups != after.AutoGroups,
+		"allow_ips":    ipRestriction(before) != ipRestriction(after),
+	} {
+		if changed {
+			changes[field] = model.AuditChange{Before: "[REDACTED]", After: "[REDACTED]"}
+		}
+	}
+	c.Set("audit_changes", changes)
 }
 
 type TokenBatch struct {

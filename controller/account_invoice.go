@@ -245,6 +245,7 @@ func ApplyForAccountInvoice(c *gin.Context) {
 		handleAccountInvoiceError(c, err)
 		return
 	}
+	c.Set("audit_label_params", map[string]interface{}{"id": invoice.ID})
 	common.ApiSuccess(c, invoice)
 }
 
@@ -282,6 +283,8 @@ func UpdateOwnAccountInvoice(c *gin.Context) {
 		handleAccountInvoiceError(c, model.ErrAccountInvoiceInvalid)
 		return
 	}
+	c.Set("audit_action", "invoice."+input.Action)
+	c.Set("audit_category", "operation")
 	invoice, err := model.UpdateAccountInvoice(id, userID, false, input)
 	if err != nil {
 		handleAccountInvoiceError(c, err)

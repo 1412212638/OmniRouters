@@ -8,6 +8,7 @@ import zh from '@/i18n/locales/zh.json'
 
 import type { AuditLog } from './api'
 import { auditValue, readAuditDetails } from './details'
+import { describeAuditEvent } from './event'
 
 const dom = new Window({ url: 'http://localhost' })
 for (const key of [
@@ -40,7 +41,7 @@ const { QueryClient, QueryClientProvider } =
 const { api } = await import('@/lib/api')
 const { AuditLogs } = await import('./index')
 const instance = createInstance()
-await instance.init({ lng: 'zh', resources: { en, zh } })
+await instance.init({ lng: 'zhCN', resources: { en, zhCN: zh } })
 const originalAdapter = api.defaults.adapter
 const requests: Record<string, unknown>[] = []
 const item: AuditLog = {
@@ -77,6 +78,55 @@ test('old and malformed metadata never crash the details parser', () => {
   assert.deepEqual(readAuditDetails({ ...item, other: '{bad' }), {})
   assert.deepEqual(readAuditDetails({ ...item, other: 'null' }), {})
   assert.equal(auditValue(null), '-')
+})
+
+test('event summaries identify operations across modules and respect missing historical metadata', () => {
+  const describe = (
+    action: string,
+    meta: Parameters<typeof describeAuditEvent>[1]
+  ) =>
+    describeAuditEvent({ ...item, action }, meta, (key, options) =>
+      instance.t(key, options)
+    )
+  assert.deepEqual(
+    describe('token.update', {
+      target: 'prod (#93)',
+      changes: {
+        name: { before: 'old', after: 'prod' },
+        remain_quota: { before: 0, after: 100 },
+      },
+    }),
+    { title: '修改 API 密钥「prod」 (#93)', fields: ['名称', '可用余额'] }
+  )
+  assert.match(
+    describe('generic', {
+      method: 'POST',
+      route: '/api/tickets/admin/:id/messages',
+      params: { id: 8 },
+    }).title,
+    /回复工单.*#8/
+  )
+  assert.match(
+    describe('invoice.reject', { params: { id: 7 } }).title,
+    /拒绝申请.*#7/
+  )
+  assert.match(
+    describe('organization.suspend', { params: { organization_id: 12 } }).title,
+    /封禁组织.*#12/
+  )
+  assert.match(
+    describe('request', {
+      method: 'GET',
+      route: '/api/admin/organizations/:organization_id/:section',
+      params: { organization_id: 4, section: 'members' },
+    }).title,
+    /查看.*成员.*#4/
+  )
+  assert.match(
+    describe('generic', { method: 'POST', route: '/api/future/unknown' }).title,
+    /POST.*future\/unknown/
+  )
+  assert.equal(describe('token.view', {}).title, '查看 API 密钥')
 })
 
 test('business API failure is shown as an error instead of an empty log list', async () => {
@@ -146,7 +196,7 @@ test('audit page filters, pagination, details and language switching', async () 
     )
   )
   await flush()
-  assert.equal(requests[0].view, 'important')
+  assert.equal(requests[0].view, 'all')
   assert.match(host.textContent || '', /重要操作/)
   assert.match(host.textContent || '', /ModelRatio/)
   await act(async () =>

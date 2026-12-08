@@ -84,7 +84,7 @@ export function useSidebarData(): SidebarData {
         title: t('Platform Features'),
         items: [
           {
-            title: t('Overview'),
+            title: t('Platform Overview'),
             url: '/dashboard/overview',
             icon: Activity,
           },
@@ -180,6 +180,11 @@ export function useSidebarData(): SidebarData {
                 title: t('Profile'),
                 url: '/profile',
                 icon: User,
+              },
+              {
+                title: t('Audit Logs'),
+                url: '/my-audit',
+                icon: ClipboardList,
               },
               ...(organizationsEnabled
                 ? [

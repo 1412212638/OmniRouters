@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { ArrowLeft, Building2, ChevronRight, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { Main } from '@/components/layout'
+import { SectionPageLayout } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,16 +16,19 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import {
-  Table,
-  TableHeader,
-  TableHead,
-  TableBody,
-  TableCell,
-  TableRow,
-} from '@/components/ui/table'
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { formatQuota, formatTimestampToDate } from '@/lib/format'
@@ -37,7 +41,7 @@ import {
   type PlatformOrganization,
   type PlatformKey,
 } from './platform-api'
-import { OrgLink, KeyRow } from './platform-user'
+import { KeyRow } from './platform-user'
 import type {
   OrganizationMember,
   OrganizationWalletTransaction,
@@ -59,74 +63,171 @@ export function PlatformOrganizations({
     page,
     !organization
   )
+  function clearSearch() {
+    setDraft('')
+    setSearch('')
+    setPage(1)
+  }
   return (
-    <Main className='flex flex-col gap-5'>
-      <h1 className='text-2xl font-semibold'>{t('Organization directory')}</h1>
-      {organization ? (
-        <OrganizationDetail key={organization} id={organization} />
-      ) : (
-        <>
-          <form
-            className='flex gap-2'
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSearch(draft.trim())
-              setPage(1)
-            }}
-          >
-            <Input
-              className='max-w-sm'
-              aria-label={t('Organization, username or ID')}
-              placeholder={t('Organization, username or ID')}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <Button type='submit' variant='outline'>
-              {t('Search')}
-            </Button>
-          </form>
-          <QueryState query={query} empty={query.data?.total === 0} />
-          {!!query.data?.items.length && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {[
-                    t('Organization'),
-                    t('Owner'),
-                    t('Balance'),
-                    t('Status'),
-                  ].map((s) => (
-                    <TableHead key={s}>{s}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {query.data.items.map((org) => (
-                  <TableRow key={org.id}>
-                    <TableCell>
-                      <OrgLink id={org.id} name={org.name} />{' '}
-                      <small>#{org.id}</small>
-                    </TableCell>
-                    <TableCell>
-                      {org.owner_name} #{org.owner_user_id}
-                    </TableCell>
-                    <TableCell>{formatQuota(org.quota ?? 0)}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={org.suspended ? 'destructive' : 'secondary'}
+    <SectionPageLayout>
+      <SectionPageLayout.Title>
+        {t('Organization directory')}
+      </SectionPageLayout.Title>
+      <SectionPageLayout.Content>
+        {organization ? (
+          <OrganizationDetail key={organization} id={organization} />
+        ) : (
+          <section className='bg-card overflow-hidden rounded-xl border'>
+            <div className='flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between'>
+              <div className='flex items-center gap-2'>
+                <Building2
+                  aria-hidden
+                  className='text-muted-foreground size-4'
+                />
+                <h3 className='text-sm font-semibold'>
+                  {t(search ? 'Search results' : 'Organizations')}
+                </h3>
+                {query.isSuccess && (
+                  <Badge variant='secondary'>
+                    {query.data.total.toLocaleString()}
+                  </Badge>
+                )}
+              </div>
+              <form
+                className='flex min-w-0 items-center gap-2 sm:w-96'
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  setSearch(draft.trim())
+                  setPage(1)
+                }}
+              >
+                <InputGroup>
+                  <InputGroupAddon>
+                    <Search aria-hidden />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    aria-label={t('Organization, username or ID')}
+                    placeholder={t('Organization, username or ID')}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                  />
+                  {(draft || search) && (
+                    <InputGroupAddon align='inline-end'>
+                      <InputGroupButton
+                        size='icon-xs'
+                        aria-label={t('Clear search')}
+                        onClick={clearSearch}
                       >
-                        {t(org.suspended ? 'Suspended' : 'Active')}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          <Pager page={page} total={query.data?.total ?? 0} change={setPage} />
-        </>
-      )}
-    </Main>
+                        <X />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  )}
+                </InputGroup>
+                <Button type='submit' variant='outline'>
+                  {t('Search')}
+                </Button>
+              </form>
+            </div>
+            {(query.isPending || query.isError) && (
+              <div className='p-6'>
+                <QueryState query={query} />
+              </div>
+            )}
+            {query.isSuccess &&
+              (query.data.items.length ? (
+                <ul className='divide-y'>
+                  {query.data.items.map((org) => (
+                    <DirectoryRow key={org.id} org={org} />
+                  ))}
+                </ul>
+              ) : (
+                <Empty className='min-h-52' role='status'>
+                  <EmptyHeader>
+                    <EmptyMedia variant='icon'>
+                      {search ? <Search /> : <Building2 />}
+                    </EmptyMedia>
+                    <EmptyTitle>
+                      {t(
+                        search
+                          ? 'No organizations match your search.'
+                          : 'No organizations yet'
+                      )}
+                    </EmptyTitle>
+                  </EmptyHeader>
+                  {search && (
+                    <Button variant='outline' size='sm' onClick={clearSearch}>
+                      {t('Clear search')}
+                    </Button>
+                  )}
+                </Empty>
+              ))}
+            {query.data && (page > 1 || query.data.total > 20) && (
+              <div className='border-t p-3'>
+                <Pager page={page} total={query.data.total} change={setPage} />
+              </div>
+            )}
+          </section>
+        )}
+      </SectionPageLayout.Content>
+    </SectionPageLayout>
+  )
+}
+
+function StatusBadge({ suspended }: { suspended?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <Badge variant={suspended ? 'destructive' : 'secondary'}>
+      <span aria-hidden className='size-1.5 rounded-full bg-current' />
+      {t(suspended ? 'Suspended' : 'Enabled')}
+    </Badge>
+  )
+}
+
+function DirectoryRow({ org }: { org: PlatformOrganization }) {
+  const { t } = useTranslation()
+  return (
+    <li>
+      <Link
+        to='/admin-organizations'
+        search={{ organization: org.id }}
+        className='group hover:bg-muted/40 focus-visible:ring-ring grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-inset md:grid-cols-[minmax(9rem,1.3fr)_minmax(7rem,1fr)_minmax(7rem,0.8fr)_auto_auto]'
+      >
+        <div className='flex min-w-0 items-center gap-3'>
+          <span
+            aria-hidden
+            className='bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg'
+          >
+            <Building2 className='size-4' />
+          </span>
+          <span className='grid min-w-0 gap-0.5'>
+            <strong className='truncate text-sm'>{org.name}</strong>
+            <span className='text-muted-foreground font-mono text-xs'>
+              #{org.id}
+            </span>
+          </span>
+        </div>
+        <span className='grid min-w-0 gap-0.5 max-md:row-start-2'>
+          <span className='text-muted-foreground text-xs'>{t('Owner')}</span>
+          <span className='truncate text-sm'>
+            {org.owner_name}{' '}
+            <span className='text-muted-foreground'>#{org.owner_user_id}</span>
+          </span>
+        </span>
+        <span className='grid gap-0.5 text-right tabular-nums max-md:row-start-2'>
+          <span className='text-muted-foreground text-xs'>{t('Balance')}</span>
+          <span className='text-sm font-medium'>
+            {org.quota == null ? '—' : formatQuota(org.quota)}
+          </span>
+        </span>
+        <span className='justify-self-end max-md:col-start-2 max-md:row-start-1'>
+          <StatusBadge suspended={org.suspended} />
+        </span>
+        <ChevronRight
+          className='text-muted-foreground size-4 max-md:hidden'
+          aria-hidden
+        />
+      </Link>
+    </li>
   )
 }
 
@@ -158,46 +259,85 @@ function OrganizationDetail({ id }: { id: number }) {
     activity: t('Activity'),
   }
   return (
-    <>
-      <Link className='text-primary text-sm' to='/admin-organizations'>
+    <div className='flex flex-col gap-4'>
+      <Link
+        className='text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm'
+        to='/admin-organizations'
+      >
+        <ArrowLeft aria-hidden className='size-4' />
         {t('Back to list')}
       </Link>
       <QueryState query={org} />
       {org.data && (
         <>
-          <div className='flex flex-wrap items-center justify-between gap-4'>
-            <div className='grid gap-1'>
-              <h2 className='text-xl font-semibold'>
-                {org.data.name}{' '}
-                <Badge
-                  variant={org.data.suspended ? 'destructive' : 'secondary'}
-                >
-                  {t(org.data.suspended ? 'Suspended' : 'Active')}
-                </Badge>
-              </h2>
-              <div className='text-muted-foreground text-sm'>
-                #{id} · {t('Owner')} {org.data.owner_name} #
-                {org.data.owner_user_id} · {t('Balance')}{' '}
-                {formatQuota(org.data.quota ?? 0)}
+          <section className='bg-card overflow-hidden rounded-xl border'>
+            <div className='flex flex-wrap items-center justify-between gap-3 p-4'>
+              <div className='grid gap-1'>
+                <h2 className='flex flex-wrap items-center gap-2 text-lg font-semibold'>
+                  <span className='break-all'>{org.data.name}</span>
+                  <StatusBadge suspended={org.data.suspended} />
+                </h2>
+                <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 text-xs'>
+                  <span className='font-mono'>#{id}</span>
+                  <span>
+                    {t('Owner')} · {org.data.owner_name} #
+                    {org.data.owner_user_id}
+                  </span>
+                </div>
               </div>
+              <Button
+                variant={org.data.suspended ? 'outline' : 'destructive'}
+                onClick={() => {
+                  mutation.reset()
+                  setReason('')
+                  setTarget(!org.data?.suspended)
+                }}
+              >
+                {t(
+                  org.data.suspended
+                    ? 'Restore organization'
+                    : 'Suspend organization'
+                )}
+              </Button>
             </div>
-            <Button
-              variant={org.data.suspended ? 'outline' : 'destructive'}
-              onClick={() => {
-                mutation.reset()
-                setReason('')
-                setTarget(!org.data?.suspended)
-              }}
-            >
-              {t(
-                org.data.suspended
-                  ? 'Restore organization'
-                  : 'Suspend organization'
-              )}
-            </Button>
-          </div>
-          <Tabs value={section} onValueChange={setSection}>
-            <TabsList className='h-auto flex-wrap'>
+            <dl className='bg-muted/25 grid grid-cols-2 gap-4 border-t p-4 sm:grid-cols-4'>
+              {[
+                [
+                  t('Balance'),
+                  org.data.quota == null ? '—' : formatQuota(org.data.quota),
+                ],
+                [
+                  t('Total Usage'),
+                  org.data.used_quota == null
+                    ? '—'
+                    : formatQuota(org.data.used_quota),
+                ],
+                [
+                  t('Requests'),
+                  org.data.request_count?.toLocaleString() ?? '—',
+                ],
+                [
+                  t('Created at'),
+                  org.data.created_at
+                    ? formatTimestampToDate(org.data.created_at)
+                    : '—',
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className='grid content-start gap-1'>
+                  <dt className='text-muted-foreground text-xs'>{label}</dt>
+                  <dd className='text-sm font-semibold tabular-nums'>
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <Tabs
+            className='bg-card rounded-xl border p-3 sm:p-4'
+            value={section}
+            onValueChange={setSection}
+          >
+            <TabsList className='h-auto max-w-full flex-wrap justify-start'>
               {Object.entries(titles).map(([value, label]) => (
                 <TabsTrigger value={value} key={value}>
                   {label}
@@ -272,7 +412,7 @@ function OrganizationDetail({ id }: { id: number }) {
           </Dialog>
         </>
       )}
-    </>
+    </div>
   )
 }
 

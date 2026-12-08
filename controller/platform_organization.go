@@ -91,6 +91,12 @@ func SetPlatformOrganizationStatus(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid organization status")
 		return
 	}
+	action := "organization.restore"
+	if *body.Suspended {
+		action = "organization.suspend"
+	}
+	c.Set("audit_action", action)
+	c.Set("audit_category", "operation")
 	if err := model.SetOrganizationSuspended(id, c.GetInt("id"), *body.Suspended, body.Reason); err != nil {
 		common.ApiError(c, err)
 		return
