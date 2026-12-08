@@ -53,8 +53,9 @@ func GetTopUpInvoice(c *gin.Context) {
 			common.ApiErrorMsg(c, "该充值暂无可用发票")
 			return
 		}
-		stripe.Key = setting.StripeApiSecret
-		stripeInvoice, getErr := invoice.Get(topUp.StripeInvoiceID, nil)
+		client := invoice.Client{B: stripe.GetBackend(stripe.APIBackend), Key: setting.StripeApiSecret}
+		params := &stripe.InvoiceParams{Params: stripe.Params{Context: c.Request.Context()}}
+		stripeInvoice, getErr := client.Get(topUp.StripeInvoiceID, params)
 		if getErr != nil || stripeInvoice == nil {
 			err = getErr
 		} else {
@@ -64,7 +65,7 @@ func GetTopUpInvoice(c *gin.Context) {
 			}
 		}
 	case model.PaymentProviderWaffoPancake:
-		url, err = service.CreateWaffoPancakeCustomerPortalLink(c.Request.Context(), service.WaffoPancakeBuyerIdentityFromUserID(topUp.UserId))
+		url, err = service.WaffoPancakeTopUpInvoiceURL(c.Request.Context(), topUp)
 	default:
 		common.ApiErrorMsg(c, "该支付渠道暂不支持发票")
 		return

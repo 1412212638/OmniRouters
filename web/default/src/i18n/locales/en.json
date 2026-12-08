@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invoice": "Invoice",
+    "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.",
+    "Payment under verification": "Payment under verification",
+    "Waffo Pancake recharge order reconciliation": "Waffo Pancake recharge order reconciliation",
     "Sign-in and registration media URL": "Sign-in and registration media URL",
     "Use a direct image or video URL for the left panel. Leave blank to show the default image.": "Use a direct image or video URL for the left panel. Leave blank to show the default image.",
     "Enter a valid HTTP or HTTPS media URL.": "Enter a valid HTTP or HTTPS media URL.",
@@ -682,6 +686,7 @@
     "Access Token": "Access Token",
     "AccessKey / SecretAccessKey": "AccessKey / SecretAccessKey",
     "Account Binding Management": "Account Binding Management",
+    "Account security": "Account security",
     "Account Bindings": "Account Bindings",
     "Account created! Please sign in": "Account created! Please sign in",
     "Account deleted successfully": "Account deleted successfully",

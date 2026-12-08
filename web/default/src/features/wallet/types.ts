@@ -308,15 +308,17 @@ export interface TopupRecord {
   trade_no: string
   /** Payment method type */
   payment_method: string
+  payment_provider?: string
   /** Creation timestamp */
   create_time: number
   /** Completion timestamp */
   complete_time?: number
   /** Payment status */
   status: TopupStatus
-  /** Whether a provider invoice action is available for this successful order */
+  payment_under_review?: boolean
   organization_id?: number
   organization_name?: string
+  /** Whether a provider invoice action is available for this successful order */
   invoice_available?: boolean
 }
 

@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invoice": "請求書",
+    "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "ウォレットへのチャージには、本番環境の Webhook で order.completed と checkout.expired を購読してください。",
+    "Payment under verification": "支払い確認中",
+    "Waffo Pancake recharge order reconciliation": "Waffo Pancake チャージ注文の照合",
     "Sign-in and registration media URL": "ログイン・登録画面のメディア URL",
     "Use a direct image or video URL for the left panel. Leave blank to show the default image.": "左側に表示する画像または動画の直リンクを入力してください。空欄の場合は既定の画像を表示します。",
     "Enter a valid HTTP or HTTPS media URL.": "有効な HTTP または HTTPS のメディア URL を入力してください。",
@@ -684,6 +688,7 @@
     "Access Token": "アクセストークン",
     "AccessKey / SecretAccessKey": "AccessKey/SecretAccessKey",
     "Account Binding Management": "アカウント連携管理",
+    "Account security": "アカウントのセキュリティ",
     "Account Bindings": "アカウントバインディング",
     "Account created! Please sign in": "アカウントが作成されました！ログインしてください",
     "Account deleted successfully": "アカウントが正常に削除されました",

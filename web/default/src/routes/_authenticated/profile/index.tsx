@@ -2,9 +2,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { Profile } from '@/features/profile'
+import { profileSettingsTabs } from '@/features/profile/constants'
 
 const profileSearch = z.object({
-  tab: z.enum(['bindings', 'settings', 'identity']).optional().catch(undefined),
+  tab: z.enum(profileSettingsTabs).optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/_authenticated/profile/')({

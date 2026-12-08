@@ -1,11 +1,4 @@
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Download,
-  Search,
-} from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, Search } from 'lucide-react'
 import type { Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -50,6 +43,7 @@ import {
   getPaymentMethodName,
   getStatusConfig,
 } from '../lib/billing'
+import { TopUpInvoiceAction } from './topup-invoice-action'
 
 const pageSizes = ['10', '20', '50', '100']
 
@@ -122,20 +116,21 @@ export function RechargeHistory(props: {
               <TableHead>{t('Payment Method')}</TableHead>
               <TableHead>{t('Amount')}</TableHead>
               <TableHead>{t('Order number')}</TableHead>
-              <TableHead className='pr-4'>{t('Status')}</TableHead>
+              <TableHead>{t('Status')}</TableHead>
+              <TableHead className='pr-4'>{t('Invoice')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {history.loading && (
               <TableRow>
-                <TableCell colSpan={6} className='h-16 px-4'>
+                <TableCell colSpan={7} className='h-16 px-4'>
                   <Skeleton className='h-4 w-full' />
                 </TableCell>
               </TableRow>
             )}
             {!history.loading && history.error && (
               <TableRow>
-                <TableCell colSpan={6} role='alert'>
+                <TableCell colSpan={7} role='alert'>
                   <ErrorState
                     title={t('Failed to load billing history')}
                     description={history.error.message || undefined}
@@ -150,7 +145,7 @@ export function RechargeHistory(props: {
               history.records.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className='text-muted-foreground h-16 px-4 text-center'
                   >
                     {t('No billing records found')}
@@ -159,7 +154,10 @@ export function RechargeHistory(props: {
               )}
             {!history.loading &&
               history.records.map((record) => {
-                const status = getStatusConfig(record.status)
+                const status = getStatusConfig(
+                  record.status,
+                  record.payment_under_review
+                )
                 const copied = copiedText === record.trade_no
                 return (
                   <TableRow key={record.id}>
@@ -203,37 +201,20 @@ export function RechargeHistory(props: {
                             {copied ? t('Copied') : t('Copy')}
                           </TooltipContent>
                         </Tooltip>
-                        {record.invoice_available &&
-                          record.status === 'success' && (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    type='button'
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    aria-label={t('View invoice')}
-                                    onClick={() =>
-                                      history.handleOpenInvoice(record.id)
-                                    }
-                                  />
-                                }
-                              >
-                                <Download />
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {t('View invoice')}
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
                       </div>
                     </TableCell>
-                    <TableCell className='pr-4'>
+                    <TableCell>
                       <StatusBadge
                         label={t(status.label)}
                         variant={status.variant}
                         showDot
                         copyable={false}
+                      />
+                    </TableCell>
+                    <TableCell className='pr-4'>
+                      <TopUpInvoiceAction
+                        record={record}
+                        onOpen={history.handleOpenInvoice}
                       />
                     </TableCell>
                   </TableRow>

@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invoice": "Hóa đơn",
+    "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "Để nạp ví, hãy đăng ký hai sự kiện order.completed và checkout.expired cho webhook môi trường chính thức.",
+    "Payment under verification": "Đang xác minh thanh toán",
+    "Waffo Pancake recharge order reconciliation": "Đối soát đơn nạp tiền Waffo Pancake",
     "Sign-in and registration media URL": "URL ảnh hoặc video cho trang đăng nhập và đăng ký",
     "Use a direct image or video URL for the left panel. Leave blank to show the default image.": "Nhập liên kết trực tiếp đến ảnh hoặc video cho khung bên trái. Để trống để hiển thị ảnh mặc định.",
     "Enter a valid HTTP or HTTPS media URL.": "Nhập URL HTTP hoặc HTTPS hợp lệ cho ảnh hoặc video.",
@@ -684,6 +688,7 @@
     "Access Token": "Token truy cập",
     "AccessKey / SecretAccessKey": "AccessKey / SecretAccessKey",
     "Account Binding Management": "Quản lý liên kết tài khoản",
+    "Account security": "Bảo mật tài khoản",
     "Account Bindings": "Liên kết tài khoản",
     "Account created! Please sign in": "Tài khoản đã được tạo! Vui lòng đăng nhập",
     "Account deleted successfully": "Tài khoản đã được xóa thành công",

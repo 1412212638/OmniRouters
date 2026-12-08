@@ -23,6 +23,7 @@ const (
 	SystemTaskTypeMidjourneyPoll                 = "midjourney_poll"
 	SystemTaskTypeAsyncTaskPoll                  = "async_task_poll"
 	SystemTaskTypeEpayPoll                       = "epay_topup_poll"
+	SystemTaskTypePancakePoll                    = "waffo_pancake_topup_poll"
 	SystemTaskTypeOrganizationInvitationReminder = "organization_invitation_reminder"
 	SystemTaskTypeMarketingEmailSend             = "marketing_email_send"
 )

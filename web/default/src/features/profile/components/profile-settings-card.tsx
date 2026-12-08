@@ -1,24 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link2, Settings, ShieldCheck } from 'lucide-react'
+import { Fingerprint, Link2, Settings, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TitledCard } from '@/components/ui/titled-card'
-import { cn } from '@/lib/utils'
 
 import { getIdentityVerification } from '../api'
+import { profileSettingsTabs } from '../constants'
 import type { UserProfile } from '../types'
+import { LanguagePreferencesCard } from './language-preferences-card'
+import { PasskeyCard } from './passkey-card'
+import { ProfileSecurityCard } from './profile-security-card'
+import { SessionAccess } from './session-access'
+import { SidebarModulesCard } from './sidebar-modules-card'
 import { AccountBindingsTab } from './tabs/account-bindings-tab'
 import { IdentityVerificationTab } from './tabs/identity-verification-tab'
 import { NotificationTab } from './tabs/notification-tab'
 
-// ============================================================================
-// Profile Settings Card Component
-// ============================================================================
-
-export type ProfileSettingsTab = 'bindings' | 'settings' | 'identity'
+export type ProfileSettingsTab = (typeof profileSettingsTabs)[number]
 
 interface ProfileSettingsCardProps {
   activeTab: ProfileSettingsTab
@@ -26,6 +26,8 @@ interface ProfileSettingsCardProps {
   profile: UserProfile | null
   loading: boolean
   onProfileUpdate: () => void
+  passkeyEnabled: boolean
+  canConfigureSidebar: boolean
 }
 
 export function ProfileSettingsCard({
@@ -34,6 +36,8 @@ export function ProfileSettingsCard({
   onProfileUpdate,
   activeTab,
   onTabChange,
+  passkeyEnabled,
+  canConfigureSidebar,
 }: ProfileSettingsCardProps) {
   const { t } = useTranslation()
   const identityVerification = useQuery({
@@ -41,97 +45,97 @@ export function ProfileSettingsCard({
     queryFn: getIdentityVerification,
     enabled: !loading && !!profile,
   })
-  const showIdentityVerification =
+  const showIdentity =
     identityVerification.data?.success === true &&
     identityVerification.data.data?.enabled === true
-  const visibleTab =
-    activeTab === 'identity' && !showIdentityVerification
-      ? 'bindings'
-      : activeTab
+  const tabs = [
+    {
+      value: 'bindings',
+      icon: Link2,
+      label: t('Account Bindings'),
+      short: t('Bindings'),
+    },
+    {
+      value: 'security',
+      icon: ShieldCheck,
+      label: t('Account security'),
+      short: t('Security'),
+    },
+    {
+      value: 'settings',
+      icon: Settings,
+      label: t('Settings & Preferences'),
+      short: t('Settings'),
+    },
+    ...(showIdentity
+      ? [
+          {
+            value: 'identity',
+            icon: Fingerprint,
+            label: t('Real-name Verification'),
+            short: t('Identity'),
+          },
+        ]
+      : []),
+  ]
 
-  if (loading) {
-    return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='border-b p-3 !pb-3 sm:p-5 sm:!pb-5'>
-          <Skeleton className='h-6 w-32' />
-          <Skeleton className='mt-2 h-4 w-48' />
-        </CardHeader>
-        <CardContent className='space-y-4 p-3 sm:p-5'>
-          <Skeleton className='h-10 w-full' />
-          <Skeleton className='h-20 w-full' />
-          <Skeleton className='h-20 w-full' />
-          <Skeleton className='h-20 w-full' />
-        </CardContent>
-      </Card>
-    )
-  }
+  if (loading) return <Skeleton className='h-40 w-full' />
 
   return (
-    <TitledCard
-      title={t('Settings')}
-      description={t('Configure your account preferences and integrations')}
-      icon={<Settings className='h-4 w-4' />}
-      disableHoverEffect
+    <Tabs
+      value={activeTab === 'identity' && !showIdentity ? 'bindings' : activeTab}
+      onValueChange={(tab) => {
+        if (profileSettingsTabs.some((value) => value === tab)) {
+          onTabChange(tab as ProfileSettingsTab)
+        }
+      }}
+      className='min-w-0 gap-4'
     >
-      <Tabs
-        value={visibleTab}
-        onValueChange={(tab) => {
-          if (tab === 'bindings' || tab === 'settings' || tab === 'identity') {
-            onTabChange(tab)
-          }
-        }}
+      <TabsList
+        variant='line'
+        aria-label={t('Profile')}
+        className='w-full flex-wrap justify-start gap-x-2 gap-y-1 border-b group-data-horizontal/tabs:h-auto sm:gap-x-4'
       >
-        <TabsList
-          className={cn(
-            'grid w-full items-stretch gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-10',
-            showIdentityVerification ? 'grid-cols-3' : 'grid-cols-2'
-          )}
-        >
+        {tabs.map(({ value, icon: Icon, label, short }) => (
           <TabsTrigger
-            value='bindings'
-            className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
+            key={value}
+            value={value}
+            aria-label={label}
+            className='h-10 flex-none gap-2 px-2 after:bottom-0 sm:px-3'
           >
-            <Link2 className='h-4 w-4' />
-            <span className='hidden sm:inline'>{t('Account Bindings')}</span>
-            <span className='sm:hidden'>{t('Bindings')}</span>
+            <Icon />
+            <span className='sm:hidden'>{short}</span>
+            <span className='hidden sm:inline'>{label}</span>
           </TabsTrigger>
-          <TabsTrigger
-            value='settings'
-            className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
-          >
-            <Settings className='h-4 w-4' />
-            <span className='hidden sm:inline'>
-              {t('Settings & Preferences')}
-            </span>
-            <span className='sm:hidden'>{t('Settings')}</span>
-          </TabsTrigger>
-          {showIdentityVerification && (
-            <TabsTrigger
-              value='identity'
-              className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
-            >
-              <ShieldCheck className='h-4 w-4' />
-              <span className='hidden sm:inline'>
-                {t('Real-name Verification')}
-              </span>
-              <span className='sm:hidden'>{t('Identity')}</span>
-            </TabsTrigger>
-          )}
-        </TabsList>
-
-        <TabsContent value='bindings' className='mt-4 sm:mt-6'>
+        ))}
+      </TabsList>
+      <TabsContent value='bindings'>
+        <TitledCard title={t('Account Bindings')} disableHoverEffect>
           <AccountBindingsTab profile={profile} onUpdate={onProfileUpdate} />
-        </TabsContent>
-
-        <TabsContent value='settings' className='mt-4 sm:mt-6'>
+        </TitledCard>
+      </TabsContent>
+      <TabsContent value='security' className='flex flex-col gap-4'>
+        <ProfileSecurityCard profile={profile} loading={loading} />
+        {passkeyEnabled && <PasskeyCard loading={loading} />}
+        {profile && <SessionAccess key={profile.id} userId={profile.id} />}
+      </TabsContent>
+      <TabsContent value='settings' className='flex flex-col gap-4'>
+        <LanguagePreferencesCard
+          profile={profile}
+          onProfileUpdate={onProfileUpdate}
+        />
+        <TitledCard title={t('Settings & Preferences')} disableHoverEffect>
           <NotificationTab profile={profile} onUpdate={onProfileUpdate} />
-        </TabsContent>
-        {showIdentityVerification && (
-          <TabsContent value='identity' className='mt-4 sm:mt-6'>
+        </TitledCard>
+        {canConfigureSidebar && <SidebarModulesCard />}
+      </TabsContent>
+      {showIdentity && (
+        <TabsContent value='identity'>
+          <TitledCard title={t('Real-name Verification')} disableHoverEffect>
             <IdentityVerificationTab />
-          </TabsContent>
-        )}
-      </Tabs>
-    </TitledCard>
+          </TitledCard>
+        </TabsContent>
+      )}
+    </Tabs>
   )
 }

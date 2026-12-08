@@ -22,16 +22,22 @@ type TopUp struct {
 	Money                  float64 `json:"money"`
 	TradeNo                string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
 	PaymentMethod          string  `json:"payment_method" gorm:"type:varchar(50)"`
-	PaymentProvider        string  `json:"payment_provider" gorm:"type:varchar(50);default:'';index:idx_topup_epay_due,priority:1"`
+	PaymentProvider        string  `json:"payment_provider" gorm:"type:varchar(50);default:'';index:idx_topup_epay_due,priority:1;index:idx_topup_pancake_due,priority:1"`
 	StripeInvoiceID        string  `json:"-" gorm:"type:varchar(255)"`
 	InvoiceProfileSnapshot string  `json:"-" gorm:"type:text;column:invoice_profile_snapshot"`
 	EpayNextCheckAt        int64   `json:"-" gorm:"not null;default:0;index:idx_topup_epay_due,priority:3"`
 	EpayPollReceipt        string  `json:"-" gorm:"type:varchar(255)"`
+	PancakeSessionID       string  `json:"-" gorm:"type:varchar(128);index"`
+	PancakeStoreID         string  `json:"-" gorm:"type:varchar(128)"`
+	PancakeExpiresAt       int64   `json:"-" gorm:"not null;default:0"`
+	PancakeNextCheckAt     int64   `json:"-" gorm:"not null;default:0;index:idx_topup_pancake_due,priority:3"`
+	PancakeVerifiedExpiry  bool    `json:"-" gorm:"not null;default:false"`
+	PaymentUnderReview     bool    `json:"payment_under_review,omitempty" gorm:"-"`
 	InvoiceCheckoutFen     int64   `json:"-" gorm:"not null;default:0"`
 	InvoiceAvailable       bool    `json:"invoice_available" gorm:"-"`
 	CreateTime             int64   `json:"create_time"`
 	CompleteTime           int64   `json:"complete_time"`
-	Status                 string  `json:"status" gorm:"index:idx_topup_epay_due,priority:2"`
+	Status                 string  `json:"status" gorm:"index:idx_topup_epay_due,priority:2;index:idx_topup_pancake_due,priority:2"`
 }
 
 const (
@@ -197,7 +203,15 @@ func SetStripeInvoiceID(tradeNo string, invoiceID string) error {
 }
 
 func markTopUpInvoiceAvailability(topUps []*TopUp) {
+	now := common.GetTimestamp()
 	for _, topUp := range topUps {
+		if topUp != nil && topUp.Status == common.TopUpStatusPending && topUp.EffectivePaymentProvider() == PaymentProviderWaffoPancake {
+			expiresAt := topUp.PancakeExpiresAt
+			if expiresAt == 0 {
+				expiresAt = topUp.CreateTime + PancakeCheckoutLifetimeSeconds
+			}
+			topUp.PaymentUnderReview = expiresAt <= now
+		}
 		if topUp == nil || topUp.Status != common.TopUpStatusSuccess {
 			continue
 		}
@@ -901,7 +915,7 @@ func RechargeWaffoPancakeWithResult(tradeNo string, callerIp string) (alreadyDon
 			return nil
 		}
 
-		if topUp.Status != common.TopUpStatusPending {
+		if topUp.Status != common.TopUpStatusPending && !(topUp.Status == common.TopUpStatusExpired && topUp.PancakeVerifiedExpiry) {
 			return errors.New("充值订单状态错误")
 		}
 

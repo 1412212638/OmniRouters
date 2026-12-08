@@ -389,6 +389,11 @@ export function WaffoPancakeSettingsSection({
               )}
             </li>
             <li>
+              {t(
+                'For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.'
+              )}
+            </li>
+            <li>
               {t('Configure at:')}{' '}
               <a
                 href={PANCAKE_DASHBOARD_URL}

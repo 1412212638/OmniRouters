@@ -16,3 +16,10 @@ export const NOTIFICATION_METHODS = [
   { value: 'bark' as const, label: 'Bark' },
   { value: 'gotify' as const, label: 'Gotify' },
 ] as const
+
+export const profileSettingsTabs = [
+  'bindings',
+  'security',
+  'settings',
+  'identity',
+] as const

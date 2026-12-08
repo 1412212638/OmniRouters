@@ -46,7 +46,13 @@ export const STATUS_CONFIG: Record<TopupStatus, StatusConfig> = {
 /**
  * Get status badge configuration
  */
-export function getStatusConfig(status: TopupStatus): StatusConfig {
+export function getStatusConfig(
+  status: TopupStatus,
+  underReview = false
+): StatusConfig {
+  if (status === 'pending' && underReview) {
+    return { variant: 'warning', label: 'Payment under verification' }
+  }
   return Object.hasOwn(STATUS_CONFIG, status)
     ? STATUS_CONFIG[status]
     : { variant: 'neutral', label: 'Unknown' }

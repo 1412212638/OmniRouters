@@ -451,6 +451,7 @@ func RequestWaffoPancakePay(c *gin.Context) {
 		TradeNo:                tradeNo,
 		PaymentMethod:          model.PaymentMethodWaffoPancake,
 		PaymentProvider:        model.PaymentProviderWaffoPancake,
+		PancakeStoreID:         setting.WaffoPancakeStoreID,
 		InvoiceProfileSnapshot: marshalInvoiceProfileSnapshot(user.GetInvoiceProfile()),
 		CreateTime:             time.Now().Unix(),
 		Status:                 common.TopUpStatusPending,
@@ -461,7 +462,7 @@ func RequestWaffoPancakePay(c *gin.Context) {
 		return
 	}
 
-	expiresInSeconds := 45 * 60
+	expiresInSeconds := model.PancakeCheckoutLifetimeSeconds
 	session, err := service.CreateWaffoPancakeCheckoutSession(c.Request.Context(), &service.WaffoPancakeCreateSessionParams{
 		ProductID:     setting.WaffoPancakeProductID,
 		BuyerIdentity: getWaffoPancakeBuyerIdentity(user),
@@ -476,9 +477,19 @@ func RequestWaffoPancakePay(c *gin.Context) {
 	})
 	if err != nil {
 		logger.LogError(c.Request.Context(), fmt.Sprintf("Waffo Pancake 创建结账会话失败 user_id=%d trade_no=%s error=%q", id, tradeNo, err.Error()))
-		topUp.Status = common.TopUpStatusFailed
-		_ = topUp.Update()
+		// The upstream may have created a session before the response was
+		// interrupted. Keep the order eligible for authoritative reconciliation.
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "拉起支付失败"})
+		return
+	}
+	expiresAt, parseErr := time.Parse(time.RFC3339, session.ExpiresAt)
+	expiry := topUp.CreateTime + int64(expiresInSeconds)
+	if parseErr == nil {
+		expiry = expiresAt.Unix()
+	}
+	if err := model.SavePancakeSession(topUp.Id, session.SessionID, expiry); err != nil {
+		logger.LogError(c.Request.Context(), fmt.Sprintf("Waffo Pancake 保存会话失败 trade_no=%s: %v", tradeNo, err))
+		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "保存支付会话失败"})
 		return
 	}
 	logger.LogInfo(c.Request.Context(), fmt.Sprintf("Waffo Pancake 充值订单创建成功 user_id=%d trade_no=%s session_id=%s amount=%d money=%.2f", id, tradeNo, session.SessionID, req.Amount, payMoney))
@@ -524,11 +535,9 @@ func WaffoPancakeWebhook(c *gin.Context) {
 	}
 
 	signature := c.GetHeader("X-Waffo-Signature")
-	logger.LogInfo(c.Request.Context(), fmt.Sprintf("Waffo Pancake webhook 收到请求 path=%q client_ip=%s signature=%q body=%q", c.Request.RequestURI, c.ClientIP(), signature, string(bodyBytes)))
-
-	event, err := service.VerifyConfiguredWaffoPancakeWebhook(string(bodyBytes), signature)
+	event, err := service.VerifyConfiguredWaffoPancakeWebhook(string(bodyBytes), signature, expectedEnv)
 	if err != nil {
-		logger.LogWarn(c.Request.Context(), fmt.Sprintf("Waffo Pancake webhook 验签失败 path=%q client_ip=%s signature=%q body=%q error=%q", c.Request.RequestURI, c.ClientIP(), signature, string(bodyBytes), err.Error()))
+		logger.LogWarn(c.Request.Context(), fmt.Sprintf("Waffo Pancake webhook 验签失败 path=%q error=%q", c.Request.RequestURI, err.Error()))
 		c.String(http.StatusUnauthorized, "invalid signature")
 		return
 	}
@@ -543,6 +552,14 @@ func WaffoPancakeWebhook(c *gin.Context) {
 	}
 
 	logger.LogInfo(c.Request.Context(), fmt.Sprintf("Waffo Pancake webhook 验签成功 event_type=%s event_id=%s order_id=%s client_ip=%s", event.NormalizedEventType(), event.ID, event.Data.OrderID, c.ClientIP()))
+	if expectedEnv == "prod" && event.NormalizedEventType() == "checkout.expired" && event.Data.SessionStatus == "expired" &&
+		event.Data.SessionID != "" && event.Data.SessionID == event.ID && event.Data.ExpiredWithoutOrder {
+		if err := model.ExpirePancakeSession(c.Request.Context(), event.StoreID, event.Data.SessionID); err != nil {
+			logger.LogError(c.Request.Context(), fmt.Sprintf("Waffo Pancake 处理过期会话失败: %v", err))
+			c.String(http.StatusInternalServerError, "retry")
+			return
+		}
+	}
 	if event.NormalizedEventType() != "order.completed" {
 		c.String(http.StatusOK, "OK")
 		return
@@ -575,16 +592,18 @@ func WaffoPancakeWebhook(c *gin.Context) {
 		return
 	}
 
+	// Test deliveries are acknowledged, but are not evidence of a real wallet payment.
+	if expectedEnv == "test" || rawTradeNo == "" {
+		c.String(http.StatusOK, "OK")
+		return
+	}
 	tradeNo, err := service.ResolveWaffoPancakeTradeNo(event)
 	if err != nil {
-		// LogError (not LogWarn): covers order-not-found and buyer-identity
-		// mismatch — both warrant human attention. 200 OK so Waffo doesn't
-		// retry a permanently-unresolvable webhook.
 		logger.LogError(c.Request.Context(), fmt.Sprintf(
 			"Waffo Pancake webhook 订单解析失败 event_id=%s order_id=%s buyer_identity=%q client_ip=%s error=%q",
 			event.ID, event.Data.OrderID, event.Data.MerchantProvidedBuyerIdentity, c.ClientIP(), err.Error(),
 		))
-		c.String(http.StatusOK, "OK")
+		c.String(http.StatusInternalServerError, "retry")
 		return
 	}
 

@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	pancake "github.com/waffo-com/waffo-pancake-sdk-go"
@@ -66,12 +69,16 @@ type WaffoPancakeWebhookEvent struct {
 }
 
 type WaffoPancakeWebhookData struct {
+	SessionID                     string
+	SessionStatus                 string
+	ExpiredWithoutOrder           bool
 	OrderID                       string
 	OrderMerchantExternalID       string
 	BuyerEmail                    string
 	Currency                      string
 	Amount                        string
 	TaxAmount                     string
+	Subtotal                      string
 	ProductName                   string
 	MerchantProvidedBuyerIdentity string
 }
@@ -148,13 +155,13 @@ func CreateWaffoPancakeCheckoutSession(ctx context.Context, params *WaffoPancake
 		}
 	}
 	if params.PriceSnapshot != nil {
-		sdkParams.PriceSnapshot = &pancake.PriceInfo{
+		sdkParams.PriceSnapshot = &pancake.PriceSnapshot{
 			Amount:      params.PriceSnapshot.Amount,
 			TaxCategory: pancake.TaxCategory(params.PriceSnapshot.TaxCategory),
 		}
 	}
 
-	session, err := client.Checkout.Authenticated.Create(ctx, sdkParams)
+	session, err := client.Checkout.Authenticated.Create(ctx, sdkParams, pancake.WithIdempotencyKey(params.OrderMerchantExternalID))
 	if err != nil {
 		return nil, err
 	}
@@ -185,15 +192,26 @@ func WaffoPancakeBuyerIdentityFromUserID(userID int) string {
 	return fmt.Sprintf("new-api-user-%d", userID)
 }
 
-// VerifyConfiguredWaffoPancakeWebhook verifies the signature header. The SDK
-// picks the matching test / prod public key from the payload's `mode` field.
-func VerifyConfiguredWaffoPancakeWebhook(payload string, signatureHeader string) (*WaffoPancakeWebhookEvent, error) {
-	evt, err := pancake.VerifyWebhookTyped[pancake.WebhookEventData](payload, signatureHeader, nil)
+// Verify the signature with the key for the registered callback URL.
+func VerifyConfiguredWaffoPancakeWebhook(payload, signatureHeader, environment string) (*WaffoPancakeWebhookEvent, error) {
+	type eventData struct {
+		pancake.WebhookEventData
+		SessionID  string          `json:"sessionId"`
+		Status     string          `json:"status"`
+		RawOrderID json.RawMessage `json:"orderId"`
+	}
+	evt, err := pancake.VerifyWebhookTyped[eventData](payload, signatureHeader, &pancake.VerifyWebhookOptions{Environment: pancake.Environment(environment)})
 	if err != nil {
 		return nil, err
 	}
 	if storeID := strings.TrimSpace(setting.WaffoPancakeStoreID); storeID == "" || evt.StoreID != storeID {
 		return nil, fmt.Errorf("Waffo Pancake webhook store mismatch")
+	}
+	var orderID string
+	if len(evt.Data.RawOrderID) > 0 {
+		if err := common.Unmarshal(evt.Data.RawOrderID, &orderID); err != nil {
+			return nil, err
+		}
 	}
 	identity := ""
 	if evt.Data.MerchantProvidedBuyerIdentity != nil {
@@ -203,6 +221,18 @@ func VerifyConfiguredWaffoPancakeWebhook(payload string, signatureHeader string)
 	if evt.Data.OrderMerchantExternalID != nil {
 		externalID = *evt.Data.OrderMerchantExternalID
 	}
+	amount, tax := evt.Data.Amount, evt.Data.TaxAmount
+	subtotal := evt.Data.Subtotal
+	if evt.Data.ChargedAmount != nil {
+		amount = *evt.Data.ChargedAmount
+	}
+	if evt.Data.ListPrice != nil {
+		tax, subtotal = evt.Data.ListPrice.TaxAmount, evt.Data.ListPrice.Subtotal
+	}
+	net := ""
+	if subtotal != nil {
+		net = *subtotal
+	}
 	return &WaffoPancakeWebhookEvent{
 		ID:        evt.ID,
 		Timestamp: evt.Timestamp,
@@ -211,12 +241,16 @@ func VerifyConfiguredWaffoPancakeWebhook(payload string, signatureHeader string)
 		StoreID:   evt.StoreID,
 		Mode:      string(evt.Mode),
 		Data: WaffoPancakeWebhookData{
-			OrderID:                       evt.Data.OrderID,
+			OrderID:                       orderID,
+			SessionID:                     evt.Data.SessionID,
+			SessionStatus:                 evt.Data.Status,
+			ExpiredWithoutOrder:           string(evt.Data.RawOrderID) == "null",
 			OrderMerchantExternalID:       externalID,
 			BuyerEmail:                    evt.Data.BuyerEmail,
 			Currency:                      evt.Data.Currency,
-			Amount:                        evt.Data.Amount,
-			TaxAmount:                     evt.Data.TaxAmount,
+			Amount:                        amount,
+			TaxAmount:                     tax,
+			Subtotal:                      net,
 			ProductName:                   evt.Data.ProductName,
 			MerchantProvidedBuyerIdentity: identity,
 		},
@@ -234,8 +268,11 @@ func ResolveWaffoPancakeTradeNo(event *WaffoPancakeWebhookEvent) (string, error)
 	if tradeNo == "" {
 		return "", fmt.Errorf("missing webhook orderMerchantExternalId")
 	}
-	topUp := model.GetTopUpByTradeNo(tradeNo)
-	if topUp == nil || topUp.PaymentProvider != model.PaymentProviderWaffoPancake {
+	var topUp model.TopUp
+	if err := model.DB.Where("trade_no = ?", tradeNo).First(&topUp).Error; err != nil {
+		return "", fmt.Errorf("lookup Waffo Pancake order: %w", err)
+	}
+	if topUp.EffectivePaymentProvider() != model.PaymentProviderWaffoPancake || (topUp.PancakeStoreID != "" && topUp.PancakeStoreID != event.StoreID) {
 		return "", fmt.Errorf("waffo pancake order not found for tradeNo=%s", tradeNo)
 	}
 	expectedIdentity := WaffoPancakeBuyerIdentityFromUserID(topUp.UserId)
@@ -247,6 +284,10 @@ func ResolveWaffoPancakeTradeNo(event *WaffoPancakeWebhookEvent) (string, error)
 			expectedIdentity,
 			actualIdentity,
 		)
+	}
+	if event.EventType == "order.completed" && (event.Data.OrderID == "" ||
+		!pancakeAmountMatches(&topUp, event.Data.Currency, event.Data.Amount, event.Data.TaxAmount, event.Data.Subtotal)) {
+		return "", fmt.Errorf("Pancake webhook payment details need review for tradeNo=%s", tradeNo)
 	}
 	return tradeNo, nil
 }
@@ -294,11 +335,20 @@ func CreateWaffoPancakePrimaryStore(ctx context.Context, merchantID, privateKey 
 	}
 	storeRes, err := client.Stores.Create(ctx, pancake.CreateStoreParams{
 		Name: defaultWaffoPancakeStoreName,
-	})
+	}, pancake.WithIdempotencyKey("primary-store-"+defaultWaffoPancakeStoreName))
 	if err != nil {
 		return "", fmt.Errorf("create Waffo Pancake store: %w", err)
 	}
 	return storeRes.Store.ID, nil
+}
+
+func createPancakeProduct(ctx context.Context, client *pancake.Client, params pancake.CreateOnetimeProductParams) (*pancake.OnetimeProductResult, error) {
+	body, err := common.Marshal(params)
+	if err != nil {
+		return nil, err
+	}
+	key := fmt.Sprintf("create-product-%x", sha256.Sum256(body))
+	return client.OnetimeProducts.Create(ctx, params, pancake.WithIdempotencyKey(key))
 }
 
 // CreateWaffoPancakeProductForPlan mints (and publishes) a Pancake
@@ -325,7 +375,7 @@ func CreateWaffoPancakeProductForPlan(ctx context.Context, merchantID, privateKe
 	if err != nil {
 		return "", err
 	}
-	prodRes, err := client.OnetimeProducts.Create(ctx, pancake.CreateOnetimeProductParams{
+	params := pancake.CreateOnetimeProductParams{
 		StoreID: storeID,
 		Name:    name,
 		Prices: pancake.Prices{
@@ -335,12 +385,13 @@ func CreateWaffoPancakeProductForPlan(ctx context.Context, merchantID, privateKe
 			},
 		},
 		SuccessURL: optionalString(strings.TrimSpace(returnURL)),
-	})
+	}
+	prodRes, err := createPancakeProduct(ctx, client, params)
 	if err != nil {
 		return "", fmt.Errorf("create Waffo Pancake plan product: %w", err)
 	}
 	productID := prodRes.Product.ID
-	if _, err := client.OnetimeProducts.Publish(ctx, pancake.PublishOnetimeProductParams{ID: productID}); err != nil {
+	if _, err := client.OnetimeProducts.Publish(ctx, pancake.PublishOnetimeProductParams{ID: productID}, pancake.WithIdempotencyKey("publish-"+productID)); err != nil {
 		return "", fmt.Errorf("publish Waffo Pancake plan product: %w", err)
 	}
 	return productID, nil
@@ -358,7 +409,7 @@ func CreateWaffoPancakePrimaryProduct(ctx context.Context, merchantID, privateKe
 	if err != nil {
 		return "", err
 	}
-	prodRes, err := client.OnetimeProducts.Create(ctx, pancake.CreateOnetimeProductParams{
+	params := pancake.CreateOnetimeProductParams{
 		StoreID: storeID,
 		Name:    defaultWaffoPancakeProductName,
 		Prices: pancake.Prices{
@@ -368,12 +419,13 @@ func CreateWaffoPancakePrimaryProduct(ctx context.Context, merchantID, privateKe
 			},
 		},
 		SuccessURL: optionalString(strings.TrimSpace(returnURL)),
-	})
+	}
+	prodRes, err := createPancakeProduct(ctx, client, params)
 	if err != nil {
 		return "", fmt.Errorf("create Waffo Pancake product: %w", err)
 	}
 	productID := prodRes.Product.ID
-	if _, err := client.OnetimeProducts.Publish(ctx, pancake.PublishOnetimeProductParams{ID: productID}); err != nil {
+	if _, err := client.OnetimeProducts.Publish(ctx, pancake.PublishOnetimeProductParams{ID: productID}, pancake.WithIdempotencyKey("publish-"+productID)); err != nil {
 		return "", fmt.Errorf("publish Waffo Pancake product: %w", err)
 	}
 	return productID, nil

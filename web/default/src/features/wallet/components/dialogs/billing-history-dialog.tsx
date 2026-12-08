@@ -1,11 +1,4 @@
-import {
-  Search,
-  Copy,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-} from 'lucide-react'
+import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,11 +32,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useStatus } from '@/hooks/use-status'
 import { formatCurrencyFromUSD } from '@/lib/currency'
@@ -56,6 +44,7 @@ import {
   getPaymentMethodName,
   formatTimestamp,
 } from '../../lib/billing'
+import { TopUpInvoiceAction } from '../topup-invoice-action'
 
 interface BillingHistoryDialogProps {
   open: boolean
@@ -262,7 +251,10 @@ export function BillingHistoryDialog({
             {!loading && records.length > 0 && (
               <div className='space-y-3'>
                 {records.map((record) => {
-                  const statusConfig = getStatusConfig(record.status)
+                  const statusConfig = getStatusConfig(
+                    record.status,
+                    record.payment_under_review
+                  )
                   return (
                     <div
                       key={record.id}
@@ -295,29 +287,6 @@ export function BillingHistoryDialog({
                                 <Copy className='h-3 w-3' />
                               )}
                             </Button>
-                            {record.invoice_available &&
-                              record.status === 'success' && (
-                                <Tooltip>
-                                  <TooltipTrigger
-                                    render={
-                                      <Button
-                                        variant='ghost'
-                                        size='sm'
-                                        className='h-5 w-5 p-0'
-                                        aria-label={t('View invoice')}
-                                        onClick={() =>
-                                          handleOpenInvoice(record.id)
-                                        }
-                                      />
-                                    }
-                                  >
-                                    <Download className='h-3 w-3' />
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {t('View invoice')}
-                                  </TooltipContent>
-                                </Tooltip>
-                              )}
                           </div>
                           <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs'>
                             {formatTimestamp(record.create_time)}
@@ -349,13 +318,20 @@ export function BillingHistoryDialog({
                               )}
                           </div>
                         </div>
-                        <StatusBadge
-                          label={t(statusConfig.label)}
-                          variant={statusConfig.variant}
-                          className='max-w-[48%] shrink-0'
-                          showDot
-                          copyable={false}
-                        />
+                        <div className='flex max-w-[48%] flex-wrap items-center justify-end gap-x-2'>
+                          <StatusBadge
+                            label={t(statusConfig.label)}
+                            variant={statusConfig.variant}
+                            showDot
+                            copyable={false}
+                          />
+                          {record.invoice_available && (
+                            <TopUpInvoiceAction
+                              record={record}
+                              onOpen={handleOpenInvoice}
+                            />
+                          )}
+                        </div>
                       </div>
 
                       {/* Details Grid */}

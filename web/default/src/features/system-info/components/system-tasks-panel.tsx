@@ -68,6 +68,7 @@ const TYPE_LABEL: Record<string, string> = {
   midjourney_poll: 'Drawing task polling',
   async_task_poll: 'Async task polling',
   epay_topup_poll: 'Epay recharge order reconciliation',
+  waffo_pancake_topup_poll: 'Waffo Pancake recharge order reconciliation',
   organization_invitation_reminder: 'Organization invitation reminders',
   billing_export: 'Billing export',
   billing_export_cleanup: 'Billing export cleanup',
@@ -97,7 +98,10 @@ function taskSummary(task: SystemTask, t: TFunction) {
   ) {
     return t('Reminders sent: {{sent}}', { sent: result.sent })
   }
-  if (task.type === 'epay_topup_poll') {
+  if (
+    task.type === 'epay_topup_poll' ||
+    task.type === 'waffo_pancake_topup_poll'
+  ) {
     const { checked, paid, expired, errors } = result
     if (
       typeof checked === 'number' &&

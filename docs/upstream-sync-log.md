@@ -1,5 +1,23 @@
 # Upstream Sync Log
 
+## 2026-12-09 - Group personal profile settings by task
+
+- Local UI request. The default profile uses a single content column with tabs for account bindings, account security, preferences and site-enabled identity verification. The security panel places two-step verification beside password management and brings together passkeys, login devices and panel access tokens. Preferences include language, notifications and permitted sidebar controls.
+- Preserved existing settings deep links, permission checks, check-in availability and security dialogs. Added the security tab to route validation and translated its label across all maintained locales.
+- Passed default frontend typecheck and scoped lint. Verified the ordinary-user local preview, disabled two-step verification with its enable action, simulated login device and empty token list. At 375 px the security panel and page fit without horizontal overflow. Live MFA enrollment and production deployment were not exercised. Included in the feature commit "Reconcile Pancake top-ups, expose overseas invoices and reorganize profile settings" for push to origin/main.
+
+## 2026-12-09 - Open the invoice for an individual overseas recharge
+
+- Local wallet request. The default recharge history places Invoice after Status, with the same provider-specific text actions in order history. Stripe opens the PDF or hosted invoice by saved invoice ID. Waffo Pancake resolves the checkout store, merchant order reference and one successful payment through merchant GraphQL so the link opens that payment's invoice with PDF download.
+- Preserved personal and organization access checks, administrator visibility, and domestic invoice eligibility and accounting. No invoice credentials are stored in the database or list response. An unavailable or ambiguous provider record yields no invoice URL.
+- Passed targeted Go service/model and controller regressions (including mock merchant and Stripe endpoints, historical store fallback, ambiguous payments and access control), five rendered action cases, scoped frontend lint, typecheck and production build. Real merchant invoices and the production deployment were not exercised. Included in the feature commit "Reconcile Pancake top-ups, expose overseas invoices and reorganize profile settings" for push to origin/main.
+
+## 2026-12-09 - Reconcile Waffo Pancake wallet top-ups
+
+- Local fix for historical wallet orders left pending. Registered a leased polling task for production payments, including legacy rows without session IDs. It queries the payer's scoped order and payment by merchant reference, verifies the charged USD amount, taxes, refund and order state, and reuses the existing wallet credit transaction. Checkout expiry without a provider order can also be confirmed by a signed, store- and session-matched event. Uncertain payments remain eligible for later verification. The default wallet history and admin task panel expose this distinction.
+- Upgraded the official Pancake Go SDK from v0.3.1 to v0.20.0 for customer environment headers and webhook retry handling. Preserved idempotency for checkout and catalog creation. Production wallet settlements exclude test notifications. Existing subscription fulfillment, organization wallet allocation and Epay reconciliation keep their separate paths.
+- Verified scoped Go service and controller regressions with a simulated TLS provider and SQLite, frontend typecheck, and whitespace checks. Covered historic provider inference, taxes, mismatches, refunds, missing orders, repeat queries, late success and duplicate credits. The targeted controller run compiled all production controller sources without unrelated stale test files. No live merchant query or production database migration. Included in the feature commit "Reconcile Pancake top-ups, expose overseas invoices and reorganize profile settings" for push to origin/main.
+
 ## 2026-12-08 - Configurable sign-in and registration media
 
 - Local branding request. Site & branding / System Information accepts a shared HTTP(S) image or video URL. The option persists through the existing options table and appears in anonymous status responses. The default frontend detects media without requiring file extensions, restores the prior artwork on failure, and skips hidden media on narrow screens. Videos loop silently and respect reduced motion.

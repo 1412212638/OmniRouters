@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invoice": "Счёт",
+    "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "Для пополнения кошелька подпишите вебхук рабочей среды на события order.completed и checkout.expired.",
+    "Payment under verification": "Платёж на проверке",
+    "Waffo Pancake recharge order reconciliation": "Сверка пополнений через Waffo Pancake",
     "Sign-in and registration media URL": "URL медиа на страницах входа и регистрации",
     "Use a direct image or video URL for the left panel. Leave blank to show the default image.": "Укажите прямую ссылку на изображение или видео для левой панели. Оставьте поле пустым, чтобы использовать стандартное изображение.",
     "Enter a valid HTTP or HTTPS media URL.": "Введите действительный HTTP- или HTTPS-адрес медиафайла.",
@@ -684,6 +688,7 @@
     "Access Token": "Токен доступа",
     "AccessKey / SecretAccessKey": "AccessKey / SecretAccessKey",
     "Account Binding Management": "Управление привязкой аккаунта",
+    "Account security": "Безопасность аккаунта",
     "Account Bindings": "Привязки аккаунта",
     "Account created! Please sign in": "Аккаунт создан! Пожалуйста, войдите в систему",
     "Account deleted successfully": "Аккаунт успешно удалён",

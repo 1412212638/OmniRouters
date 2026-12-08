@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invoice": "Invoice",
+    "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "錢包儲值請在正式環境 Webhook 中訂閱 order.completed 和 checkout.expired。",
+    "Payment under verification": "付款待核驗",
+    "Waffo Pancake recharge order reconciliation": "Waffo Pancake 儲值訂單查詢",
     "Sign-in and registration media URL": "登入與註冊頁左側媒體網址",
     "Use a direct image or video URL for the left panel. Leave blank to show the default image.": "填入圖片或影片的直接連結。留空時顯示預設圖片。",
     "Enter a valid HTTP or HTTPS media URL.": "請輸入有效的 HTTP 或 HTTPS 媒體網址。",
@@ -685,6 +689,7 @@
     "Access Token": "存取令牌",
     "AccessKey / SecretAccessKey": "AccessKey / SecretAccessKey",
     "Account Binding Management": "用戶連結管理",
+    "Account security": "帳戶安全",
     "Account Bindings": "用戶連結",
     "Account created! Please sign in": "用戶已建立！請登入",
     "Account deleted successfully": "用戶刪除成功",
