@@ -268,6 +268,41 @@ export async function updateChannelBalance(
   return res.data
 }
 
+export type ChannelUsageTotals = {
+  net_quota: number
+  input_tokens: number
+  output_tokens: number
+  cache_read: number
+  cache_write: number
+  charge_events: number
+  token_events: number
+  read_events: number
+  write_events: number
+  cache_only_hours: number
+}
+
+type ChannelUsageReport = {
+  through: number
+  tracking_since: number
+  months: (ChannelUsageTotals & {
+    month: string
+    models: (ChannelUsageTotals & { model_name: string })[]
+  })[]
+}
+
+export async function getChannelMonthlyUsage(id: number, endMonth: string) {
+  const { data } = await api.get<{
+    success: boolean
+    message?: string
+    data: ChannelUsageReport
+  }>(
+    `/api/channel/${id}/monthly_usage`,
+    channelActionConfig({ params: { end_month: endMonth } })
+  )
+  if (!data.success) throw new Error(data.message || 'Failed to fetch usage')
+  return data.data
+}
+
 export async function resetChannelUsedQuota(id: number) {
   const res = await api.post<{ success: boolean; message?: string }>(
     `/api/channel/${id}/used_quota/reset`,

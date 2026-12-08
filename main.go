@@ -240,6 +240,9 @@ func main() {
 	}
 
 	emailCtx, stopEmailWorkers := context.WithCancel(context.Background())
+	if common.IsMasterNode {
+		go model.RunChannelUsageArchive(emailCtx)
+	}
 	doneInvoiceEmailWorker := service.StartAccountInvoiceEmailWorker(emailCtx)
 	doneTicketEmailWorker := service.StartTicketReplyEmailWorker(emailCtx)
 	defer func() {

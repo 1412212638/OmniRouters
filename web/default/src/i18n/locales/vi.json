@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "Đang tổng hợp lịch sử sử dụng. Số liệu có thể tiếp tục thay đổi.",
+    "Monthly channel usage": "Mức sử dụng kênh theo tháng",
+    "Through today": "Đến hôm nay",
+    "Unknown model": "Mô hình không xác định",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "Mức sử dụng ròng đã trừ khoản hoàn. Token đầu vào bao gồm cả lượt đọc và ghi bộ nhớ đệm.",
+    "Historical totals use retained records. A dash means no detail is available.": "Số liệu lịch sử dựa trên bản ghi còn lưu. Dấu gạch ngang biểu thị không có chi tiết.",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "Một số giờ chỉ còn số liệu bộ nhớ đệm. Chi phí và số token đầu vào, đầu ra chỉ tính các bản ghi còn lại.",
+    "Usage processed through {{time}}": "Đã thống kê đến {{time}}",
     "Customize Responses API capabilities": "Tùy chỉnh tính năng Responses API",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "Chế độ tự động nhận diện theo địa chỉ nhà cung cấp. Khi tùy chỉnh, hãy chọn các thao tác được hỗ trợ ngoài việc tạo phản hồi.",
     "Generation only": "Chỉ tạo phản hồi",

@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "歷史用量仍在彙總，目前數字可能繼續更新。",
+    "Monthly channel usage": "渠道每月用量",
+    "Through today": "截至今日",
+    "Unknown model": "未知模型",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "淨用量已扣除退款。輸入 Token 已包含快取讀取及寫入。",
+    "Historical totals use retained records. A dash means no detail is available.": "歷史月份依留存紀錄彙總。「—」表示沒有可核實的明細。",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "部分時段僅留有快取彙總，這些時段的金額與輸入、輸出 Token 無法補全。",
+    "Usage processed through {{time}}": "已統計至 {{time}}",
     "Customize Responses API capabilities": "自訂 Responses API 功能",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "自動模式會依上游位址識別。自訂模式可勾選此管道除生成以外支援的操作。",
     "Generation only": "僅支援生成",

@@ -106,6 +106,10 @@ Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选
 
 新版渠道列表和卡片的「已使用」支持单渠道清零，使用 `channel.operate` 权限并记录管理审计。清零在数据库中同时归零计数并递增渠道用量版本。启用批量写入时，每个增量在入队时读取共享数据库版本，批次落库时只写入版本仍匹配的渠道。任一新版节点上的待写或已经取出的旧版本批次都会失效。直接写入按数据库更新顺序生效。渠道余额、用户结算及历史日志独立于该计数。2026-11-28 已在本地用两个 SQLite 连接和模拟浏览器页面验证；线上多节点和 MySQL、PostgreSQL 待核验。部署时需完成迁移并更新所有写入节点。来源：[渠道计数与版本](../../model/channel_used_quota.go)、[渠道权限路由](../../router/channel-router.go)、[新版渠道列表](../../web/default/src/features/channels/components/channels-columns.tsx)。
 
+## 渠道月度用量
+
+管理员在渠道列表点击「已使用」可按北京时间自然月查看净消耗和模型 Token 明细。退款冲减入账月份。输入包含缓存，缓存命中和创建供单独查看。渠道测试不计入，Token 订阅的原始 Token 也不折算成金额。重置渠道累计值独立于月报。主节点按时间归档留存用量日志，保存汇总时一并持久化进度。关闭消费日志后的新请求直接写汇总。旧月份优先使用逐笔记录，同一渠道、模型及小时缺少消费明细时可用历史看板补充缓存统计。由应用发起的日志清理先归档再删除，数据库外部清理及 ClickHouse TTL 仍取决于归档进度。2026-12-08 已用独立 SQLite 日志库及本地界面测试核实，生产历史留存覆盖范围待实际部署核对。来源：[月度汇总](../../model/channel_monthly_usage.go)、[日志记录与清理](../../model/log.go)、[渠道月报弹窗](../../web/default/src/features/channels/components/dialogs/channel-monthly-usage-dialog.tsx)。
+
 ## 个人余额预警
 
 新版个人资料按站点当前余额单位显示和编辑预警阈值，保存时转换回 `quota_warning_threshold` 内部配额。用户只修改其他偏好时保留已有阈值精度。结算后低于预警阈值的请求可以再次触发提醒。个人钱包和订阅预警使用同一通知事件限频，余额与订阅额度预警默认按用户在首次发送尝试起 24 小时内允许 1 次。其他通知类型默认 10 分钟内允许 2 次。`NOTIFY_LIMIT_COUNT` 和 `NOTIFICATION_LIMIT_DURATION_MINUTE` 仍可覆盖默认值。Redis 跨节点共享限频，内存模式按进程计数。2026-11-28 已核对模拟前端、并发限频、窗口到期和启动默认配置，线上配置待核验。来源：[个人预警设置](../../web/default/src/features/profile/components/tabs/notification-tab.tsx)、[结算预警](../../service/quota.go)、[限频实现](../../service/notify-limit.go)、[默认配置](../../common/init.go)。

@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billexport"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaychannel "github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/ollama"
@@ -1233,6 +1234,26 @@ func UpdateChannelStatus(c *gin.Context) {
 		"message": "",
 		"data":    changed,
 	})
+}
+
+func GetChannelMonthlyUsage(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	now := time.Now().In(billexport.Timezone)
+	end, monthErr := time.ParseInLocation("2006-01", c.DefaultQuery("end_month", now.Format("2006-01")), billexport.Timezone)
+	if err != nil || id <= 0 || monthErr != nil || end.Year() < 2000 || end.After(now) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	report, err := model.GetChannelUsageReport(c.Request.Context(), id, end)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		common.ApiErrorI18n(c, i18n.MsgChannelNotExists)
+		return
+	}
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, report)
 }
 
 func ResetChannelUsedQuota(c *gin.Context) {

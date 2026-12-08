@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "過去の使用量を集計中です。合計は更新されることがあります。",
+    "Monthly channel usage": "チャネルの月別使用量",
+    "Through today": "今日まで",
+    "Unknown model": "不明なモデル",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "純使用額は返金差引後の金額です。入力トークンにはキャッシュの読み取りと書き込みを含みます。",
+    "Historical totals use retained records. A dash means no detail is available.": "過去の集計は保存されている記録に基づきます。「—」は確認できる明細がないことを示します。",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "一部の時間帯にはキャッシュの合計のみが残っています。金額と入出力トークン数はそれ以外の記録の集計です。",
+    "Usage processed through {{time}}": "{{time}} まで集計済み",
     "Customize Responses API capabilities": "Responses API の機能を指定",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "自動モードでは接続先のアドレスから判定します。手動では、生成以外に使用できる操作を選択してください。",
     "Generation only": "生成のみ",

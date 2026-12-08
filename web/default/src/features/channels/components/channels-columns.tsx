@@ -76,6 +76,7 @@ import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DataTableTagRowActions } from './data-table-tag-row-actions'
 import { BalanceQueryDialog } from './dialogs/balance-query-dialog'
+import { ChannelMonthlyUsageDialog } from './dialogs/channel-monthly-usage-dialog'
 import {
   CodexUsageDialog,
   type CodexUsageDialogData,
@@ -337,6 +338,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     ADMIN_PERMISSION_ACTIONS.OPERATE
   )
   const [resetUsageOpen, setResetUsageOpen] = useState(false)
+  const [monthlyUsageOpen, setMonthlyUsageOpen] = useState(false)
   const resetUsage = useMutation({
     mutationFn: async () => {
       const response = await resetChannelUsedQuota(channel.id)
@@ -523,18 +525,34 @@ export function BalanceCell({ channel }: { channel: Channel }) {
         <Tooltip>
           <TooltipTrigger
             render={
-              <StatusBadge
-                label={sensitiveVisible ? usedDisplay : SENSITIVE_MASK}
-                variant='neutral'
-                size='sm'
-                copyable={false}
-                showDot={false}
-                className='cursor-help'
-              />
+              <button
+                type='button'
+                disabled={!sensitiveVisible}
+                aria-label={
+                  sensitiveVisible
+                    ? `${t('Monthly channel usage')} · ${usedLabel}`
+                    : maskedUsedLabel
+                }
+                aria-haspopup='dialog'
+                className='rounded-sm enabled:cursor-pointer enabled:hover:underline'
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setMonthlyUsageOpen(true)
+                }}
+              >
+                <StatusBadge
+                  label={sensitiveVisible ? usedDisplay : SENSITIVE_MASK}
+                  variant='neutral'
+                  size='sm'
+                  copyable={false}
+                  showDot={false}
+                />
+              </button>
             }
           />
           <TooltipContent>
             <p>{sensitiveVisible ? usedLabel : maskedUsedLabel}</p>
+            {sensitiveVisible && <p>{t('Monthly channel usage')}</p>}
           </TooltipContent>
         </Tooltip>
         {canResetUsage && (
@@ -579,6 +597,12 @@ export function BalanceCell({ channel }: { channel: Channel }) {
         </Tooltip>
       </div>
 
+      {sensitiveVisible && monthlyUsageOpen && (
+        <ChannelMonthlyUsageDialog
+          channel={channel}
+          onOpenChange={setMonthlyUsageOpen}
+        />
+      )}
       {canResetUsage && resetUsageOpen && (
         <ConfirmDialog
           open={resetUsageOpen}

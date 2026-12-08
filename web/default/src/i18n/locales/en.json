@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "Historical usage is still being processed. Totals may change.",
+    "Monthly channel usage": "Monthly channel usage",
+    "Through today": "Through today",
+    "Unknown model": "Unknown model",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "Net usage includes refunds. Input tokens include cache reads and writes.",
+    "Historical totals use retained records. A dash means no detail is available.": "Historical totals use retained records. A dash means no detail is available.",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.",
+    "Usage processed through {{time}}": "Usage processed through {{time}}",
     "Customize Responses API capabilities": "Customize Responses API capabilities",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.",
     "Generation only": "Generation only",

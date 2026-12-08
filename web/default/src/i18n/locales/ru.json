@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "История использования ещё обрабатывается. Итоги могут измениться.",
+    "Monthly channel usage": "Использование канала по месяцам",
+    "Through today": "По сегодняшний день",
+    "Unknown model": "Неизвестная модель",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "Расход указан за вычетом возвратов. Входные токены включают чтение и запись кеша.",
+    "Historical totals use retained records. A dash means no detail is available.": "Итоги за прошлые периоды основаны на сохранившихся записях. Прочерк означает отсутствие данных.",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "Для части часов сохранились только итоги по кешу. Суммы и разбивка токенов приведены по остальным записям.",
+    "Usage processed through {{time}}": "Данные обработаны по {{time}}",
     "Customize Responses API capabilities": "Настроить возможности Responses API",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "В автоматическом режиме используется адрес провайдера. При ручной настройке выберите операции, доступные помимо генерации.",
     "Generation only": "Только генерация",

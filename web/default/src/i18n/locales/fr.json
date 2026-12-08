@@ -1,5 +1,13 @@
 {
   "translation": {
+    "Historical usage is still being processed. Totals may change.": "Le traitement de l’historique est en cours. Les totaux peuvent encore évoluer.",
+    "Monthly channel usage": "Utilisation mensuelle du canal",
+    "Through today": "Jusqu’à aujourd’hui",
+    "Unknown model": "Modèle inconnu",
+    "Net usage includes refunds. Input tokens include cache reads and writes.": "Les remboursements sont déduits. Les tokens d’entrée incluent les lectures et écritures en cache.",
+    "Historical totals use retained records. A dash means no detail is available.": "Les totaux historiques reposent sur les données conservées. Un tiret indique une donnée indisponible.",
+    "Some hours have cache totals only. Amounts and token breakdowns cover the remaining records.": "Pour certaines heures, seuls les totaux du cache subsistent. Les montants et le détail des tokens couvrent les autres enregistrements.",
+    "Usage processed through {{time}}": "Données traitées jusqu’au {{time}}",
     "Customize Responses API capabilities": "Personnaliser les fonctions de l’API Responses",
     "Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.": "Le mode automatique utilise l’adresse du fournisseur. En mode personnalisé, sélectionnez les opérations disponibles en plus de la génération.",
     "Generation only": "Génération uniquement",

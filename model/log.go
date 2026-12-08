@@ -418,6 +418,9 @@ func quotaCacheTokens(other *LogOther) (int64, int64) {
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
 	if !common.LogConsumeEnabled {
+		recordUnloggedChannelUsage(&Log{CreatedAt: common.GetTimestamp(), Type: LogTypeConsume, ChannelId: params.ChannelId,
+			ModelName: params.ModelName, TokenId: params.TokenId, TokenName: params.TokenName, Content: params.Content,
+			Quota: params.Quota, PromptTokens: params.PromptTokens, CompletionTokens: params.CompletionTokens, Other: params.Other.JSONString()})
 		return
 	}
 	logger.LogInfo(c, fmt.Sprintf("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
@@ -425,7 +428,6 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
-	createdAt := common.GetTimestamp()
 	otherStr := params.Other.JSONString()
 	organizationId := resolveLogOrganizationId(c, params.TokenId, params.OrganizationId)
 	// 判断是否需要记录 IP
@@ -435,6 +437,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			needRecordIp = true
 		}
 	}
+	createdAt := common.GetTimestamp()
 	log := &Log{
 		UserId:           userId,
 		OrganizationId:   organizationId,
@@ -502,6 +505,8 @@ type RecordTaskBillingLogParams struct {
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if params.LogType == LogTypeConsume && !common.LogConsumeEnabled {
+		recordUnloggedChannelUsage(&Log{CreatedAt: common.GetTimestamp(), Type: params.LogType, ChannelId: params.ChannelId,
+			ModelName: params.ModelName, Quota: params.Quota, Other: params.Other.JSONString()})
 		return
 	}
 	username, _ := GetUsernameById(params.UserId, false)
@@ -511,8 +516,8 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			tokenName = token.Name
 		}
 	}
-	createdAt := common.GetTimestamp()
 	organizationId := resolveLogOrganizationId(nil, params.TokenId, params.OrganizationId)
+	createdAt := common.GetTimestamp()
 	log := &Log{
 		UserId:         params.UserId,
 		OrganizationId: organizationId,
@@ -815,6 +820,11 @@ func DeleteOldLogBatch(ctx context.Context, targetTimestamp int64, limit int) (i
 		return 0, ctx.Err()
 	}
 
+	// Archive retained usage before deleting its source, including across DBs.
+	targetTimestamp = min(targetTimestamp, time.Now().Add(-2*time.Minute).Unix())
+	if err := archiveChannelUsageUntil(ctx, targetTimestamp); err != nil {
+		return 0, err
+	}
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		// ClickHouse DELETE is a heavy mutation that rewrites data parts, so
 		// per-batch mutations would be pathologically slow. Remove all matching

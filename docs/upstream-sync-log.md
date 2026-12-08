@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-08 - Add monthly channel usage to the admin channel list
+
+- Local feature. The default channel table and cards open a six-month report from the visible used amount. The report uses Beijing calendar months, supports earlier periods and per-model expansion, and shows recorded net quota and input, output, cache read and cache write tokens. The existing permissioned reset and upstream balance actions remain separate.
+- Added two main-database tables and a resumable archive of retained consume/refund logs. Each interval and its checkpoint commit together. The app log cleanup archives first. Missing history is identified in the dialog. Historical dashboard buckets can contribute cache-only totals where matching consumption details are absent. New requests with consume logging disabled record the summary directly. The feature does not modify wallet settlements.
+- Verified the source model with separate SQLite main and log databases, month boundaries, refunds, cache semantics, repeated archive attempts, reset, disabled logs and cleanup. Channel router tests, service tests, default UI typecheck and dialog interaction test passed. Full model tests still reference the removed UpdateUserAccessToken function and the full router suite has public SEO failures. Live production history, MySQL, PostgreSQL and ClickHouse were not tested.
+- Source commit titled `Add monthly usage reports for admin channels` for push to `origin/main`. Deployment is separate.
+
 ## 2026-12-06 - Preserve upstream errors at Auto retry exhaustion
 
 - Local fix for the reported single-group Auto key with two retries. The selector resets the retry budget only when another candidate group exists. If a text relay tries the remaining Auto candidates and none serve the request, it retains the previous attempt's error. Initial selection failures and actual lookup errors retain their existing handling.
