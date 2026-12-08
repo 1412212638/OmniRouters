@@ -68,6 +68,22 @@ func syncTopUpWalletCache(topUp *TopUp, quota int, reason string) {
 	}
 }
 
+// OrganizationNames loads display labels only for IDs from an already scoped page.
+func OrganizationNames(ids []int) (map[int]string, error) {
+	names := make(map[int]string)
+	if len(ids) == 0 {
+		return names, nil
+	}
+	var organizations []Organization
+	if err := DB.Select("id", "name").Where("id IN ?", ids).Find(&organizations).Error; err != nil {
+		return nil, err
+	}
+	for _, organization := range organizations {
+		names[organization.Id] = organization.Name
+	}
+	return names, nil
+}
+
 func GetOrganizationTopUps(organizationId int, keyword string, page *common.PageInfo) ([]*TopUp, int64, error) {
 	query := DB.Model(&TopUp{}).Where("organization_id = ?", organizationId)
 	if keyword != "" {

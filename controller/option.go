@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -217,6 +218,16 @@ func UpdateOption(c *gin.Context) {
 		}
 	}
 	switch option.Key {
+	case "AuthHeroMediaURL":
+		raw := strings.TrimSpace(option.Value.(string))
+		if raw != "" {
+			u, parseErr := url.ParseRequestURI(raw)
+			if parseErr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+				common.ApiError(c, fmt.Errorf("请输入有效的 HTTP 或 HTTPS 媒体直链"))
+				return
+			}
+		}
+		option.Value = raw
 	case common.SMSConfiguredOption, common.SMSCredentialOption, common.SMSKeyOption:
 		common.ApiError(c, fmt.Errorf("请通过腾讯云短信设置更新凭据"))
 		return

@@ -127,9 +127,10 @@ func listPlatformKeys(c *gin.Context, org, user int) {
 		OrganizationId   int    `json:"organization_id"`
 		OrganizationName string `json:"organization_name"`
 		Suspended        bool   `json:"suspended"`
+		Group            string `json:"group"`
 		AccessedTime     int64  `json:"accessed_time"`
 	}{}
-	err = query.Select("tokens.id, tokens.name, tokens.status, tokens.accessed_time, tokens.user_id, tokens.organization_id, u.username AS creator_name, o.name AS organization_name, o.suspended").Order("tokens.id DESC").Scan(&rows).Error
+	err = query.Select("tokens.id, tokens.name, tokens.status, tokens." + query.Statement.Quote("group") + ", tokens.accessed_time, tokens.user_id, tokens.organization_id, u.username AS creator_name, o.name AS organization_name, o.suspended").Order("tokens.id DESC").Scan(&rows).Error
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -152,6 +153,8 @@ func GetPlatformOrganizationSection(c *gin.Context) {
 		return
 	}
 	switch c.Param("section") {
+	case "routing-options":
+		getPlatformRoutingOptions(c)
 	case "members":
 		q := model.DB.Model(&model.OrganizationMember{}).Joins("LEFT JOIN users AS u ON u.id=organization_members.user_id").Where("organization_members.organization_id=? AND organization_members.status=?", id, model.OrganizationMemberActive)
 		query, page, err := organizationPage(c, q, 0)

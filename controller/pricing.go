@@ -4,7 +4,9 @@ import (
 	"sort"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -99,42 +101,68 @@ func GetPricing(c *gin.Context) {
 	// This public endpoint also returns customer-specific prices when logged in.
 	// Never let a browser or shared proxy reuse one identity's prices for another.
 	c.Header("Cache-Control", "private, no-store")
-	c.Writer.Header().Add("Vary", "Authorization, Cookie, New-Api-User")
+	c.Writer.Header().Add("Vary", "Authorization, Cookie, New-Api-User, New-Api-Organization")
 	pricing := model.GetPricing()
 	userId, exists := c.Get("id")
 	usableGroup := map[string]string{}
-	groupRatio := map[string]float64{}
-	for s, f := range ratio_setting.GetGroupRatioCopy() {
-		groupRatio[s] = f
-	}
+	groupRatio := ratio_setting.GetGroupRatioCopy()
 	var group string
 	userID := 0
 	var extraGroups []string
-	if exists {
+	organization, orgPricing := common.GetContextKeyType[*model.Organization](c, constant.ContextKeyOrganizationRouting)
+	if orgPricing {
+		group = organization.Group
+	} else if exists {
 		userID = userId.(int)
 		user, err := model.GetUserCache(userID)
 		if err == nil {
 			group = user.Group
 			extraGroups = user.GetExtraGroups()
-			for g := range groupRatio {
-				ratio, ok := ratio_setting.GetGroupGroupRatio(group, g)
-				if ok {
-					groupRatio[g] = ratio
-				}
-			}
 		}
 	}
 
+	for g := range groupRatio {
+		if special, ok := ratio_setting.GetGroupGroupRatio(group, g); ok {
+			groupRatio[g] = special
+		}
+	}
+	autoGroups := service.GetUserAutoGroupWithExtras(group, extraGroups)
 	usableGroup = service.GetUserUsableGroupsWithExtras(group, extraGroups)
+	if orgPricing {
+		usableGroup = service.OrganizationUsableGroups(organization)
+		autoGroups = []string{}
+	}
 	pricing = filterPricingByUsableGroups(pricing, usableGroup)
 	groupRatio = filterVisibleGroupRatios(groupRatio, usableGroup)
 	modelGroupRatios := filterVisibleModelRatios(ratio_setting.GetGroupModelRatioForUser(userID), usableGroup)
-	modelGroupRatioExpiry := filterVisibleModelRatioExpiry(ratio_setting.GetGroupModelRatioExpiry(), usableGroup)
+	globalExpiry := ratio_setting.GetGroupModelRatioExpiry()
+	modelGroupRatioExpiry := filterVisibleModelRatioExpiry(globalExpiry, usableGroup)
+	if orgPricing { // Populate organization factors from the same resolver used during relay.
+		modelGroupRatios = make(map[string]map[string]float64, len(groupRatio))
+		for g := range groupRatio {
+			modelGroupRatios[g] = map[string]float64{}
+			modelGroupRatioExpiry[g] = map[string]int64{}
+		}
+	}
 	for i := range pricing {
+		billingName := ""
+		if orgPricing {
+			billingName = helper.ResolveBillingModelName(pricing[i].ModelName)
+		}
 		pricing[i].EnableGroup = visiblePricingGroups(pricing[i].EnableGroup, usableGroup)
 		resolved := make(map[string]float64, len(groupRatio))
 		for g, base := range groupRatio {
 			resolved[g] = base
+			if orgPricing {
+				name := pricing[i].ModelName
+				factor, matched, exclusive := service.OrganizationModelFactor(organization, g, name, billingName)
+				if matched {
+					modelGroupRatios[g][name] = factor
+				}
+				if expiry := globalExpiry[g][billingName]; !exclusive && expiry > 0 {
+					modelGroupRatioExpiry[g][name] = expiry
+				}
+			}
 			if modelRatio, ok := modelGroupRatios[g][pricing[i].ModelName]; ok {
 				resolved[g] = base * modelRatio
 			}
@@ -144,16 +172,16 @@ func GetPricing(c *gin.Context) {
 	}
 
 	c.JSON(200, gin.H{
-		"success":                 true,
-		"data":                    pricing,
-		"vendors":                 model.GetVendors(),
-		"group_ratio":             groupRatio,
-		"group_model_ratio":       modelGroupRatios,
+		"success":                  true,
+		"data":                     pricing,
+		"vendors":                  model.GetVendors(),
+		"group_ratio":              groupRatio,
+		"group_model_ratio":        modelGroupRatios,
 		"group_model_ratio_expiry": modelGroupRatioExpiry,
 		"usable_group":             usableGroup,
 		"supported_endpoint":       model.GetSupportedEndpointMap(),
-		"auto_groups":              service.GetUserAutoGroupWithExtras(group, extraGroups),
-		"pricing_version":           "group-model-ratio-v1",
+		"auto_groups":              autoGroups,
+		"pricing_version":          "group-model-ratio-v1",
 	})
 }
 

@@ -126,11 +126,7 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	if ok {
 		actualGroupRatio = userGroupRatio
 	}
-	ratioUserId := relayInfo.UserId
-	if relayInfo.OrganizationId > 0 {
-		ratioUserId = 0
-	}
-	modelGroupRatio, _, _ := ratio_setting.ResolveGroupModelRatio(relayInfo.UsingGroup, modelName, ratioUserId)
+	modelGroupRatio, _, _ := RequestModelFactor(ctx, relayInfo.OrganizationId, relayInfo.UserId, relayInfo.UsingGroup, relayInfo.OriginModelName, relayInfo.GetBillingModelName())
 	actualGroupRatio *= modelGroupRatio
 
 	quotaInfo := QuotaInfo{

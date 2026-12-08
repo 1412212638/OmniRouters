@@ -44,6 +44,7 @@ const _systemInfoSchema = z.object({
   ServerAddress: z.string().optional(),
   docsLink: z.string().optional(),
   Logo: z.string().url().optional().or(z.literal('')),
+  AuthHeroMediaURL: z.string(),
   Footer: z.string().optional(),
   About: z.string().optional(),
   HomePageContent: z.string().optional(),
@@ -79,6 +80,7 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     ServerAddress: normalizeValue(defaultValues.ServerAddress),
     docsLink: normalizeValue(defaultValues.docsLink),
     Logo: normalizeValue(defaultValues.Logo),
+    AuthHeroMediaURL: normalizeValue(defaultValues.AuthHeroMediaURL),
     Footer: normalizeValue(defaultValues.Footer),
     About: normalizeValue(defaultValues.About),
     HomePageContent: normalizeValue(defaultValues.HomePageContent),
@@ -99,6 +101,21 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     ServerAddress: z.string().optional(),
     docsLink: z.string().optional(),
     Logo: z.string().url().optional().or(z.literal('')),
+    AuthHeroMediaURL: z
+      .string()
+      .trim()
+      .refine(
+        (value) => {
+          if (!value) return true
+          try {
+            const url = new URL(value)
+            return /^https?:\/\//i.test(value) && !url.username && !url.password
+          } catch {
+            return false
+          }
+        },
+        { error: t('Enter a valid HTTP or HTTPS media URL.') }
+      ),
     Footer: z.string().optional(),
     About: z.string().optional(),
     HomePageContent: z.string().optional(),
@@ -340,6 +357,31 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormControl>
                     <FormDescription>
                       {t('URL to your logo image (optional)')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='AuthHeroMediaURL'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {t('Sign-in and registration media URL')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type='url'
+                        placeholder='https://cdn.example.com/welcome.mp4'
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Use a direct image or video URL for the left panel. Leave blank to show the default image.'
+                      )}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

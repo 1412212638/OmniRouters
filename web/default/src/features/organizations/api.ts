@@ -98,12 +98,19 @@ export const getOrganizationTokens = (
   getData<OrganizationPage<OrganizationToken>>(
     pageUrl(id, 'tokens', page, filters)
   )
-export const createOrganizationToken = (id: number, name: string) =>
-  mutate<OrganizationToken>('post', `/api/organizations/${id}/tokens`, { name })
+export const createOrganizationToken = (
+  id: number,
+  name: string,
+  group?: string
+) =>
+  mutate<OrganizationToken>('post', `/api/organizations/${id}/tokens`, {
+    name,
+    group,
+  })
 export const updateOrganizationToken = (
   id: number,
   tokenId: number,
-  data: { status?: number; name?: string }
+  data: { status?: number; name?: string; group?: string }
 ) => mutate('patch', `/api/organizations/${id}/tokens/${tokenId}`, data)
 export const deleteOrganizationToken = (id: number, tokenId: number) =>
   mutate('delete', `/api/organizations/${id}/tokens/${tokenId}`)
@@ -138,6 +145,14 @@ export const getOrganizationLogs = (
   page: number,
   filters: OrganizationFilters
 ) => getData<OrganizationLogPage>(pageUrl(id, 'logs', page, filters))
+
+export type OrganizationGroupPrice = {
+  name: string
+  ratio: number
+  models: { name: string; factor: number; exclusive: boolean }[]
+}
+export const getOrganizationPricing = (id: number) =>
+  getData<OrganizationGroupPrice[]>(`/api/organizations/${id}/pricing`)
 
 export function apiFilters({ from, until, ...filters }: OrganizationFilters) {
   if (from) {

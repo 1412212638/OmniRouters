@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -19,6 +20,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { getOrganization } from '@/features/organizations/api'
+import { QueryState } from '@/features/organizations/list-controls'
+import { OrganizationGroupField } from '@/features/organizations/organization-pricing'
+import { useActiveOrganizationId } from '@/features/organizations/workspace-store'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { createApiKey, updateApiKey } from '../api'
 import type { ApiKey, ApiKeyFormData } from '../types'
@@ -36,17 +42,31 @@ export function OrganizationKeyDrawer({
   const { t } = useTranslation()
   const { triggerRefresh } = useApiKeys()
   const [name, setName] = useState('')
+  const orgId = useActiveOrganizationId()
+  const user = useAuthStore((s) => s.auth.user?.id)
+  const org = useQuery({
+    queryKey: ['organization', user, orgId],
+    queryFn: () => getOrganization(orgId as number),
+    enabled: open && !!orgId,
+  })
+  const [group, setGroup] = useState('')
   const [saving, setSaving] = useState(false)
   useEffect(() => {
-    if (open) setName(currentRow?.name ?? '')
-  }, [open, currentRow?.id, currentRow?.name])
+    if (open) {
+      setName(currentRow?.name ?? '')
+      setGroup(currentRow?.group ?? '')
+    }
+  }, [open, currentRow?.id, currentRow?.name, currentRow?.group])
 
   const save = async () => {
     const value = name.trim()
-    if (!value || saving) return
+    if (!value || saving || !org.data) return
     setSaving(true)
     try {
-      const payload = { name: value } as ApiKeyFormData
+      const payload = {
+        name: value,
+        group: group || org.data.organization.group,
+      } as ApiKeyFormData
       const response = currentRow
         ? await updateApiKey({ ...payload, id: currentRow.id })
         : await createApiKey(payload)
@@ -97,12 +117,23 @@ export function OrganizationKeyDrawer({
               )}
             </FieldDescription>
           </Field>
+          <QueryState query={org} />
+          {org.data && (
+            <OrganizationGroupField
+              org={org.data.organization}
+              value={group}
+              change={setGroup}
+            />
+          )}
         </FieldGroup>
         <SheetFooter>
           <SheetClose render={<Button variant='outline' />}>
             {t('Close')}
           </SheetClose>
-          <Button onClick={() => void save()} disabled={!name.trim() || saving}>
+          <Button
+            onClick={() => void save()}
+            disabled={!name.trim() || saving || !org.data}
+          >
             {saving ? t('Saving...') : t('Save changes')}
           </Button>
         </SheetFooter>

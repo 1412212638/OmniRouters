@@ -24,16 +24,19 @@ const (
 var ErrOrganizationSuspended = errors.New("organization is suspended")
 
 type Organization struct {
-	Id           int    `json:"id"`
-	Name         string `json:"name" gorm:"type:varchar(128);not null"`
-	Suspended    bool   `json:"suspended" gorm:"not null;default:false"`
-	OwnerUserId  int    `json:"owner_user_id" gorm:"index;not null"`
-	Group        string `json:"group" gorm:"type:varchar(64);default:'default'"`
-	Quota        int    `json:"quota" gorm:"default:0"`
-	UsedQuota    int    `json:"used_quota" gorm:"default:0"`
-	RequestCount int    `json:"request_count" gorm:"default:0"`
-	CreatedAt    int64  `json:"created_at" gorm:"bigint"`
-	UpdatedAt    int64  `json:"updated_at" gorm:"bigint"`
+	Id              int                     `json:"id"`
+	Name            string                  `json:"name" gorm:"type:varchar(128);not null"`
+	Suspended       bool                    `json:"suspended" gorm:"not null;default:false"`
+	OwnerUserId     int                     `json:"owner_user_id" gorm:"index;not null"`
+	Group           string                  `json:"group" gorm:"type:varchar(64);default:'default'"`
+	ExtraGroups     StringList              `json:"extra_groups" gorm:"type:text"`
+	ModelRatios     OrganizationModelRatios `json:"model_ratios,omitempty" gorm:"type:text"`
+	RoutingRevision int64                   `json:"routing_revision" gorm:"default:0"`
+	Quota           int                     `json:"quota" gorm:"default:0"`
+	UsedQuota       int                     `json:"used_quota" gorm:"default:0"`
+	RequestCount    int                     `json:"request_count" gorm:"default:0"`
+	CreatedAt       int64                   `json:"created_at" gorm:"bigint"`
+	UpdatedAt       int64                   `json:"updated_at" gorm:"bigint"`
 }
 
 type OrganizationMember struct {

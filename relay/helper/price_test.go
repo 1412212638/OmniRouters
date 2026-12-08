@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -38,6 +40,16 @@ func TestHandleGroupRatioAppliesModelAndUserRules(t *testing.T) {
 	require.InDelta(t, 0.24, contract.GroupRatio, 1e-9)
 	require.Equal(t, 0.3, contract.ModelGroupRatio)
 	require.True(t, contract.HasUserModelRatio)
+	org := &model.Organization{Id: 24, Group: "default", ModelRatios: model.OrganizationModelRatios{"default": {"gemini-test": 0.15}}}
+	common.SetContextKey(ctx, constant.ContextKeyOrganizationRouting, org)
+	info := &relaycommon.RelayInfo{UserId: 42, OrganizationId: 24, UserGroup: "default", UsingGroup: "default", OriginModelName: "gemini-test"}
+	orgRate := HandleGroupRatio(ctx, info)
+	require.InDelta(t, 0.12, orgRate.GroupRatio, 1e-9)
+	require.False(t, orgRate.HasUserModelRatio)
+	org.ModelRatios["default"]["gemini-test"] = 0
+	require.Zero(t, HandleGroupRatio(ctx, info).GroupRatio)
+	delete(org.ModelRatios["default"], "gemini-test")
+	require.InDelta(t, 0.4, HandleGroupRatio(ctx, info).GroupRatio, 1e-9)
 }
 
 func TestHandleGroupRatioUsesAutoGroupForModelRule(t *testing.T) {

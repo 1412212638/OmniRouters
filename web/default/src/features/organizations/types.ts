@@ -4,6 +4,9 @@ export interface Organization {
   suspended?: boolean
   id: number
   name: string
+  extra_groups?: string[] | null
+  model_ratios?: Record<string, Record<string, number>>
+  routing_revision?: number
   owner_user_id: number
   group: string
   quota?: number
@@ -51,6 +54,7 @@ export interface OrganizationInvitation {
 }
 
 export interface OrganizationToken {
+  group: string
   id: number
   user_id: number
   organization_id: number

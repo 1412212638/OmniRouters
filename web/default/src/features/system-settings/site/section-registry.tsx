@@ -25,6 +25,7 @@ const SITE_SECTIONS = [
           },
           SystemName: settings.SystemName,
           Logo: settings.Logo,
+          AuthHeroMediaURL: settings.AuthHeroMediaURL,
           Footer: settings.Footer,
           About: settings.About,
           HomePageContent: settings.HomePageContent,

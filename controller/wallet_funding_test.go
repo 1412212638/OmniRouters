@@ -95,7 +95,7 @@ func TestWalletFundingSelfPrivacyAndAdminRoleBoundary(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	model.DB = db
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.WalletFundingEntry{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.WalletFundingEntry{}, &model.OrganizationWalletTransaction{}))
 	t.Cleanup(func() {
 		model.DB = previousDB
 		connection, _ := db.DB()
@@ -146,7 +146,7 @@ func TestWalletFundingAdminShowsRecordedOrderPayments(t *testing.T) {
 		model.DB = previousDB
 		_ = conn.Close()
 	})
-	require.NoError(t, db.AutoMigrate(&model.User{}, &model.WalletFundingEntry{}, &model.TopUp{}))
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.WalletFundingEntry{}, &model.TopUp{}, &model.OrganizationWalletTransaction{}))
 	user := model.User{Username: "paid-ledger-user", Role: common.RoleCommonUser, AffCode: "pay-u"}
 	other := model.User{Username: "paid-ledger-other", Role: common.RoleCommonUser, AffCode: "pay-o"}
 	require.NoError(t, db.Create(&user).Error)

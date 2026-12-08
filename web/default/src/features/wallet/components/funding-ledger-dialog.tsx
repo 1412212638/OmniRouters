@@ -27,6 +27,7 @@ import { formatNumber, formatQuota } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { fundingKinds, getFundingLedger } from '../funding'
+import { getFundingWalletLabel } from '../lib/billing'
 import { WalletFundingSummary } from './funding-summary'
 
 export function FundingLedgerDialog({ userId }: { userId: number }) {
@@ -69,6 +70,7 @@ export function FundingLedgerDialog({ userId }: { userId: number }) {
       bodyClassName='flex flex-col gap-4'
     >
       <WalletFundingSummary
+        title={t('Personal wallet')}
         summary={query.data?.summary}
         loading={query.isPending}
         failed={query.isError}
@@ -116,6 +118,7 @@ export function FundingLedgerDialog({ userId }: { userId: number }) {
                 <TableHead>{t('Time')}</TableHead>
                 <TableHead>{t('Funding classification')}</TableHead>
                 <TableHead>{t('Source')}</TableHead>
+                <TableHead>{t('Wallet')}</TableHead>
                 <TableHead className='text-right'>
                   {t('Credited amount')}
                 </TableHead>
@@ -127,12 +130,13 @@ export function FundingLedgerDialog({ userId }: { userId: number }) {
             </TableHeader>
             <TableBody>
               {query.data.items.map((entry) => (
-                <TableRow key={entry.id}>
+                <TableRow key={`${entry.organization_id || 0}-${entry.id}`}>
                   <TableCell className='whitespace-nowrap'>
                     {new Date(entry.created_at * 1000).toLocaleString()}
                   </TableCell>
                   <TableCell>{labels[entry.kind]}</TableCell>
                   <TableCell>{labels[entry.source] ?? entry.source}</TableCell>
+                  <TableCell>{getFundingWalletLabel(entry, t)}</TableCell>
                   <TableCell className='text-right'>
                     {Number(entry.amount) > 0 ? '+' : ''}
                     {formatQuota(Number(entry.amount))}
@@ -156,7 +160,7 @@ export function FundingLedgerDialog({ userId }: { userId: number }) {
               ))}
               {query.data.items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8}>{t('No funding records')}</TableCell>
+                  <TableCell colSpan={9}>{t('No funding records')}</TableCell>
                 </TableRow>
               )}
             </TableBody>

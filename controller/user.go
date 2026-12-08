@@ -732,9 +732,7 @@ func GetUserModels(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		// Organization keys inherit one organization group, so model suggestions
-		// must not include models from the member's personal or extra groups.
-		groups = map[string]string{organization.Group: setting.GetUsableGroupDescription(organization.Group)}
+		groups = service.OrganizationUsableGroups(organization)
 	}
 	group := strings.TrimSpace(c.Query("group"))
 	groupsToQuery := make([]string, 0, len(groups))

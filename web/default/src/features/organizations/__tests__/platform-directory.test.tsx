@@ -11,7 +11,13 @@ import { PlatformOrganizations } from '../platform-directory'
 const { get, patch } = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }))
 vi.mock('@/lib/api', () => ({ api: { get, patch } }))
 vi.mock('@/components/layout', () => ({
-  Main: ({ children }: PropsWithChildren) => <main>{children}</main>,
+  SectionPageLayout: Object.assign(
+    ({ children }: PropsWithChildren) => <main>{children}</main>,
+    {
+      Title: ({ children }: PropsWithChildren) => <h1>{children}</h1>,
+      Content: ({ children }: PropsWithChildren) => <div>{children}</div>,
+    }
+  ),
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: PropsWithChildren) => <a>{children}</a>,
@@ -27,22 +33,35 @@ it('loads only the selected records and requires a reason to suspend the selecte
     .auth.setUser({ id: 100, username: 'root', role: ROLE.SUPER_ADMIN })
   let suspended = false
   const detail = '/api/admin/organizations/7'
-  get.mockImplementation(async (path: string) => ({
-    data: {
-      success: true,
-      data:
-        path === detail
-          ? {
-              id: 7,
-              name: 'Example',
-              owner_name: 'owner',
-              owner_user_id: 21,
-              quota: 25,
-              suspended,
-            }
-          : { items: [], total: 0 },
-    },
-  }))
+  get.mockImplementation(async (path: string) => {
+    if (path === detail) {
+      return {
+        data: {
+          success: true,
+          data: {
+            id: 7,
+            name: 'Example',
+            owner_name: 'owner',
+            owner_user_id: 21,
+            quota: 25,
+            suspended,
+          },
+        },
+      }
+    }
+    const items = path.startsWith(`${detail}/members?`)
+      ? [
+          {
+            user_id: 21,
+            username: 'team-owner',
+            role: 'owner',
+            monthly_quota_limit: 0,
+            created_at: 1796688000,
+          },
+        ]
+      : []
+    return { data: { success: true, data: { items, total: items.length } } }
+  })
   patch.mockImplementation(async () => {
     suspended = true
     return { data: { success: true } }
@@ -56,6 +75,12 @@ it('loads only the selected records and requires a reason to suspend the selecte
       <PlatformOrganizations organization={7} />
     </QueryClientProvider>
   )
+  expect(
+    await screen.findByRole('columnheader', { name: 'Monthly limit' })
+  ).toBeVisible()
+  expect(
+    screen.getByRole('row', { name: /team-owner.*Unlimited/ })
+  ).toBeVisible()
   fireEvent.click(await screen.findByRole('tab', { name: 'Organization keys' }))
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith(`${detail}/keys?p=1&page_size=20`)

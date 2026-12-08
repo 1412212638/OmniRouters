@@ -6,14 +6,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
 
+import { AuthHeroMedia } from './components/auth-hero-media'
 import { AuthMascot } from './components/auth-mascot'
 
 type AuthLayoutProps = {
   children: React.ReactNode
-  variant?: 'default' | 'modern' | 'sign-in'
+  variant?: 'default' | 'modern' | 'sign-in' | 'sign-up'
 }
-
-const loginHeroImage = 'https://cos.frostai.cn/omnirouters/login_en.webp'
 
 const authClassicStyles = `
 .auth-classic-shell {
@@ -549,8 +548,8 @@ const authClassicStyles = `
 
 export function AuthLayout({ children, variant = 'default' }: AuthLayoutProps) {
   const { t } = useTranslation()
-  const { systemName, logo, loading } = useSystemConfig()
-  const isModern = variant === 'modern' || variant === 'sign-in'
+  const { systemName, logo, authHeroMediaUrl, loading } = useSystemConfig()
+  const isModern = variant !== 'default'
   const isSignIn = variant === 'sign-in'
 
   return (
@@ -574,10 +573,9 @@ export function AuthLayout({ children, variant = 'default' }: AuthLayoutProps) {
           aria-hidden={isModern ? undefined : true}
         >
           {isModern ? (
-            <img
-              src={loginHeroImage}
-              alt=''
-              className='auth-login-hero-image'
+            <AuthHeroMedia
+              key={authHeroMediaUrl}
+              url={variant === 'modern' ? undefined : authHeroMediaUrl}
             />
           ) : (
             <AuthMascot />

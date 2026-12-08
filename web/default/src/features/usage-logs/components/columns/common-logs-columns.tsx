@@ -110,6 +110,11 @@ function buildTypeDetailSegments(
     return text ? [{ text }] : []
   }
 
+  if (log.type === LOG_TYPE_ENUM.TOPUP && log.organization_id) {
+    const wallet = `${t('Organization wallet')} · ${log.organization_name || `#${log.organization_id}`}`
+    return [{ text: wallet }, ...(log.content ? [{ text: log.content, muted: true }] : [])]
+  }
+
   if (log.type === 6) {
     return [{ text: t('Async task refund') }]
   }
@@ -583,6 +588,16 @@ export function useCommonLogsColumns(
         metaParts.push(sensitiveVisible ? group : '••••')
       }
       if (groupRatioText) metaParts.push(groupRatioText)
+      const groupText = metaParts.join(' · ')
+      const ownerId =
+        isAdmin && root && sensitiveVisible ? log.organization_id : null
+      let ownerText: string | undefined
+      if (ownerId != null) {
+        ownerText =
+          ownerId > 0
+            ? `${t('Organization')} · ${log.organization_name || `#${ownerId}`}`
+            : t(log.personal_key ? 'Personal space' : 'Key ownership unknown')
+      }
 
       return (
         <div className='flex max-w-[200px] flex-col gap-0.5'>
@@ -605,15 +620,27 @@ export function useCommonLogsColumns(
               )}
             </Tooltip>
           </TooltipProvider>
-          {isAdmin && root && sensitiveVisible && log.organization_id != null && (
-            <small className='truncate'>
-              {log.organization_id > 0 ? <>{t('Organization')} · <OrgLink id={log.organization_id} name={log.organization_name}/></> : t(log.personal_key ? 'Personal space' : 'Key ownership unknown')}
-            </small>
-          )}
-          {metaParts.length > 0 && (
-            <span className='text-muted-foreground/60 truncate [font-family:var(--font-body)] !text-xs'>
-              {metaParts.join(' · ')}
-            </span>
+          {(ownerText || groupText) && (
+            <div className='text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs'>
+              {ownerText && (
+                <span className='truncate' title={ownerText}>
+                  {ownerId != null && ownerId > 0 ? (
+                    <>
+                      {t('Organization')} ·{' '}
+                      <OrgLink id={ownerId} name={log.organization_name} />
+                    </>
+                  ) : (
+                    ownerText
+                  )}
+                </span>
+              )}
+              {ownerText && groupText && <span aria-hidden='true'>/</span>}
+              {groupText && (
+                <span className='truncate' title={groupText}>
+                  {groupText}
+                </span>
+              )}
+            </div>
           )}
         </div>
       )

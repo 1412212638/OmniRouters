@@ -115,6 +115,20 @@ func TestOrganizationTopUpCallbacksCreditOnlyOriginalWalletOnce(t *testing.T) {
 			require.NoError(t, LOG_DB.Where("user_id = ? AND type = ?", member.UserId, LogTypeTopup).Find(&logs).Error)
 			require.Len(t, logs, 1, "duplicate callback must not create another top-up audit log")
 			require.Equal(t, organization.Id, logs[0].OrganizationId)
+			payerLogs, count, err := GetUserLogs(member.UserId, LogTypeTopup, 0, 0, "", "", 0, 20, "", "", "")
+			require.NoError(t, err)
+			require.EqualValues(t, 1, count)
+			require.Equal(t, organization.Id, payerLogs[0].OrganizationId)
+			entries, count, summary, err := GetWalletFundingWithPayments(member.UserId, 0, 20, FundingPaid)
+			require.NoError(t, err)
+			require.EqualValues(t, 1, count)
+			require.Len(t, entries, 1)
+			require.Equal(t, organization.Id, entries[0].OrganizationId)
+			require.EqualValues(t, provider.creditedQuota, entries[0].Amount)
+			require.Equal(t, "0", summary.Paid)
+			if provider.provider == PaymentProviderEpay {
+				require.NotEmpty(t, entries[0].PaidAmount)
+			}
 		})
 	}
 }

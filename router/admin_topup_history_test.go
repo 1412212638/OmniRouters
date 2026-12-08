@@ -19,7 +19,7 @@ func TestAdminTopUpHistoryUserFilters(t *testing.T) {
 	oldDB, oldLogDB := model.DB, model.LOG_DB
 	t.Cleanup(func() { model.DB, model.LOG_DB = oldDB, oldLogDB })
 	setupRelayRouterTestDB(t)
-	require.NoError(t, model.DB.AutoMigrate(&model.TopUp{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.TopUp{}, &model.Organization{}))
 	newUser := func(name, code string, role int) model.User {
 		t.Helper()
 		token := "history-test-" + code
@@ -114,7 +114,7 @@ func TestPersonalTopUpHistoryAllDates(t *testing.T) {
 	oldDB, oldLogDB := model.DB, model.LOG_DB
 	t.Cleanup(func() { model.DB, model.LOG_DB = oldDB, oldLogDB })
 	setupRelayRouterTestDB(t)
-	require.NoError(t, model.DB.AutoMigrate(&model.TopUp{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.TopUp{}, &model.Organization{}))
 	token := "history-test-personal"
 	payer := model.User{Username: "history-payer", AffCode: "payer", AccessToken: &token, Role: common.RoleCommonUser, Status: common.UserStatusEnabled}
 	other := model.User{Username: "history-other", AffCode: "other", Role: common.RoleCommonUser, Status: common.UserStatusEnabled}
@@ -143,12 +143,12 @@ func TestPersonalTopUpHistoryAllDates(t *testing.T) {
 		total       int
 		tradeNos    []string
 	}{
-		{"list", "p=1&page_size=2", 3, []string{"recent-paid", "archive-pending"}},
-		{"older page", "p=2&page_size=2", 3, []string{"archive-paid"}},
+		{"list", "p=1&page_size=2", 4, []string{"recent-paid", "archive-organization"}},
+		{"older page", "p=2&page_size=2", 4, []string{"archive-pending", "archive-paid"}},
 		{"full order number", "keyword=archive-paid", 1, []string{"archive-paid"}},
-		{"search across dates", "keyword=" + url.QueryEscape("archive%") + "&p=2&page_size=1", 2, []string{"archive-paid"}},
+		{"search across dates", "keyword=" + url.QueryEscape("archive%") + "&p=2&page_size=1", 3, []string{"archive-pending"}},
 		{"other user order", "keyword=archive-other", 0, nil},
-		{"organization order", "keyword=archive-organization", 0, nil},
+		{"organization order", "keyword=archive-organization", 1, []string{"archive-organization"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result, status := getTopUpHistory(t, engine, payer, "/api/user/topup/self?"+tc.query)

@@ -16,6 +16,7 @@ type TopUp struct {
 	Id                     int     `json:"id"`
 	UserId                 int     `json:"user_id" gorm:"index"`
 	OrganizationId         int     `json:"organization_id,omitempty" gorm:"index;default:0"`
+	OrganizationName       string  `json:"organization_name,omitempty" gorm:"-"`
 	Username               string  `json:"username,omitempty" gorm:"-"`
 	Amount                 int64   `json:"amount"`
 	Money                  float64 `json:"money"`
@@ -449,11 +450,15 @@ func attachTopUpUsernames(topups []*TopUp) error {
 		return nil
 	}
 
+	organizationIDs := make([]int, 0)
 	userIDs := make([]int, 0, len(topups))
 	userIDSet := make(map[int]struct{}, len(topups))
 	for _, topUp := range topups {
 		if topUp == nil || topUp.UserId <= 0 {
 			continue
+		}
+		if topUp.OrganizationId > 0 {
+			organizationIDs = append(organizationIDs, topUp.OrganizationId)
 		}
 		if _, exists := userIDSet[topUp.UserId]; exists {
 			continue
@@ -475,6 +480,10 @@ func attachTopUpUsernames(topups []*TopUp) error {
 		return err
 	}
 
+	names, err := OrganizationNames(organizationIDs)
+	if err != nil {
+		return err
+	}
 	usernamesByID := make(map[int]string, len(users))
 	for _, user := range users {
 		usernamesByID[user.Id] = user.Username
@@ -484,14 +493,15 @@ func attachTopUpUsernames(topups []*TopUp) error {
 		if topUp == nil {
 			continue
 		}
+		topUp.OrganizationName = names[topUp.OrganizationId]
 		topUp.Username = usernamesByID[topUp.UserId]
 	}
 	markTopUpInvoiceAvailability(topups)
 	return nil
 }
 
-func personalTopUpHistoryQuery(tx *gorm.DB, userId int) *gorm.DB {
-	return tx.Model(&TopUp{}).Where("user_id = ? AND COALESCE(organization_id, 0) = 0", userId)
+func payerTopUpHistoryQuery(tx *gorm.DB, userId int) *gorm.DB {
+	return tx.Model(&TopUp{}).Where("user_id = ?", userId)
 }
 
 func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
@@ -506,7 +516,7 @@ func GetUserTopUps(userId int, pageInfo *common.PageInfo) (topups []*TopUp, tota
 		}
 	}()
 
-	query := personalTopUpHistoryQuery(tx, userId)
+	query := payerTopUpHistoryQuery(tx, userId)
 
 	// Get total count within transaction
 	err = query.Count(&total).Error
@@ -591,7 +601,7 @@ func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (to
 		}
 	}()
 
-	query := personalTopUpHistoryQuery(tx, userId)
+	query := payerTopUpHistoryQuery(tx, userId)
 	if keyword != "" {
 		pattern, perr := sanitizeLikePattern(keyword)
 		if perr != nil {

@@ -7,6 +7,15 @@ import type { TopupStatus } from '../types'
 // Billing Utility Functions
 // ============================================================================
 
+export function getFundingWalletLabel(
+  record: { organization_id?: number; organization_name?: string },
+  t: (key: string) => string
+) {
+  if (!record.organization_id) return t('Personal wallet')
+  const name = record.organization_name || `#${record.organization_id}`
+  return `${t('Organization wallet')} · ${name}`
+}
+
 interface StatusConfig {
   variant: StatusBadgeProps['variant']
   label: string

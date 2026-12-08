@@ -231,6 +231,7 @@ func SetApiRouter(router *gin.Engine) {
 		platformOrganizations.GET("/user-keys", controller.ListPlatformOrganizationKeys)
 		platformOrganizations.GET("/:organization_id", controller.GetPlatformOrganization)
 		platformOrganizations.GET("/:organization_id/:section", controller.GetPlatformOrganizationSection)
+		platformOrganizations.PATCH("/:organization_id/routing", middleware.CriticalRateLimit(), controller.SetPlatformOrganizationRouting)
 		platformOrganizations.PATCH("/:organization_id/status", middleware.CriticalRateLimit(), controller.SetPlatformOrganizationStatus)
 
 		// Organization workspace and shared-wallet APIs.
@@ -258,6 +259,7 @@ func SetApiRouter(router *gin.Engine) {
 			organizationRoute.PATCH("/:organization_id/tokens/:token_id", controller.UpdateOrganizationToken)
 			organizationRoute.DELETE("/:organization_id/tokens/:token_id", controller.DeleteOrganizationToken)
 			organizationRoute.POST("/:organization_id/tokens/:token_id/key", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.GetOrganizationTokenKey)
+			organizationRoute.GET("/:organization_id/pricing", controller.GetOrganizationPricing)
 			organizationRoute.GET("/:organization_id/usage", controller.GetOrganizationUsage)
 			organizationRoute.GET("/:organization_id/activity", controller.GetOrganizationActivity)
 			organizationRoute.GET("/:organization_id/logs", controller.GetOrganizationLogs)

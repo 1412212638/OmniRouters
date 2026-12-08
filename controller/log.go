@@ -11,6 +11,25 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func attachTopUpLogWallets(logs []*model.Log) error {
+	var ids []int
+	for _, log := range logs {
+		if log.Type == model.LogTypeTopup && log.OrganizationId > 0 {
+			ids = append(ids, log.OrganizationId)
+		}
+	}
+	names, err := model.OrganizationNames(ids)
+	if err != nil {
+		return err
+	}
+	for _, log := range logs {
+		if log.Type == model.LogTypeTopup {
+			log.OrganizationName = names[log.OrganizationId]
+		}
+	}
+	return nil
+}
+
 func GetAllLogs(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 	logType, _ := strconv.Atoi(c.Query("type"))
@@ -30,6 +49,10 @@ func GetAllLogs(c *gin.Context) {
 	}
 	if c.GetInt("role") < common.RoleRootUser {
 		model.FormatAdminLogs(logs)
+		if err := attachTopUpLogWallets(logs); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	} else {
 		model.FormatRootLogs(logs)
 		attachLogOrganizationNames(logs)
@@ -57,6 +80,10 @@ func GetUserLogs(c *gin.Context) {
 		return
 	}
 	pageInfo.SetTotal(int(total))
+	if err := attachTopUpLogWallets(logs); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	pageInfo.SetItems(logs)
 	common.ApiSuccess(c, pageInfo)
 	return

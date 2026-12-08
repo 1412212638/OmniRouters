@@ -15,6 +15,7 @@ export type PlatformOrganization = Organization & {
   member_role?: string
 }
 export type PlatformKey = {
+  group: string
   id: number
   name: string
   status: number

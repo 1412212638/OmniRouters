@@ -663,11 +663,14 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 	if len(organizationId) > 0 {
 		workspaceId = organizationId[0]
 	}
-	var tx *gorm.DB
-	if logType == LogTypeUnknown {
-		tx = LOG_DB.Where("logs.user_id = ? AND logs.organization_id = ?", userId, workspaceId)
+	tx := LOG_DB.Where("logs.user_id = ?", userId)
+	if workspaceId == 0 && (logType == LogTypeUnknown || logType == LogTypeTopup) {
+		tx = tx.Where("(logs.organization_id = 0 OR logs.type = ?)", LogTypeTopup)
 	} else {
-		tx = LOG_DB.Where("logs.user_id = ? and logs.organization_id = ? and logs.type = ?", userId, workspaceId, logType)
+		tx = tx.Where("logs.organization_id = ?", workspaceId)
+	}
+	if logType != LogTypeUnknown {
+		tx = tx.Where("logs.type = ?", logType)
 	}
 
 	if tx, err = applyExplicitLogTextFilter(tx, "logs.model_name", modelName); err != nil {

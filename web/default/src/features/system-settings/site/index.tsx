@@ -13,6 +13,7 @@ const defaultSiteSettings: SiteSettings = {
   Notice: '',
   SystemName: 'New API',
   Logo: '',
+  AuthHeroMediaURL: '',
   Footer: '',
   About: '',
   HomePageContent: '',

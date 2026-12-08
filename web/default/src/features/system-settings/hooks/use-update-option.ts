@@ -12,6 +12,7 @@ const STATUS_RELATED_KEYS = new Set([
   'theme.model_square',
   'console_setting.model_square_carousel',
   'console_setting.model_square_show_usage_metrics',
+  'AuthHeroMediaURL',
   'HeaderNavModules',
   'SidebarModulesAdmin',
   'OrganizationEnabled',

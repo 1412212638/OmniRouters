@@ -273,7 +273,7 @@ func setupDashboardOrganizationContext(c *gin.Context) error {
 	// workspace selection; organization-management routes validate their path ID.
 	path := strings.TrimSuffix(c.Request.URL.Path, "/")
 	workspaceScoped := strings.HasPrefix(path, "/api/token") ||
-		path == "/api/user/models" || path == "/api/user/self/groups" ||
+		path == "/api/pricing" || path == "/api/user/models" || path == "/api/user/self/groups" ||
 		path == "/api/log/self" || path == "/api/log/self/stat" ||
 		path == "/api/data/self" || path == "/api/data/flow/self" ||
 		strings.HasPrefix(path, "/api/task/") || path == "/api/mj/self" ||
@@ -303,9 +303,11 @@ func setupDashboardOrganizationContext(c *gin.Context) error {
 	if err != nil || membership.Status != model.OrganizationMemberActive {
 		return errors.New("organization membership is unavailable")
 	}
-	if _, err := model.GetActiveOrganizationById(organizationID); err != nil {
+	organization, err := model.GetActiveOrganizationById(organizationID)
+	if err != nil {
 		return errors.New("organization is unavailable")
 	}
+	common.SetContextKey(c, constant.ContextKeyOrganizationRouting, organization)
 	common.SetContextKey(c, constant.ContextKeyOrganizationId, organizationID)
 	common.SetContextKey(c, constant.ContextKeyOrganizationUsagePeriod, model.CurrentOrganizationUsagePeriod())
 	return nil
@@ -345,7 +347,7 @@ func TryUserAuth() func(c *gin.Context) {
 		// personalized data. Reuse full authentication (including session/version
 		// checks) when a login token is supplied; invalid tokens must not silently
 		// fall back to anonymous pricing or bypass the client's refresh flow.
-		if strings.TrimSpace(c.GetHeader("Authorization")) != "" {
+		if strings.TrimSpace(c.GetHeader("Authorization")) != "" || (c.Request.URL.Path == "/api/pricing" && strings.TrimSpace(c.GetHeader("New-Api-Organization")) != "") {
 			UserAuth()(c)
 			return
 		}
@@ -690,7 +692,11 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 		common.SetContextKey(c, constant.ContextKeyOrganizationUsagePeriod, model.CurrentOrganizationUsagePeriod())
 		common.SetContextKey(c, constant.ContextKeyUserQuota, organization.Quota)
 		common.SetContextKey(c, constant.ContextKeyUserGroup, organization.Group)
-		common.SetContextKey(c, constant.ContextKeyUserExtraGroups, []string{})
+		if token.Group != "" && !organization.AllowsGroup(token.Group) {
+			return fmt.Errorf("group %s is not available to the organization", token.Group)
+		}
+		common.SetContextKey(c, constant.ContextKeyOrganizationRouting, organization)
+		common.SetContextKey(c, constant.ContextKeyUserExtraGroups, []string(organization.ExtraGroups))
 	}
 	if !token.UnlimitedQuota {
 		c.Set("token_quota", token.RemainQuota)

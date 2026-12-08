@@ -19,6 +19,8 @@ export interface FundingEntry {
   id: number
   amount: string
   paid_amount?: string
+  organization_id?: number
+  organization_name?: string
   kind: FundingKind
   source: string
   reference: string

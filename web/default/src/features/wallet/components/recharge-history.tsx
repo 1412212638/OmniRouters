@@ -46,6 +46,7 @@ import { formatCurrencyFromUSD } from '@/lib/currency'
 import { useBillingHistory } from '../hooks/use-billing-history'
 import {
   formatTimestamp,
+  getFundingWalletLabel,
   getPaymentMethodName,
   getStatusConfig,
 } from '../lib/billing'
@@ -117,6 +118,7 @@ export function RechargeHistory(props: {
           <TableHeader className='bg-muted/45'>
             <TableRow>
               <TableHead className='pl-4'>{t('Time')}</TableHead>
+              <TableHead>{t('Wallet')}</TableHead>
               <TableHead>{t('Payment Method')}</TableHead>
               <TableHead>{t('Amount')}</TableHead>
               <TableHead>{t('Order number')}</TableHead>
@@ -126,14 +128,14 @@ export function RechargeHistory(props: {
           <TableBody>
             {history.loading && (
               <TableRow>
-                <TableCell colSpan={5} className='h-16 px-4'>
+                <TableCell colSpan={6} className='h-16 px-4'>
                   <Skeleton className='h-4 w-full' />
                 </TableCell>
               </TableRow>
             )}
             {!history.loading && history.error && (
               <TableRow>
-                <TableCell colSpan={5} role='alert'>
+                <TableCell colSpan={6} role='alert'>
                   <ErrorState
                     title={t('Failed to load billing history')}
                     description={history.error.message || undefined}
@@ -148,7 +150,7 @@ export function RechargeHistory(props: {
               history.records.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={5}
+                    colSpan={6}
                     className='text-muted-foreground h-16 px-4 text-center'
                   >
                     {t('No billing records found')}
@@ -164,6 +166,7 @@ export function RechargeHistory(props: {
                     <TableCell className='h-12 pl-4'>
                       {formatTimestamp(record.create_time)}
                     </TableCell>
+                    <TableCell>{getFundingWalletLabel(record, t)}</TableCell>
                     <TableCell>
                       {getPaymentMethodName(record.payment_method, t)}
                     </TableCell>

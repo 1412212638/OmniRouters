@@ -79,6 +79,7 @@ export const actionLabels: Record<string, string> = {
   'user.sms.bind': 'Bind mobile number',
   'user.sms.reset': 'Reset password',
   'organization.suspend': 'Suspend organization',
+  'organization.routing.update': 'Groups and pricing',
   'organization.restore': 'Restore organization',
   'invoice.start_processing': 'Start processing',
   'invoice.request_info': 'Request invoice information',

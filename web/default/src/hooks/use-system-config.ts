@@ -20,6 +20,7 @@ interface StatusApiResponse {
   data: {
     system_name?: string
     logo?: string
+    auth_hero_media_url?: string
     footer_html?: string
     demo_site_enabled?: boolean
     display_token_stat_enabled?: boolean
@@ -78,6 +79,7 @@ export function mapStatusDataToConfig(
   return {
     systemName: data.system_name || DEFAULT_SYSTEM_NAME,
     logo: data.logo || DEFAULT_LOGO,
+    authHeroMediaUrl: data.auth_hero_media_url?.trim() ?? '',
     footerHtml: data.footer_html,
     demoSiteEnabled: data.demo_site_enabled,
     displayTokenStatEnabled: data.display_token_stat_enabled,

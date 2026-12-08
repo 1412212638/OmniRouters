@@ -771,13 +771,14 @@ func CreateOrganizationToken(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Name string `json:"name"`
+		Name  string `json:"name"`
+		Group string `json:"group"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Name) == "" || len(req.Name) > 50 {
 		common.ApiErrorMsg(c, "token name must be between 1 and 50 characters")
 		return
 	}
-	token, err := model.CreateOrganizationToken(id, c.GetInt("id"), req.Name)
+	token, err := model.CreateOrganizationToken(id, c.GetInt("id"), req.Name, req.Group)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return
@@ -807,6 +808,7 @@ func UpdateOrganizationToken(c *gin.Context) {
 		return
 	}
 	var req struct {
+		Group  *string `json:"group"`
 		Name   *string `json:"name"`
 		Status *int    `json:"status"`
 	}
@@ -822,7 +824,7 @@ func UpdateOrganizationToken(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid token status")
 		return
 	}
-	token, err = model.UpdateOrganizationToken(id, tokenId, c.GetInt("id"), req.Name, req.Status)
+	token, err = model.UpdateOrganizationToken(id, tokenId, c.GetInt("id"), req.Name, req.Status, req.Group)
 	if err != nil {
 		common.ApiError(c, err)
 		return

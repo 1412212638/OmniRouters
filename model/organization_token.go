@@ -23,7 +23,7 @@ func GetOrganizationToken(organizationId, tokenId int) (*Token, error) {
 	return &token, err
 }
 
-func CreateOrganizationToken(organizationId, userId int, name string) (*Token, error) {
+func CreateOrganizationToken(organizationId, userId int, name string, requestedGroup ...string) (*Token, error) {
 	name = strings.TrimSpace(name)
 	if organizationId <= 0 || userId <= 0 || (name == "" || len(name) > 50) {
 		return nil, errors.New("invalid organization token arguments")
@@ -42,6 +42,12 @@ func CreateOrganizationToken(organizationId, userId int, name string) (*Token, e
 			return err
 		}
 		token.Group = organization.Group
+		if len(requestedGroup) > 0 && requestedGroup[0] != "" {
+			if !organization.AllowsGroup(requestedGroup[0]) {
+				return errors.New("group is not available to the organization")
+			}
+			token.Group = requestedGroup[0]
+		}
 		var active OrganizationMember
 		if err := tx.Where("organization_id = ? AND user_id = ? AND status = ?", organizationId, userId, OrganizationMemberActive).First(&active).Error; err != nil {
 			return err
@@ -56,17 +62,18 @@ func CreateOrganizationToken(organizationId, userId int, name string) (*Token, e
 		if err := tx.Create(token).Error; err != nil {
 			return err
 		}
-		return RecordOrganizationActivity(tx, organizationId, userId, "key_created", token.Id, map[string]any{"name": name})
+		return RecordOrganizationActivity(tx, organizationId, userId, "key_created", token.Id, map[string]any{"name": name, "group": token.Group})
 	}); err != nil {
 		return nil, err
 	}
 	return token, nil
 }
 
-func mutateOrganizationToken(organizationId, tokenId, actorId int, change func(*gorm.DB, *Token) error) (*Token, error) {
+func mutateOrganizationToken(organizationId, tokenId, actorId int, change func(*gorm.DB, *Organization, *Token) error) (*Token, error) {
 	var token Token
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockActiveOrganization(tx, organizationId); err != nil {
+		org, err := lockActiveOrganization(tx, organizationId)
+		if err != nil {
 			return err
 		}
 		var actor OrganizationMember
@@ -82,13 +89,24 @@ func mutateOrganizationToken(organizationId, tokenId, actorId int, change func(*
 		if err := invalidateTokenCacheForMutation(token.Key); err != nil {
 			return err
 		}
-		return change(tx, &token)
+		return change(tx, org, &token)
 	})
 	return &token, err
 }
 
-func UpdateOrganizationToken(organizationId, tokenId, actorId int, name *string, status *int) (*Token, error) {
-	return mutateOrganizationToken(organizationId, tokenId, actorId, func(tx *gorm.DB, token *Token) error {
+func UpdateOrganizationToken(organizationId, tokenId, actorId int, name *string, status *int, requestedGroup ...*string) (*Token, error) {
+	return mutateOrganizationToken(organizationId, tokenId, actorId, func(tx *gorm.DB, org *Organization, token *Token) error {
+		oldGroup := token.Group
+		if len(requestedGroup) > 0 && requestedGroup[0] != nil {
+			group := *requestedGroup[0]
+			if group == "" {
+				group = org.Group
+			}
+			if !org.AllowsGroup(group) {
+				return errors.New("group is not available to the organization")
+			}
+			token.Group = group
+		}
 		oldName, oldStatus := token.Name, token.Status
 		if name != nil {
 			token.Name = strings.TrimSpace(*name)
@@ -108,18 +126,18 @@ func UpdateOrganizationToken(organizationId, tokenId, actorId int, name *string,
 			}
 			token.Status = *status
 		}
-		if oldName == token.Name && oldStatus == token.Status {
+		if oldName == token.Name && oldStatus == token.Status && oldGroup == token.Group {
 			return nil
 		}
-		if err := tx.Model(token).Select("name", "status").Updates(token).Error; err != nil {
+		if err := tx.Model(token).Select("name", "status", "group").Updates(token).Error; err != nil {
 			return err
 		}
-		return RecordOrganizationActivity(tx, organizationId, actorId, "key_updated", tokenId, map[string]any{"old_name": oldName, "name": token.Name, "old_status": oldStatus, "status": token.Status})
+		return RecordOrganizationActivity(tx, organizationId, actorId, "key_updated", tokenId, map[string]any{"old_group": oldGroup, "group": token.Group, "old_name": oldName, "name": token.Name, "old_status": oldStatus, "status": token.Status})
 	})
 }
 
 func DeleteOrganizationToken(organizationId, tokenId, actorId int) error {
-	_, err := mutateOrganizationToken(organizationId, tokenId, actorId, func(tx *gorm.DB, token *Token) error {
+	_, err := mutateOrganizationToken(organizationId, tokenId, actorId, func(tx *gorm.DB, _ *Organization, token *Token) error {
 		if err := tx.Delete(token).Error; err != nil {
 			return err
 		}

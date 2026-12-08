@@ -12,10 +12,12 @@ function formatFundingAmount(value?: string) {
 }
 
 export function WalletFundingSummary({
+  title,
   summary,
   loading,
   failed,
 }: {
+  title?: string
   summary?: FundingSummary
   loading?: boolean
   failed?: boolean
@@ -24,7 +26,7 @@ export function WalletFundingSummary({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('Funding overview')}</CardTitle>
+        <CardTitle>{title ?? t('Funding overview')}</CardTitle>
       </CardHeader>
       <CardContent>
         {failed ? (

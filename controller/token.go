@@ -36,7 +36,8 @@ type tokenRequest struct {
 	model.Token
 	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
 	// Pointer distinguishes an omitted update field from an explicit false.
-	AllowUserQuotaQuery *bool `json:"-"`
+	AllowUserQuotaQuery *bool   `json:"-"`
+	OrganizationGroup   *string `json:"-"`
 }
 
 const autoRouteStrategyPrice = "price"
@@ -60,13 +61,15 @@ func (request *tokenRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	var optional struct {
-		AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
+		Group               *string `json:"group"`
+		AllowUserQuotaQuery *bool   `json:"allow_user_quota_query"`
 	}
 	if err := common.Unmarshal(data, &optional); err != nil {
 		return err
 	}
 	*request = tokenRequest(parsed)
 	request.AllowUserQuotaQuery = optional.AllowUserQuotaQuery
+	request.OrganizationGroup = optional.Group
 	return nil
 }
 
@@ -445,7 +448,7 @@ func AddToken(c *gin.Context) {
 	}
 	token := request.Token
 	if organizationID := common.GetContextKeyInt(c, constant.ContextKeyOrganizationId); organizationID > 0 {
-		created, err := model.CreateOrganizationToken(organizationID, c.GetInt("id"), token.Name)
+		created, err := model.CreateOrganizationToken(organizationID, c.GetInt("id"), token.Name, token.Group)
 		if err != nil {
 			common.ApiError(c, err)
 			return
@@ -596,7 +599,11 @@ func UpdateToken(c *gin.Context) {
 			}
 			status = &token.Status
 		}
-		updated, err := model.UpdateOrganizationToken(cleanToken.OrganizationId, cleanToken.Id, userId, name, status)
+		var group *string
+		if statusOnly == "" {
+			group = request.OrganizationGroup
+		}
+		updated, err := model.UpdateOrganizationToken(cleanToken.OrganizationId, cleanToken.Id, userId, name, status, group)
 		if err != nil {
 			common.ApiError(c, err)
 			return

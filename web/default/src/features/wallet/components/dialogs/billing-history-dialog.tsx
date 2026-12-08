@@ -52,6 +52,7 @@ import { formatNumber } from '@/lib/format'
 import { useBillingHistory } from '../../hooks/use-billing-history'
 import {
   getStatusConfig,
+  getFundingWalletLabel,
   getPaymentMethodName,
   formatTimestamp,
 } from '../../lib/billing'
@@ -320,6 +321,7 @@ export function BillingHistoryDialog({
                           </div>
                           <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs'>
                             {formatTimestamp(record.create_time)}
+                            <span>{getFundingWalletLabel(record, t)}</span>
                             {isAdmin && record.username && (
                               <StatusBadge
                                 label={record.username}

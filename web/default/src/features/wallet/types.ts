@@ -315,6 +315,8 @@ export interface TopupRecord {
   /** Payment status */
   status: TopupStatus
   /** Whether a provider invoice action is available for this successful order */
+  organization_id?: number
+  organization_name?: string
   invoice_available?: boolean
 }
 

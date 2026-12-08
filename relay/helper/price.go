@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -72,15 +73,7 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
 	}
 	groupRatioInfo.BaseGroupRatio = groupRatioInfo.GroupRatio
-	ratioUserId := relayInfo.UserId
-	if relayInfo.OrganizationId > 0 {
-		// Organization pricing is shared by the workspace. Do not apply a
-		// member-specific model override to otherwise identical organization keys.
-		ratioUserId = 0
-	}
-	modelRatio, matched, userSpecific := ratio_setting.ResolveGroupModelRatio(
-		relayInfo.UsingGroup, relayInfo.GetBillingModelName(), ratioUserId,
-	)
+	modelRatio, matched, userSpecific := service.RequestModelFactor(ctx, relayInfo.OrganizationId, relayInfo.UserId, relayInfo.UsingGroup, relayInfo.OriginModelName, relayInfo.GetBillingModelName())
 	if matched {
 		groupRatioInfo.ModelGroupRatio = modelRatio
 		groupRatioInfo.HasModelGroupRatio = true
@@ -93,7 +86,7 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 
 func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta) (hosttypes.PriceData, error) {
 	if info != nil {
-		if matched := resolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
+		if matched := ResolveBillingModelName(info.GetOriginModelName()); matched != "" && matched != info.OriginModelName {
 			info.BillingModelName = matched
 		}
 	}
@@ -346,7 +339,7 @@ func HasPriceOrRatioEntry(name string) bool {
 	return billing_setting.GetBillingMode(formatted) == billing_setting.BillingModeTieredExpr
 }
 
-func resolveBillingModelName(origin string) string {
+func ResolveBillingModelName(origin string) string {
 	var candidates []string
 	if !reasoning.ParseModelModifiers(origin).HasModifiers() {
 		candidates = append(candidates, origin)

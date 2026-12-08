@@ -33,9 +33,8 @@ func GetUserGroups(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
-		usableGroups[organization.Group] = map[string]interface{}{
-			"ratio": service.GetUserGroupRatio(organization.Group, organization.Group),
-			"desc":  setting.GetUsableGroupDescription(organization.Group),
+		for g, desc := range service.OrganizationUsableGroups(organization) {
+			usableGroups[g] = map[string]interface{}{"ratio": service.GetUserGroupRatio(organization.Group, g), "desc": desc}
 		}
 		common.ApiSuccess(c, usableGroups)
 		return

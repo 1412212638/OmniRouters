@@ -78,6 +78,9 @@ func IsSelectableAutoGroup(usableGroups map[string]string, groupName string) boo
 }
 
 func GetUserUsableGroupsForContext(c *gin.Context) map[string]string {
+	if org, ok := common.GetContextKeyType[*model.Organization](c, constant.ContextKeyOrganizationRouting); ok {
+		return OrganizationUsableGroups(org)
+	}
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	return GetUserUsableGroupsWithExtras(userGroup, getUserExtraGroupsFromContext(c))
 }

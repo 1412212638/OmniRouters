@@ -1,7 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
+  Activity,
   Building2,
+  ChartNoAxesCombined,
+  History,
+  LayoutDashboard,
+  Layers3,
+  ListFilter,
+  ReceiptText,
+  Wallet,
   CalendarDays,
   Copy,
   KeyRound,
@@ -94,7 +102,13 @@ import {
   leaveOrganization,
   transferOrganizationOwnership,
 } from './api'
+
+import './workspace.css'
 import { ActivityRow, ListFilters, Pager, QueryState } from './list-controls'
+import {
+  OrganizationPricing,
+  OrganizationGroupField,
+} from './organization-pricing'
 import type { OrganizationMember } from './types'
 import { useActiveOrganizationId, useWorkspaceStore } from './workspace-store'
 
@@ -134,9 +148,11 @@ function OrganizationWorkspacePage() {
   const [keyFilters, setKeyFilters] = useState<OrganizationFilters>({})
   const [walletFilters, setWalletFilters] = useState<OrganizationFilters>({})
   const [logFilters, setLogFilters] = useState<OrganizationFilters>({})
-  const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(
-    null
-  )
+  const [renaming, setRenaming] = useState<{
+    id: number
+    name: string
+    group: string
+  } | null>(null)
   const [transferring, setTransferring] = useState(false)
   const transferLock = useRef(false)
   const requestKey = useRef('')
@@ -153,6 +169,7 @@ function OrganizationWorkspacePage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [inviteEmail, setInviteEmail] = useState('')
   const [tokenName, setTokenName] = useState('')
+  const [tokenGroup, setTokenGroup] = useState('')
   const [transferAmount, setTransferAmount] = useState('')
   const [logPage, setLogPage] = useState(1)
   const [confirmation, setConfirmation] = useState<{
@@ -324,7 +341,7 @@ function OrganizationWorkspacePage() {
   const createToken = () => {
     if (!selectedId || !tokenName.trim()) return
     action(
-      () => createOrganizationToken(selectedId, tokenName.trim()),
+      () => createOrganizationToken(selectedId, tokenName.trim(), tokenGroup),
       'Organization key created'
     )
     setTokenName('')
@@ -404,31 +421,40 @@ function OrganizationWorkspacePage() {
   return (
     <Main>
       <div className='min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-4 sm:py-6'>
-        <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-6'>
-          <div className='flex flex-wrap items-start justify-between gap-3'>
-            <div className='space-y-3'>
-              {activeId === null && (
-                <nav
-                  aria-label={t('Breadcrumb')}
-                  className='text-muted-foreground flex items-center gap-2 text-xs'
-                >
-                  <span>{t('Account management')}</span>
-                  <span aria-hidden='true'>/</span>
-                  <span className='text-foreground'>
-                    {t('Organization Management')}
-                  </span>
-                </nav>
-              )}
-              <div>
-                <h1 className='text-xl font-semibold'>
-                  {t('Organization Management')}
-                </h1>
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Manage organization workspaces, members, and shared API keys.'
-                  )}
-                </p>
+        <div className='org-workspace mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 sm:gap-6'>
+          <header className='org-masthead'>
+            <div className='org-emblem'>
+              <Building2 aria-hidden='true' />
+            </div>
+            <div className='min-w-0 flex-1'>
+              <div className='text-muted-foreground mb-1 text-xs font-medium'>
+                {activeId === null
+                  ? t('Account management')
+                  : t('Organization Management')}
               </div>
+              <h1 className='text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl'>
+                {organization.data?.organization.name ??
+                  t('Organization Management')}
+              </h1>
+              {organization.isSuccess && selectedId ? (
+                <div className='org-identity'>
+                  <Badge variant='outline'>
+                    {t(organization.data.membership.role)}
+                  </Badge>
+                  <span>ID #{selectedId}</span>
+                  <span>
+                    {t('Group')} · {organization.data.organization.group}
+                  </span>
+                </div>
+              ) : (
+                activeId === null && (
+                  <p className='text-muted-foreground mt-1 text-sm'>
+                    {t(
+                      'Manage organization workspaces, members, and shared API keys.'
+                    )}
+                  </p>
+                )
+              )}
             </div>
             {activeId === null && (
               <Button onClick={() => setCreateDialogOpen(true)}>
@@ -436,7 +462,7 @@ function OrganizationWorkspacePage() {
                 {t('New organization')}
               </Button>
             )}
-          </div>
+          </header>
 
           {activeId === null && (
             <div className='relative max-w-md'>
@@ -548,7 +574,8 @@ function OrganizationWorkspacePage() {
                     aria-disabled={entry.organization.suspended}
                     tabIndex={entry.organization.suspended ? -1 : 0}
                     onClick={() =>
-                      userId && !entry.organization.suspended &&
+                      userId &&
+                      !entry.organization.suspended &&
                       selectOrganization(userId, entry.organization.id)
                     }
                     onKeyDown={(event) => {
@@ -561,11 +588,14 @@ function OrganizationWorkspacePage() {
                     }}
                   >
                     <CardHeader className='flex-row items-start gap-3'>
-                      <div className='bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg'>
+                      <div className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300'>
                         <Building2 className='size-5' />
                       </div>
                       <CardTitle className='min-w-0 truncate pt-1'>
-                        {entry.organization.name} {entry.organization.suspended && <Badge variant="destructive">{t("Suspended")}</Badge>}
+                        {entry.organization.name}{' '}
+                        {entry.organization.suspended && (
+                          <Badge variant='destructive'>{t('Suspended')}</Badge>
+                        )}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className='mt-auto space-y-3'>
@@ -609,23 +639,54 @@ function OrganizationWorkspacePage() {
               onValueChange={(value) => setTab(value as string)}
               className='flex flex-col gap-4'
             >
-              <TabsList className='w-full justify-start overflow-x-auto'>
-                <TabsTrigger value='overview'>{t('Overview')}</TabsTrigger>
-                {canManage && (
-                  <TabsTrigger value='members'>{t('Members')}</TabsTrigger>
-                )}
-                {canManage && (
-                  <TabsTrigger value='wallet'>{t('Wallet')}</TabsTrigger>
-                )}
-                <TabsTrigger value='keys'>
-                  {t('Organization API Keys')}
-                </TabsTrigger>
-                {canManage && (
-                  <TabsTrigger value='activity'>
-                    {t('Activity log')}
-                  </TabsTrigger>
-                )}
-                <TabsTrigger value='logs'>{t('Usage Logs')}</TabsTrigger>
+              <TabsList
+                variant='line'
+                className='org-tabs'
+                aria-label={t('Organization Management')}
+              >
+                {[
+                  {
+                    value: 'overview',
+                    label: 'Overview',
+                    icon: LayoutDashboard,
+                  },
+                  {
+                    value: 'members',
+                    label: 'Members',
+                    icon: Users,
+                    manager: true,
+                  },
+                  {
+                    value: 'wallet',
+                    label: 'Wallet',
+                    icon: Wallet,
+                    manager: true,
+                  },
+                  {
+                    value: 'pricing',
+                    label: 'Groups and pricing',
+                    icon: Layers3,
+                  },
+                  {
+                    value: 'keys',
+                    label: 'Organization API Keys',
+                    icon: KeyRound,
+                  },
+                  {
+                    value: 'activity',
+                    label: 'Activity log',
+                    icon: History,
+                    manager: true,
+                  },
+                  { value: 'logs', label: 'Usage Logs', icon: ReceiptText },
+                ]
+                  .filter((section) => !section.manager || canManage)
+                  .map(({ value, label, icon: Icon }) => (
+                    <TabsTrigger key={value} value={value}>
+                      <Icon aria-hidden />
+                      {t(label)}
+                    </TabsTrigger>
+                  ))}
               </TabsList>
               {organization.data?.membership.role !== 'owner' && (
                 <div className='flex justify-end'>
@@ -656,20 +717,24 @@ function OrganizationWorkspacePage() {
                 className='grid gap-4 md:grid-cols-3'
               >
                 {canManage && (
-                  <Card>
+                  <Card className='org-metric org-balance'>
                     <CardHeader>
-                      <CardTitle>{t('Organization balance')}</CardTitle>
+                      <CardTitle>
+                        <Wallet aria-hidden />
+                        {t('Organization balance')}
+                      </CardTitle>
                     </CardHeader>
-                    <CardContent className='text-2xl font-semibold'>
+                    <CardContent className='mt-auto text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl'>
                       {organization.data.organization.quota === undefined
                         ? '—'
                         : formatQuota(organization.data.organization.quota)}
                     </CardContent>
                   </Card>
                 )}
-                <Card>
+                <Card className='org-metric'>
                   <CardHeader>
                     <CardTitle>
+                      <ChartNoAxesCombined aria-hidden />
                       {canManage
                         ? t('Organization usage this month (UTC)')
                         : t('This month (UTC)')}
@@ -680,7 +745,7 @@ function OrganizationWorkspacePage() {
                       )}
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className='text-2xl font-semibold'>
+                  <CardContent className='mt-auto text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl'>
                     {usage.isSuccess ? (
                       formattedMonthUsage
                     ) : (
@@ -689,19 +754,25 @@ function OrganizationWorkspacePage() {
                   </CardContent>
                 </Card>
                 {canManage && (
-                  <Card>
+                  <Card className='org-metric'>
                     <CardHeader>
-                      <CardTitle>{t('Lifetime requests')}</CardTitle>
+                      <CardTitle>
+                        <Activity aria-hidden />
+                        {t('Lifetime requests')}
+                      </CardTitle>
                     </CardHeader>
-                    <CardContent className='text-2xl font-semibold'>
+                    <CardContent className='mt-auto text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl'>
                       {organization.data.organization.request_count ?? '—'}
                     </CardContent>
                   </Card>
                 )}
                 {!canManage && (
-                  <Card>
+                  <Card className='org-metric'>
                     <CardHeader>
-                      <CardTitle>{t('Monthly limit')}</CardTitle>
+                      <CardTitle>
+                        <ListFilter aria-hidden />
+                        {t('Monthly limit')}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       {organization.data?.membership.monthly_quota_limit
@@ -810,14 +881,25 @@ function OrganizationWorkspacePage() {
                         visibleMembers.map((member) => (
                           <div
                             key={member.user_id}
-                            className='flex flex-wrap items-center justify-between gap-3 border-b py-3 last:border-0'
+                            className='flex flex-wrap items-center justify-between gap-3 border-b py-4 last:border-0'
                           >
-                            <div>
-                              <div className='font-medium'>
-                                {member.display_name || member.username}
-                              </div>
-                              <div className='text-muted-foreground text-xs'>
-                                #{member.user_id} · {member.email}
+                            <div className='flex min-w-0 items-center gap-3'>
+                              <span className='org-avatar' aria-hidden>
+                                {
+                                  [
+                                    ...(member.display_name ||
+                                      member.username ||
+                                      '#'),
+                                  ][0]
+                                }
+                              </span>
+                              <div className='min-w-0 wrap-anywhere'>
+                                <div className='font-medium'>
+                                  {member.display_name || member.username}
+                                </div>
+                                <div className='text-muted-foreground text-xs'>
+                                  #{member.user_id} · {member.email}
+                                </div>
                               </div>
                             </div>
                             <div className='flex flex-wrap items-center gap-2'>
@@ -932,7 +1014,9 @@ function OrganizationWorkspacePage() {
                             </div>
                           </div>
                         ))}
-                      <h3 className='font-medium'>{t('Invitations')}</h3>
+                      <h3 className='mt-5 border-t pt-5 text-base font-semibold'>
+                        {t('Invitations')}
+                      </h3>
                       <QueryState
                         query={invitations}
                         empty={!invitations.data?.length}
@@ -1017,7 +1101,7 @@ function OrganizationWorkspacePage() {
                 </TabsContent>
               )}
               {canManage && (
-                <TabsContent value='wallet'>
+                <TabsContent value='wallet' className='grid gap-4'>
                   <Card>
                     <CardHeader>
                       <CardTitle>{t('Organization wallet')}</CardTitle>
@@ -1028,7 +1112,10 @@ function OrganizationWorkspacePage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent className='flex flex-col gap-4'>
-                      <Button render={<Link to='/wallet' />}>
+                      <Button
+                        className='self-start'
+                        render={<Link to='/wallet' />}
+                      >
                         {t('Add funds')}
                       </Button>
                       <FieldGroup className='sm:flex-row sm:items-end'>
@@ -1058,6 +1145,13 @@ function OrganizationWorkspacePage() {
                           {t('Transfer to organization')}
                         </Button>
                       </FieldGroup>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>{t('Wallet transactions')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className='flex flex-col gap-2'>
                       <ListFilters
                         key={JSON.stringify(walletFilters)}
                         section='wallet'
@@ -1081,7 +1175,7 @@ function OrganizationWorkspacePage() {
                         transactions.data.items.map((transaction) => (
                           <div
                             key={transaction.id}
-                            className='flex justify-between gap-3 border-b py-2 text-sm last:border-0'
+                            className='flex items-center justify-between gap-3 border-b py-3 text-sm last:border-0'
                           >
                             <div className='min-w-0 flex-1'>
                               <div className='flex flex-wrap gap-x-3 gap-y-1'>
@@ -1112,8 +1206,10 @@ function OrganizationWorkspacePage() {
                                 </div>
                               )}
                             </div>
-                            <div className='text-right'>
-                              <div>{formatQuota(transaction.amount)}</div>
+                            <div className='shrink-0 text-right tabular-nums'>
+                              <div className='font-semibold'>
+                                {formatQuota(transaction.amount)}
+                              </div>
                               <div className='text-muted-foreground text-xs'>
                                 {t('Balance')}:{' '}
                                 {formatQuota(transaction.balance_after)}
@@ -1125,6 +1221,11 @@ function OrganizationWorkspacePage() {
                   </Card>
                 </TabsContent>
               )}
+              <TabsContent value='pricing'>
+                {tab === 'pricing' && selectedId && (
+                  <OrganizationPricing id={selectedId} />
+                )}
+              </TabsContent>
               <TabsContent value='keys'>
                 <Card>
                   <CardHeader>
@@ -1145,6 +1246,13 @@ function OrganizationWorkspacePage() {
                           onChange={(event) => setTokenName(event.target.value)}
                         />
                       </Field>
+                      {organization.data && (
+                        <OrganizationGroupField
+                          org={organization.data.organization}
+                          value={tokenGroup}
+                          change={setTokenGroup}
+                        />
+                      )}
                       <Button
                         onClick={createToken}
                         disabled={!tokenName.trim()}
@@ -1175,10 +1283,14 @@ function OrganizationWorkspacePage() {
                       tokens.data.items.map((token) => (
                         <div
                           key={token.id}
-                          className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3'
+                          className='flex flex-wrap items-center gap-2 rounded-xl border p-4'
                         >
-                          <div>
-                            <div className='font-medium'>
+                          <div className='mr-auto min-w-0 basis-full space-y-1 wrap-anywhere xl:basis-auto'>
+                            <div className='flex flex-wrap items-center gap-2 font-semibold'>
+                              <KeyRound
+                                aria-hidden
+                                className='size-4 text-teal-600 dark:text-teal-300'
+                              />
                               {token.name}{' '}
                               <span className='text-muted-foreground text-xs'>
                                 #{token.id}
@@ -1187,6 +1299,10 @@ function OrganizationWorkspacePage() {
                             <div className='mb-1 flex flex-wrap gap-1'>
                               <Badge variant='secondary'>
                                 {t('Organization key')}
+                              </Badge>
+                              <Badge variant='outline'>
+                                {token.group ||
+                                  organization.data?.organization.group}
                               </Badge>
                               <Badge
                                 variant={
@@ -1232,10 +1348,14 @@ function OrganizationWorkspacePage() {
                             variant='ghost'
                             size='sm'
                             onClick={() =>
-                              setRenaming({ id: token.id, name: token.name })
+                              setRenaming({
+                                id: token.id,
+                                name: token.name,
+                                group: token.group,
+                              })
                             }
                           >
-                            {t('Rename')}
+                            {t('Edit')}
                           </Button>
                           <Button
                             variant='ghost'
@@ -1305,7 +1425,14 @@ function OrganizationWorkspacePage() {
                 <TabsContent value='activity'>
                   <Card>
                     <CardHeader>
-                      <CardTitle>{t('Activity log')}</CardTitle>
+                      <CardTitle>
+                        {t('Activity log')}{' '}
+                        {activity.isSuccess && (
+                          <Badge variant='secondary'>
+                            {activity.data.total}
+                          </Badge>
+                        )}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <QueryState
@@ -1317,6 +1444,9 @@ function OrganizationWorkspacePage() {
                           <ActivityRow
                             key={row.id}
                             row={row}
+                            organizationName={
+                              organization.data.organization.name
+                            }
                             openTransfer={() => {
                               setWalletFilters({
                                 transaction_id: String(row.target_id),
@@ -1383,25 +1513,11 @@ function OrganizationWorkspacePage() {
                           ))}
                       </TableBody>
                     </Table>
-                    <div className='mt-3 flex items-center justify-end gap-2'>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        disabled={logPage <= 1}
-                        onClick={() => setLogPage((page) => page - 1)}
-                      >
-                        {t('Previous')}
-                      </Button>
-                      <span className='text-xs'>{logPage}</span>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        disabled={logPage * 20 >= (logs.data?.total ?? 0)}
-                        onClick={() => setLogPage((page) => page + 1)}
-                      >
-                        {t('Next')}
-                      </Button>
-                    </div>
+                    <Pager
+                      page={logPage}
+                      total={logs.data?.total ?? 0}
+                      change={setLogPage}
+                    />
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -1424,7 +1540,7 @@ function OrganizationWorkspacePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('Rename')}</DialogTitle>
+            <DialogTitle>{t('Update API Key')}</DialogTitle>
             <DialogDescription>{t('Organization API Keys')}</DialogDescription>
           </DialogHeader>
           <form
@@ -1434,6 +1550,7 @@ function OrganizationWorkspacePage() {
               try {
                 await updateOrganizationToken(selectedId, renaming.id, {
                   name: renaming.name.trim(),
+                  group: renaming.group,
                 })
                 refresh()
                 setRenaming(null)
@@ -1456,6 +1573,13 @@ function OrganizationWorkspacePage() {
                 }
               />
             </Field>
+            {renaming && organization.data && (
+              <OrganizationGroupField
+                org={organization.data.organization}
+                value={renaming.group}
+                change={(group) => setRenaming({ ...renaming, group })}
+              />
+            )}
             <DialogFooter>
               <Button disabled={!renaming?.name.trim()}>{t('Save')}</Button>
             </DialogFooter>

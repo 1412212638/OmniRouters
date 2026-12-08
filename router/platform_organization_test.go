@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,9 @@ import (
 )
 
 func TestPlatformOrganizationModeration(t *testing.T) {
+	oldSelfUse := operation_setting.SelfUseModeEnabled
+	operation_setting.SelfUseModeEnabled = true
+	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = oldSelfUse })
 	oldDB, oldLogDB := model.DB, model.LOG_DB
 	t.Cleanup(func() { model.DB, model.LOG_DB = oldDB, oldLogDB })
 	setupRelayRouterTestDB(t)
@@ -74,6 +78,42 @@ func TestPlatformOrganizationModeration(t *testing.T) {
 		require.Equal(t, success, resp.Success, rec.Body.String())
 		return rec.Body.String()
 	}
+	// A personal or ordinary administrator credential cannot grant organization prices.
+	const policy = `{"group":"vip","extra_groups":["svip"],"model_ratios":{"svip":{"org-contract-model":0.15}},"routing_revision":0}`
+	call(admin, "PATCH", "/7/routing", policy, false)
+	call(owner, "PATCH", "/7/routing", policy, false)
+	inherited, err := model.CreateOrganizationToken(7, owner.Id, "inherited")
+	require.NoError(t, err)
+	call(root, "PATCH", "/7/routing", policy, true)
+	call(root, "PATCH", "/7/routing", policy, false)
+	migrated, err := model.GetOrganizationToken(7, inherited.Id)
+	require.NoError(t, err)
+	require.Equal(t, "vip", migrated.Group)
+	selected, err := model.CreateOrganizationToken(7, owner.Id, "contract", "svip")
+	require.NoError(t, err)
+	_, err = model.CreateOrganizationToken(7, owner.Id, "unauthorized", "default")
+	require.Error(t, err)
+	checkAPIKey("/v1/models", *selected, true)
+	require.NoError(t, model.DB.Create(&model.Ability{Group: "svip", Model: "org-contract-model", ChannelId: 5, Enabled: true}).Error)
+	req := httptest.NewRequest("GET", "/api/organizations/7/pricing", nil)
+	req.Header.Set("Authorization", "Bearer "+owner.GetAccessToken())
+	req.Header.Set("New-Api-User", strconv.Itoa(owner.Id))
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	require.Contains(t, rec.Body.String(), `"factor":0.15`)
+	require.Contains(t, rec.Body.String(), `"exclusive":true`)
+	req.Header.Set("Authorization", "Bearer "+other.GetAccessToken())
+	req.Header.Set("New-Api-User", strconv.Itoa(other.Id))
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	require.NotContains(t, rec.Body.String(), "org-contract-model")
+	call(root, "PATCH", "/7/routing", `{"group":"vip","extra_groups":[],"model_ratios":{},"routing_revision":1}`, true)
+	checkAPIKey("/v1/models", *selected, false)
+	checkAPIKey("/api/usage/token/", *selected, false)
+	replacement := "vip"
+	_, err = model.UpdateOrganizationToken(7, selected.Id, owner.Id, nil, nil, &replacement)
+	require.NoError(t, err)
+	checkAPIKey("/v1/models", *selected, true)
 	const ban = `{"suspended":true,"reason":"abuse report"}`
 	call(admin, "GET", "", "", false)
 	call(admin, "PATCH", "/7/status", ban, false)

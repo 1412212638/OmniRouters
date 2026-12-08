@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { Organizations } from '..'
+import { ActivityRow } from '../list-controls'
 import { useWorkspaceStore } from '../workspace-store'
 
 const { get, request } = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn() }))
@@ -32,10 +33,25 @@ function mount(role: string, usageFails = false) {
     }
     const data: Record<string, unknown> = {
       '': {
-        organization: { id: 12, name: 'Team', quota: 200, request_count: 7 },
+        organization: {
+          id: 12,
+          name: 'Team',
+          group: 'default',
+          extra_groups: ['vip'],
+          quota: 200,
+          request_count: 7,
+        },
         membership: { role, monthly_quota_limit: 0 },
       },
       '/usage': { members: [{ used_quota: 34 }], monthly_used_quota: 34 },
+      '/pricing': [
+        { name: 'default', ratio: 1, models: [] },
+        {
+          name: 'vip',
+          ratio: 7.2,
+          models: [{ name: 'contract-model', factor: 0.15, exclusive: true }],
+        },
+      ],
       '/members': [],
       '/invitations': [],
       '/wallet/transactions': { items: [], total: 0 },
@@ -61,6 +77,34 @@ describe('organization workspace', () => {
     vi.clearAllMocks()
     useAuthStore.getState().auth.setUser({ id: 4, username: 'test', role: 1 })
     useWorkspaceStore.getState().selectOrganization(4, 12)
+  })
+  it('shows changed negotiated rates including free and removed rates, and tolerates legacy activity', () => {
+    const row = {
+      id: 1,
+      action: 'organization_routing_updated',
+      actor_id: 4,
+      actor_name: 'operator',
+      target_id: 12,
+      target_name: '',
+      created_at: 1700000000,
+      changes: JSON.stringify({
+        old_model_ratios: { vip: { free: 0.15, retired: 2, same: 0.6 } },
+        model_ratios: { vip: { free: 0, same: 0.6 } },
+      }),
+    }
+    const view = render(<ActivityRow row={row} organizationName='Team' />)
+    expect(screen.getByRole('article')).toHaveTextContent('Team #12')
+    expect(screen.getByText('vip / free').nextElementSibling).toHaveTextContent(
+      '×0.15 → ×0'
+    )
+    expect(
+      screen.getByText('vip / retired').nextElementSibling
+    ).toHaveTextContent('×2 → —')
+    expect(screen.queryByText('vip / same')).toBeNull()
+    view.rerender(
+      <ActivityRow row={{ ...row, changes: 'invalid legacy value' }} />
+    )
+    expect(screen.getByRole('article')).toHaveTextContent('operator')
   })
   it('loads the active tab, allows retry, and distinguishes an empty history', async () => {
     const calls = mount('owner', true)
@@ -101,6 +145,19 @@ describe('organization workspace', () => {
       '/api/organizations/12/usage',
       '/api/organizations/12/logs?p=1&page_size=20',
     ])
+  })
+  it('shows the negotiated model factor and effective group rate to members', async () => {
+    mount('member')
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Groups and pricing' })
+    )
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Group' }), {
+      target: { value: 'vip' },
+    })
+    const row = await screen.findByRole('row', { name: /contract-model/ })
+    expect(row).toHaveTextContent('Organization rate')
+    expect(row).toHaveTextContent('×0.15')
+    expect(row).toHaveTextContent('×1.08')
   })
   it('retains the amount and reuses the transfer ID after a lost response', async () => {
     mount('owner')

@@ -36,7 +36,9 @@ type WalletFundingEntry struct {
 
 type WalletFundingDetail struct {
 	WalletFundingEntry
-	PaidAmount string `json:"paid_amount,omitempty"`
+	OrganizationId   int    `json:"organization_id,omitempty"`
+	OrganizationName string `json:"organization_name,omitempty"`
+	PaidAmount       string `json:"paid_amount,omitempty"`
 }
 
 type WalletFundingSummary struct {
@@ -217,19 +219,8 @@ func AdjustUserWalletFunding(userID, operatorID int, mode string, value int, kin
 	return before, err
 }
 
-func GetWalletFunding(userID, offset, limit int, kind string) ([]WalletFundingEntry, int64, WalletFundingSummary, error) {
+func getPersonalFundingSummary(userID int) (WalletFundingSummary, error) {
 	summary := WalletFundingSummary{Paid: "0", Gift: "0", Adjustment: "0", Unclassified: "0"}
-	if kind != "" {
-		if _, err := NormalizeFundingKind(kind, ""); err != nil {
-			return nil, 0, summary, err
-		}
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	if limit < 1 || limit > 100 {
-		limit = 20
-	}
 	// Sum exact integers in bounded batches. A lifetime total may exceed both
 	// the wallet limit and SQLite's signed SUM range, even when each credit is safe.
 	totals := map[string]*big.Int{
@@ -247,12 +238,31 @@ func GetWalletFunding(userID, offset, limit int, kind string) ([]WalletFundingEn
 			return nil
 		}).Error
 	if err != nil {
-		return nil, 0, summary, err
+		return summary, err
 	}
 	summary.Paid = totals[FundingPaid].String()
 	summary.Gift = totals[FundingGift].String()
 	summary.Adjustment = totals[FundingAdjustment].String()
 	summary.Unclassified = totals[FundingUnclassified].String()
+	return summary, nil
+}
+
+func GetWalletFunding(userID, offset, limit int, kind string) ([]WalletFundingEntry, int64, WalletFundingSummary, error) {
+	summary, err := getPersonalFundingSummary(userID)
+	if err != nil {
+		return nil, 0, summary, err
+	}
+	if kind != "" {
+		if _, err := NormalizeFundingKind(kind, ""); err != nil {
+			return nil, 0, summary, err
+		}
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
 	query := DB.Model(&WalletFundingEntry{}).Where("user_id = ?", userID)
 	if kind != "" {
 		query = query.Where("kind = ?", kind)
@@ -267,14 +277,55 @@ func GetWalletFunding(userID, offset, limit int, kind string) ([]WalletFundingEn
 }
 
 func GetWalletFundingWithPayments(userID, offset, limit int, kind string) ([]WalletFundingDetail, int64, WalletFundingSummary, error) {
-	rows, total, summary, err := GetWalletFunding(userID, offset, limit, kind)
+	summary, err := getPersonalFundingSummary(userID)
+	if err != nil {
+		return nil, 0, summary, err
+	}
+	if kind != "" {
+		if _, err := NormalizeFundingKind(kind, ""); err != nil {
+			return nil, 0, summary, err
+		}
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	personal := DB.Model(&WalletFundingEntry{}).
+		Select("id, user_id, amount, kind, source, reference, operator_id, note, created_at, 0 AS organization_id").
+		Where("user_id = ?", userID)
+	if kind != "" {
+		personal = personal.Where("kind = ?", kind)
+	}
+	query := DB.Table("(?) AS funding", personal)
+	if kind == "" || kind == FundingPaid {
+		organization := DB.Model(&OrganizationWalletTransaction{}).
+			Select("id, user_id, amount, ? AS kind, ? AS source, description AS reference, 0 AS operator_id, '' AS note, created_at, organization_id", FundingPaid, "topup").
+			Where("user_id = ? AND type = ?", userID, "topup")
+		query = DB.Table("(? UNION ALL ?) AS funding", personal, organization)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, summary, err
+	}
+	items := make([]WalletFundingDetail, 0)
+	if err := query.Order("created_at DESC, organization_id DESC, id DESC").Offset(offset).Limit(limit).Scan(&items).Error; err != nil {
+		return nil, total, summary, err
+	}
+	var ids []int
+	for _, row := range items {
+		if row.OrganizationId > 0 {
+			ids = append(ids, row.OrganizationId)
+		}
+	}
+	names, err := OrganizationNames(ids)
 	if err != nil {
 		return nil, total, summary, err
 	}
-	items := make([]WalletFundingDetail, len(rows))
 	byReference := make(map[string][]int)
-	for i, row := range rows {
-		items[i].WalletFundingEntry = row
+	for i, row := range items {
+		items[i].OrganizationName = names[row.OrganizationId]
 		if row.Kind == FundingPaid && row.Source == "topup" && row.Reference != "" {
 			byReference[row.Reference] = append(byReference[row.Reference], i)
 		}
@@ -287,8 +338,8 @@ func GetWalletFundingWithPayments(userID, offset, limit int, kind string) ([]Wal
 		references = append(references, reference)
 	}
 	var orders []TopUp
-	err = DB.Model(&TopUp{}).Select("trade_no", "money", "payment_method", "payment_provider").
-		Where("user_id = ? AND COALESCE(organization_id, 0) = 0 AND status = ?", userID, common.TopUpStatusSuccess).
+	err = DB.Model(&TopUp{}).Select("trade_no", "money", "payment_method", "payment_provider", "organization_id").
+		Where("user_id = ? AND status = ?", userID, common.TopUpStatusSuccess).
 		Where("trade_no IN ? AND money >= 0", references).Find(&orders).Error
 	if err != nil {
 		return nil, total, summary, err
@@ -301,7 +352,9 @@ func GetWalletFundingWithPayments(userID, offset, limit int, kind string) ([]Wal
 		}
 		amount := strconv.FormatFloat(order.Money, 'f', 2, 64)
 		for _, i := range byReference[order.TradeNo] {
-			items[i].PaidAmount = amount
+			if items[i].OrganizationId == order.OrganizationId {
+				items[i].PaidAmount = amount
+			}
 		}
 	}
 	return items, total, summary, nil

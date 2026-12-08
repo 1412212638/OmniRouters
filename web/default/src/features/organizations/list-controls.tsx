@@ -1,3 +1,13 @@
+import {
+  Building2,
+  History,
+  Inbox,
+  KeyRound,
+  Layers3,
+  Mail,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,9 +42,18 @@ export function QueryState({
       </div>
     )
   }
-  if (query.isPending) return <p role='status'>{t('Loading...')}</p>
+  if (query.isPending) {
+    return (
+      <p className='text-muted-foreground py-4 text-sm' role='status'>
+        {t('Loading...')}
+      </p>
+    )
+  }
   return empty ? (
-    <p className='text-muted-foreground text-sm'>{t('No records found')}</p>
+    <p className='text-muted-foreground flex items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-7 text-sm'>
+      <Inbox aria-hidden className='size-4' />
+      {t('No records found')}
+    </p>
   ) : null
 }
 export function Pager({
@@ -105,7 +124,7 @@ export function ListFilters({
   const selectKey = section === 'wallet' ? 'type' : 'status'
   return (
     <form
-      className='flex flex-wrap items-end gap-2 [&_[data-slot=field]]:w-auto [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-1'
+      className='org-filter mb-2 flex flex-wrap items-end gap-2 [&_[data-slot=field]]:w-auto [&_label]:flex [&_label]:flex-col [&_label]:items-start [&_label]:gap-1'
       onSubmit={(event) => {
         event.preventDefault()
         apply(draft)
@@ -173,15 +192,63 @@ export function ListFilters({
     </form>
   )
 }
+function object(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function activityDetails(raw: string) {
+  try {
+    return object(JSON.parse(raw || 'null'))
+  } catch {
+    return {}
+  }
+}
+
+function changedRates(oldValue: unknown, newValue: unknown) {
+  const oldGroups = object(oldValue)
+  const newGroups = object(newValue)
+  const changes: { label: string; before?: string; after?: string }[] = []
+  for (const group of new Set([
+    ...Object.keys(oldGroups),
+    ...Object.keys(newGroups),
+  ])) {
+    const before = object(oldGroups[group])
+    const after = object(newGroups[group])
+    for (const model of new Set([
+      ...Object.keys(before),
+      ...Object.keys(after),
+    ])) {
+      const previous = before[model]
+      const next = after[model]
+      if (
+        previous !== next &&
+        (typeof previous === 'number' || typeof next === 'number')
+      ) {
+        changes.push({
+          label: `${group} / ${model}`,
+          before: typeof previous === 'number' ? `×${previous}` : undefined,
+          after: typeof next === 'number' ? `×${next}` : undefined,
+        })
+      }
+    }
+  }
+  return changes
+}
+
 export function ActivityRow({
   row,
+  organizationName,
   openTransfer,
 }: {
   row: OrganizationActivity
+  organizationName?: string
   openTransfer?: () => void
 }) {
   const { t } = useTranslation()
   const names: Record<string, string> = {
+    organization_routing_updated: t('Groups and pricing'),
     organization_suspended: t('Suspend organization'),
     organization_restored: t('Restore organization'),
     wallet_transfer: t('Transfer to organization'),
@@ -196,73 +263,155 @@ export function ActivityRow({
     key_updated: t('Key updated'),
     key_deleted: t('Key deleted'),
   }
-  const detail = JSON.parse(row.changes || 'null') as {
-    reason?: string
-    amount?: number
-    old_role?: string
-    role?: string
-    old_limit?: number
-    limit?: number
-    email?: string
-    old_name?: string
-    name?: string
-    old_status?: number
-    status?: number
-  } | null
-  const limit = (value: number) => (value ? formatQuota(value) : t('Unlimited'))
-  const status = (value: number) => (value === 1 ? t('Enabled') : t('Disabled'))
+  const detail = activityDetails(row.changes)
+  const read = (k: string) =>
+    typeof detail[k] === 'string' ? detail[k] : undefined
+  const num = (k: string) =>
+    typeof detail[k] === 'number' ? detail[k] : undefined
+  const groups = (value: unknown) =>
+    Array.isArray(value)
+      ? value.filter((v) => typeof v === 'string').join(', ') || '—'
+      : undefined
+  const limit = (n: number) => (n ? formatQuota(n) : t('Unlimited'))
+  const status = (n: number) => (n === 1 ? t('Enabled') : t('Disabled'))
+  const numeric = (k: string, format: (n: number) => string) => {
+    const n = num(k)
+    return n === undefined ? undefined : format(n)
+  }
+  const category = row.action.split('_')[0]
+  const Icon =
+    row.action === 'organization_routing_updated'
+      ? Layers3
+      : ({
+          organization: Building2,
+          member: Users,
+          ownership: Users,
+          key: KeyRound,
+          wallet: Wallet,
+          invitation: Mail,
+        }[category] ?? History)
+  const entity =
+    {
+      organization: t('Organization'),
+      member: t('Member'),
+      ownership: t('Member'),
+      key: t('API Key'),
+      wallet: t('Transaction ID'),
+      invitation: t('Invites'),
+    }[category] ?? t('Target')
+  const target =
+    (category === 'organization' ? organizationName : undefined) ||
+    row.target_name ||
+    read('email') ||
+    read('name')
+  const oldRole = read('old_role')
+  const role = read('role')
+  const changes = [
+    { label: t('Group'), before: read('old_group'), after: read('group') },
+    {
+      label: t('Extra usable groups'),
+      before: groups(detail.old_extra_groups),
+      after: groups(detail.extra_groups),
+    },
+    {
+      label: t('Role'),
+      before: oldRole && t(oldRole),
+      after: role && t(role),
+    },
+    {
+      label: t('Monthly limit'),
+      before: numeric('old_limit', limit),
+      after: numeric('limit', limit),
+    },
+    {
+      label: t('Key name'),
+      before: read('old_name'),
+      after: read('old_name') ? read('name') : undefined,
+    },
+    {
+      label: t('Status'),
+      before: numeric('old_status', status),
+      after: numeric('status', status),
+    },
+    { label: t('Reason'), after: read('reason') },
+    { label: t('Amount'), after: numeric('amount', formatQuota) },
+  ].filter((c) => c.after !== undefined && c.before !== c.after)
+  const rates = changedRates(detail.old_model_ratios, detail.model_ratios)
+  const renderChange = (c: {
+    label: string
+    before?: string
+    after?: string
+  }) => (
+    <div
+      key={c.label}
+      className='grid gap-x-4 gap-y-0.5 py-1 sm:grid-cols-[minmax(8rem,1fr)_2fr]'
+    >
+      <dt className='text-muted-foreground wrap-anywhere'>{c.label}</dt>
+      <dd className='font-medium wrap-anywhere tabular-nums'>
+        {c.before !== undefined && (
+          <>
+            <span className='text-muted-foreground font-normal'>
+              {c.before}
+            </span>{' '}
+            →{' '}
+          </>
+        )}
+        {c.after ?? '—'}
+      </dd>
+    </div>
+  )
+  const date = new Date(row.created_at * 1000)
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm'>
-      <div>
-        <strong>{names[row.action] ?? row.action}</strong>
-        <div>
-          {row.actor_name || `#${row.actor_id}`} →{' '}
-          {row.target_name ||
-            detail?.email ||
-            detail?.name ||
-            `#${row.target_id}`}
+    <article className='grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-b py-4 first:pt-1 last:border-0'>
+      <span className='mt-0.5 grid size-8 place-items-center rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300'>
+        <Icon className='size-4' aria-hidden />
+      </span>
+      <div className='min-w-0 space-y-2'>
+        <header className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+          <h3 className='text-sm font-semibold wrap-anywhere'>
+            {names[row.action] ?? row.action}
+          </h3>
+          <time
+            dateTime={date.toISOString()}
+            className='text-muted-foreground text-xs tabular-nums'
+          >
+            {date.toLocaleString()}
+          </time>
+        </header>
+        <div className='flex flex-wrap gap-x-5 gap-y-1 text-xs wrap-anywhere'>
+          <span>
+            <span className='text-muted-foreground'>
+              {t('Performed by')} ·{' '}
+            </span>
+            {row.actor_name || `#${row.actor_id}`}
+          </span>
+          <span>
+            <span className='text-muted-foreground'>{entity} · </span>
+            {target ? `${target} ` : ''}#{row.target_id}
+          </span>
         </div>
-        {detail?.reason && <div>{detail.reason}</div>}
-        {detail?.old_role && detail.role && detail.old_role !== detail.role && (
-          <div>
-            {t('Role')} · {t(detail.old_role)} → {t(detail.role)}
-          </div>
+        {changes.length > 0 && (
+          <dl className='bg-muted/60 rounded-lg px-3 py-1 text-xs'>
+            {changes.map(renderChange)}
+          </dl>
         )}
-        {detail?.role && !detail.old_role && (
-          <div>
-            {t('Role')} · {t(detail.role)}
-          </div>
+        {rates.length > 0 && (
+          <details
+            open={rates.length <= 3}
+            className='bg-muted/60 rounded-lg px-3 py-2 text-xs'
+          >
+            <summary className='cursor-pointer font-medium'>
+              {t('Organization model rates')} · {rates.length}
+            </summary>
+            <dl className='mt-1'>{rates.map(renderChange)}</dl>
+          </details>
         )}
-        {detail?.old_limit !== undefined &&
-          detail.limit !== undefined &&
-          detail.old_limit !== detail.limit && (
-            <div>
-              {t('Monthly limit')} · {limit(detail.old_limit)} →{' '}
-              {limit(detail.limit)}
-            </div>
-          )}
-        {detail?.old_name && detail.old_name !== detail.name && (
-          <div>
-            {detail.old_name} → {detail.name}
-          </div>
-        )}
-        {detail?.old_status !== undefined &&
-          detail.status !== undefined &&
-          detail.old_status !== detail.status && (
-            <div>
-              {status(detail.old_status)} → {status(detail.status)}
-            </div>
-          )}
-        {detail?.amount !== undefined && (
-          <div>{formatQuota(detail.amount)}</div>
+        {openTransfer && row.action === 'wallet_transfer' && (
+          <Button size='sm' variant='outline' onClick={openTransfer}>
+            {t('View transaction')}
+          </Button>
         )}
       </div>
-      <span>{new Date(row.created_at * 1000).toLocaleString()}</span>
-      {openTransfer && row.action === 'wallet_transfer' && (
-        <Button size='sm' variant='outline' onClick={openTransfer}>
-          {t('View transaction')}
-        </Button>
-      )}
-    </div>
+    </article>
   )
 }
