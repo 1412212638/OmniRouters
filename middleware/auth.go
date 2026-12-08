@@ -262,7 +262,7 @@ func setupDashboardOrganizationContext(c *gin.Context) error {
 	if err != nil || membership.Status != model.OrganizationMemberActive {
 		return errors.New("organization membership is unavailable")
 	}
-	if _, err := model.GetOrganizationById(organizationID); err != nil {
+	if _, err := model.GetActiveOrganizationById(organizationID); err != nil {
 		return errors.New("organization is unavailable")
 	}
 	common.SetContextKey(c, constant.ContextKeyOrganizationId, organizationID)
@@ -638,7 +638,7 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 		if token.KeyType != "" && token.KeyType != model.TokenKeyTypeGeneral {
 			return fmt.Errorf("organization key cannot use a personal subscription")
 		}
-		organization, err := model.GetOrganizationById(token.OrganizationId)
+		organization, err := model.GetActiveOrganizationById(token.OrganizationId)
 		if err != nil {
 			return fmt.Errorf("organization is unavailable: %w", err)
 		}

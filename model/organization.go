@@ -21,9 +21,12 @@ const (
 	OrganizationInvitationRevoked  = "revoked"
 )
 
+var ErrOrganizationSuspended = errors.New("organization is suspended")
+
 type Organization struct {
 	Id           int    `json:"id"`
 	Name         string `json:"name" gorm:"type:varchar(128);not null"`
+	Suspended    bool   `json:"suspended" gorm:"not null;default:false"`
 	OwnerUserId  int    `json:"owner_user_id" gorm:"index;not null"`
 	Group        string `json:"group" gorm:"type:varchar(64);default:'default'"`
 	Quota        int    `json:"quota" gorm:"default:0"`
@@ -88,6 +91,44 @@ func lockOrganization(tx *gorm.DB, id int) (*Organization, error) {
 	}
 	return &organization, nil
 }
+
+func lockActiveOrganization(tx *gorm.DB, id int) (*Organization, error) {
+	org, err := lockOrganization(tx, id)
+	if err == nil && org.Suspended {
+		return nil, ErrOrganizationSuspended
+	}
+	return org, err
+}
+
+func GetActiveOrganizationById(id int) (*Organization, error) {
+	org, err := GetOrganizationById(id)
+	if err == nil && org.Suspended {
+		return nil, ErrOrganizationSuspended
+	}
+	return org, err
+}
+
+func SetOrganizationSuspended(id, actor int, suspended bool, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if id <= 0 || actor <= 0 || reason == "" || len([]rune(reason)) > 300 {
+		return errors.New("a reason of 1 to 300 characters is required")
+	}
+	return DB.Transaction(func(tx *gorm.DB) error {
+		org, err := lockOrganization(tx, id)
+		if err != nil || org.Suspended == suspended {
+			return err
+		}
+		if err := tx.Model(org).Updates(map[string]any{"suspended": suspended, "updated_at": common.GetTimestamp()}).Error; err != nil {
+			return err
+		}
+		action := "organization_restored"
+		if suspended {
+			action = "organization_suspended"
+		}
+		return RecordOrganizationActivity(tx, id, actor, action, id, map[string]any{"reason": reason})
+	})
+}
+
 func normalizedOrganizationPeriod(period string) (string, error) {
 	if period == "" {
 		period = CurrentOrganizationUsagePeriod()
@@ -138,7 +179,7 @@ func TryReserveOrganizationQuota(organizationId, userId, quota int, period strin
 		return false, err
 	}
 	err = DB.Transaction(func(tx *gorm.DB) error {
-		organization, err := lockOrganization(tx, organizationId)
+		organization, err := lockActiveOrganization(tx, organizationId)
 		if err != nil {
 			return err
 		}
@@ -248,7 +289,7 @@ func TransferOrganizationOwnership(organizationId, actorUserId, targetUserId int
 		return errors.New("invalid new organization owner")
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
-		organization, err := lockOrganization(tx, organizationId)
+		organization, err := lockActiveOrganization(tx, organizationId)
 		if err != nil {
 			return err
 		}

@@ -1,6 +1,7 @@
 export type OrganizationRole = 'owner' | 'admin' | 'member'
 
 export interface Organization {
+  suspended?: boolean
   id: number
   name: string
   owner_user_id: number

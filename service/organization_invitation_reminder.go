@@ -74,7 +74,7 @@ func runOrganizationInvitationReminders(ctx context.Context, now int64, send fun
 			}
 			continue
 		}
-		if organizationErr != nil || inviterErr != nil || inviter.Status != model.OrganizationMemberActive || !model.OrganizationCanManage(inviter.Role) || (invitation.Role == model.OrganizationMemberAdmin && inviter.Role != model.OrganizationMemberOwner) {
+		if organizationErr != nil || inviterErr != nil || organization.Suspended || inviter.Status != model.OrganizationMemberActive || !model.OrganizationCanManage(inviter.Role) || (invitation.Role == model.OrganizationMemberAdmin && inviter.Role != model.OrganizationMemberOwner) {
 			// The invitation cannot currently be accepted; do not advertise it.
 			if finishErr := model.FinishOrganizationInvitationReminder(ctx, invitation.Id, now, true); finishErr != nil && firstError == nil {
 				firstError = finishErr

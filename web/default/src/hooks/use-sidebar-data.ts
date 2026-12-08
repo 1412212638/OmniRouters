@@ -212,6 +212,12 @@ export function useSidebarData(): SidebarData {
             icon: Users,
           },
           {
+            title: t('Organization directory'),
+            url: '/admin-organizations',
+            icon: Building2,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
             title: t('Tickets'),
             url: '/admin-tickets',
             icon: MessageSquare,

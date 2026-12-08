@@ -13,6 +13,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { KeyRow, UserMemberships } from '@/features/organizations/platform-user'
+import { usePlatformPage, useRootAccess, type PlatformKey } from '@/features/organizations/platform-api'
+import { Pager, QueryState } from '@/features/organizations/list-controls'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -71,6 +75,12 @@ export function UserApiKeysDialog({
   user,
 }: UserApiKeysDialogProps) {
   const { t } = useTranslation()
+  const root = useRootAccess()
+  const [tab, setTab] = useState('personal')
+  const [orgPage, setOrgPage] = useState(1)
+  const orgKeys = usePlatformPage<PlatformKey>(
+    `/user-keys?user_id=${user.id}`, orgPage, open && root
+  )
   const [keys, setKeys] = useState<UserApiKey[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -97,6 +107,8 @@ export function UserApiKeysDialog({
 
   useEffect(() => {
     if (!open) {
+      setTab('personal')
+      setOrgPage(1)
       setName('')
       setEditingId(null)
       setEditingKey(null)
@@ -249,6 +261,14 @@ export function UserApiKeysDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <Tabs value={root ? tab : 'personal'} onValueChange={setTab}>
+          {root && (
+            <TabsList>
+              <TabsTrigger value='personal'>{t('Personal keys')} ({loading ? '…' : keys.length})</TabsTrigger>
+              <TabsTrigger value='organization'>{t('Organization keys')} ({orgKeys.data?.total ?? '…'})</TabsTrigger>
+            </TabsList>
+          )}
+          <TabsContent value='personal' className='grid gap-4'>
         {newKey && (
           <div className='flex flex-col gap-2 rounded-md border p-3'>
             <Label htmlFor='new-user-api-key'>
@@ -564,6 +584,16 @@ export function UserApiKeysDialog({
             </div>
           )}
         </div>
+          </TabsContent>
+          {root && (
+            <TabsContent value='organization' className='grid gap-3'>
+              <QueryState query={orgKeys} empty={orgKeys.data?.total === 0} />
+              {orgKeys.data?.items.map((key) => <KeyRow key={key.id} item={key} />)}
+              <Pager page={orgPage} total={orgKeys.data?.total ?? 0} change={setOrgPage} />
+              <UserMemberships key={user.id} id={user.id} />
+            </TabsContent>
+          )}
+        </Tabs>
       </DialogContent>
     </Dialog>
   )

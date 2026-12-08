@@ -32,6 +32,7 @@ func GetAllLogs(c *gin.Context) {
 		model.FormatAdminLogs(logs)
 	} else {
 		model.FormatRootLogs(logs)
+		attachLogOrganizationNames(logs)
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)

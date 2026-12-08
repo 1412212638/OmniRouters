@@ -22,7 +22,7 @@ func ValidateOrganizationTopUp(organizationId, userId, quota int) error {
 	if err != nil {
 		return err
 	}
-	organization, err := GetOrganizationById(organizationId)
+	organization, err := GetActiveOrganizationById(organizationId)
 	if err != nil {
 		return err
 	}

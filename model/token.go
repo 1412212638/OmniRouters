@@ -308,7 +308,7 @@ func ValidateUserToken(key string) (token *Token, err error) {
 			if membershipErr != nil || member.Status != OrganizationMemberActive {
 				return token, ErrTokenInvalid
 			}
-			if _, organizationErr := GetOrganizationById(token.OrganizationId); organizationErr != nil {
+			if _, organizationErr := GetActiveOrganizationById(token.OrganizationId); organizationErr != nil {
 				return token, ErrTokenInvalid
 			}
 		}

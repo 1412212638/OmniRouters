@@ -17,7 +17,7 @@ func UpdateOrganizationMember(organizationId, actorUserId, targetUserId int, rol
 		return errors.New("invalid monthly quota limit")
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockOrganization(tx, organizationId); err != nil {
+		if _, err := lockActiveOrganization(tx, organizationId); err != nil {
 			return err
 		}
 		var actor, target OrganizationMember

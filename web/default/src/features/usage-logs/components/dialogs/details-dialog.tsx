@@ -1014,6 +1014,11 @@ export function UsageLogDetailsSheet(props: UsageLogDetailsSheetProps) {
                   mono
                 />
               )}
+              {props.isAdmin && props.log.token_id>0 && <DetailRow label={t('Token ID')} value={`#${props.log.token_id}`}/>}
+              {props.isAdmin && (props.log.organization_id??0)>0 && <DetailRow label={t('Organization')} value={[(props.log.organization_name || ''),`#${props.log.organization_id}`].join(' ')}/>}
+              {props.isAdmin && other?.billing_source && (
+                <DetailRow label={t('Billing source')} value={t(({organization: 'Organization wallet', wallet: 'Personal wallet', subscription: 'Subscription'} as Record<string,string>)[other.billing_source] ?? other.billing_source)} />
+              )}
               {props.log.upstream_request_id && (
                 <DetailRow
                   label={t('Upstream Request ID')}

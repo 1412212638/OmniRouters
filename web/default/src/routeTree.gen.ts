@@ -62,6 +62,7 @@ import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedBillingExportsIndexRouteImport } from './routes/_authenticated/billing-exports/index'
 import { Route as AuthenticatedAuditLogsIndexRouteImport } from './routes/_authenticated/audit-logs/index'
 import { Route as AuthenticatedAdminTicketsIndexRouteImport } from './routes/_authenticated/admin-tickets/index'
+import { Route as AuthenticatedAdminOrganizationsIndexRouteImport } from './routes/_authenticated/admin-organizations/index'
 import { Route as AuthenticatedAccountInvoicesIndexRouteImport } from './routes/_authenticated/account-invoices/index'
 import { Route as AuthenticatedUsageLogsSectionRouteImport } from './routes/_authenticated/usage-logs/$section'
 import { Route as AuthenticatedOrganizationsManageRouteImport } from './routes/_authenticated/organizations/manage'
@@ -372,6 +373,12 @@ const AuthenticatedAdminTicketsIndexRoute =
     path: '/admin-tickets/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminOrganizationsIndexRoute =
+  AuthenticatedAdminOrganizationsIndexRouteImport.update({
+    id: '/admin-organizations/',
+    path: '/admin-organizations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAccountInvoicesIndexRoute =
   AuthenticatedAccountInvoicesIndexRouteImport.update({
     id: '/account-invoices/',
@@ -537,6 +544,7 @@ export interface FileRoutesByFullPath {
   '/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/account-invoices/': typeof AuthenticatedAccountInvoicesIndexRoute
+  '/admin-organizations/': typeof AuthenticatedAdminOrganizationsIndexRoute
   '/admin-tickets/': typeof AuthenticatedAdminTicketsIndexRoute
   '/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/billing-exports/': typeof AuthenticatedBillingExportsIndexRoute
@@ -611,6 +619,7 @@ export interface FileRoutesByTo {
   '/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/account-invoices': typeof AuthenticatedAccountInvoicesIndexRoute
+  '/admin-organizations': typeof AuthenticatedAdminOrganizationsIndexRoute
   '/admin-tickets': typeof AuthenticatedAdminTicketsIndexRoute
   '/audit-logs': typeof AuthenticatedAuditLogsIndexRoute
   '/billing-exports': typeof AuthenticatedBillingExportsIndexRoute
@@ -689,6 +698,7 @@ export interface FileRoutesById {
   '/_authenticated/organizations/manage': typeof AuthenticatedOrganizationsManageRoute
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/account-invoices/': typeof AuthenticatedAccountInvoicesIndexRoute
+  '/_authenticated/admin-organizations/': typeof AuthenticatedAdminOrganizationsIndexRoute
   '/_authenticated/admin-tickets/': typeof AuthenticatedAdminTicketsIndexRoute
   '/_authenticated/audit-logs/': typeof AuthenticatedAuditLogsIndexRoute
   '/_authenticated/billing-exports/': typeof AuthenticatedBillingExportsIndexRoute
@@ -766,6 +776,7 @@ export interface FileRouteTypes {
     | '/organizations/manage'
     | '/usage-logs/$section'
     | '/account-invoices/'
+    | '/admin-organizations/'
     | '/admin-tickets/'
     | '/audit-logs/'
     | '/billing-exports/'
@@ -840,6 +851,7 @@ export interface FileRouteTypes {
     | '/organizations/manage'
     | '/usage-logs/$section'
     | '/account-invoices'
+    | '/admin-organizations'
     | '/admin-tickets'
     | '/audit-logs'
     | '/billing-exports'
@@ -917,6 +929,7 @@ export interface FileRouteTypes {
     | '/_authenticated/organizations/manage'
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/account-invoices/'
+    | '/_authenticated/admin-organizations/'
     | '/_authenticated/admin-tickets/'
     | '/_authenticated/audit-logs/'
     | '/_authenticated/billing-exports/'
@@ -1355,6 +1368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminTicketsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-organizations/': {
+      id: '/_authenticated/admin-organizations/'
+      path: '/admin-organizations'
+      fullPath: '/admin-organizations/'
+      preLoaderRoute: typeof AuthenticatedAdminOrganizationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/account-invoices/': {
       id: '/_authenticated/account-invoices/'
       path: '/account-invoices'
@@ -1603,6 +1623,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOrganizationsManageRoute: typeof AuthenticatedOrganizationsManageRoute
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedAccountInvoicesIndexRoute: typeof AuthenticatedAccountInvoicesIndexRoute
+  AuthenticatedAdminOrganizationsIndexRoute: typeof AuthenticatedAdminOrganizationsIndexRoute
   AuthenticatedAdminTicketsIndexRoute: typeof AuthenticatedAdminTicketsIndexRoute
   AuthenticatedAuditLogsIndexRoute: typeof AuthenticatedAuditLogsIndexRoute
   AuthenticatedBillingExportsIndexRoute: typeof AuthenticatedBillingExportsIndexRoute
@@ -1641,6 +1662,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedAccountInvoicesIndexRoute:
     AuthenticatedAccountInvoicesIndexRoute,
+  AuthenticatedAdminOrganizationsIndexRoute:
+    AuthenticatedAdminOrganizationsIndexRoute,
   AuthenticatedAdminTicketsIndexRoute: AuthenticatedAdminTicketsIndexRoute,
   AuthenticatedAuditLogsIndexRoute: AuthenticatedAuditLogsIndexRoute,
   AuthenticatedBillingExportsIndexRoute: AuthenticatedBillingExportsIndexRoute,

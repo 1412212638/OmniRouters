@@ -42,7 +42,14 @@ func GetOrganizationActivity(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization manager permission required")
 		return
 	}
+	listOrganizationActivity(c, org)
+}
+
+func listOrganizationActivity(c *gin.Context, org int) {
 	base := model.DB.Table("organization_activities AS a").Where("a.organization_id = ?", org)
+	if c.GetInt("role") < common.RoleRootUser {
+		base = base.Where("a.action NOT IN ?", []string{"organization_suspended", "organization_restored"})
+	}
 	query, page, err := organizationPage(c, base, 0)
 	if err != nil {
 		common.ApiError(c, err)

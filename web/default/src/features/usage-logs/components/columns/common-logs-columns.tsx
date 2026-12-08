@@ -2,6 +2,8 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { OrgLink } from '@/features/organizations/platform-user'
+import { useRootAccess } from '@/features/organizations/platform-api'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -562,6 +564,7 @@ export function useCommonLogsColumns(
     accessorKey: 'token_name',
     header: t('Token'),
     cell: function TokenNameCell({ row }) {
+      const root = useRootAccess()
       const { sensitiveVisible } = useUsageLogsContext()
       const log = row.original
       if (!isDisplayableLogType(log.type)) return null
@@ -602,6 +605,11 @@ export function useCommonLogsColumns(
               )}
             </Tooltip>
           </TooltipProvider>
+          {isAdmin && root && sensitiveVisible && log.organization_id != null && (
+            <small className='truncate'>
+              {log.organization_id > 0 ? <>{t('Organization')} · <OrgLink id={log.organization_id} name={log.organization_name}/></> : t(log.personal_key ? 'Personal space' : 'Key ownership unknown')}
+            </small>
+          )}
           {metaParts.length > 0 && (
             <span className='text-muted-foreground/60 truncate [font-family:var(--font-body)] !text-xs'>
               {metaParts.join(' · ')}

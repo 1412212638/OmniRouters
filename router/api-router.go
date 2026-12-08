@@ -218,6 +218,13 @@ func SetApiRouter(router *gin.Engine) {
 			}
 		}
 
+		platformOrganizations := apiRouter.Group("/admin/organizations", middleware.RootAuth())
+		platformOrganizations.GET("", controller.ListPlatformOrganizations)
+		platformOrganizations.GET("/user-keys", controller.ListPlatformOrganizationKeys)
+		platformOrganizations.GET("/:organization_id", controller.GetPlatformOrganization)
+		platformOrganizations.GET("/:organization_id/:section", controller.GetPlatformOrganizationSection)
+		platformOrganizations.PATCH("/:organization_id/status", middleware.CriticalRateLimit(), controller.SetPlatformOrganizationStatus)
+
 		// Organization workspace and shared-wallet APIs.
 		organizationRoute := apiRouter.Group("/organizations")
 		organizationRoute.Use(middleware.OrganizationEnabled(), middleware.UserAuth(), middleware.RealNameBusinessGate())

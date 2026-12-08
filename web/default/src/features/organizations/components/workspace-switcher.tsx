@@ -49,7 +49,10 @@ export function WorkspaceSwitcher() {
   useEffect(() => {
     const unavailable =
       organizations.isSuccess &&
-      !organizations.data.some((entry) => entry.organization.id === activeId)
+      !organizations.data.some(
+        (entry) =>
+          entry.organization.id === activeId && !entry.organization.suspended
+      )
     if (!userId || activeId === null || (enabled && !unavailable)) return
     let cancelled = false
     void clearQueries().then(() => {
@@ -108,10 +111,14 @@ export function WorkspaceSwitcher() {
           {(organizations.data ?? []).map((entry) => (
             <DropdownMenuItem
               key={entry.organization.id}
+              disabled={entry.organization.suspended}
               onSelect={() => switchWorkspace(entry.organization.id)}
             >
               <Building2 />
-              <span className='truncate'>{entry.organization.name}</span>
+              <span className='truncate'>
+                {entry.organization.name}{' '}
+                {entry.organization.suspended && t('Suspended')}
+              </span>
               {activeId === entry.organization.id && (
                 <Check className='ms-auto' />
               )}

@@ -178,10 +178,12 @@ export function ActivityRow({
   openTransfer,
 }: {
   row: OrganizationActivity
-  openTransfer: () => void
+  openTransfer?: () => void
 }) {
   const { t } = useTranslation()
   const names: Record<string, string> = {
+    organization_suspended: t('Suspend organization'),
+    organization_restored: t('Restore organization'),
     wallet_transfer: t('Transfer to organization'),
     member_updated: t('Member updated'),
     member_left: t('Organization left'),
@@ -195,6 +197,7 @@ export function ActivityRow({
     key_deleted: t('Key deleted'),
   }
   const detail = JSON.parse(row.changes || 'null') as {
+    reason?: string
     amount?: number
     old_role?: string
     role?: string
@@ -219,6 +222,7 @@ export function ActivityRow({
             detail?.name ||
             `#${row.target_id}`}
         </div>
+        {detail?.reason && <div>{detail.reason}</div>}
         {detail?.old_role && detail.role && detail.old_role !== detail.role && (
           <div>
             {t('Role')} · {t(detail.old_role)} → {t(detail.role)}
@@ -254,7 +258,7 @@ export function ActivityRow({
         )}
       </div>
       <span>{new Date(row.created_at * 1000).toLocaleString()}</span>
-      {row.action === 'wallet_transfer' && (
+      {openTransfer && row.action === 'wallet_transfer' && (
         <Button size='sm' variant='outline' onClick={openTransfer}>
           {t('View transaction')}
         </Button>

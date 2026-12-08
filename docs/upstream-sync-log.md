@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-08 - Add platform organization oversight and suspension
+
+- Local feature for investigating usage attributed to users with no personal keys. Superadmins can search organizations by organization or member, inspect paginated records, trace key ownership from usage logs, and view users' memberships and organization key metadata. The platform directory never returns organization key secrets.
+- Suspension and restoration lock the organization and record the actor, reason and time in the same transaction. New organization requests and reservations are blocked during suspension. Outstanding charges, refunds and already-paid orders still settle to the original wallet. Personal accounts and individual key statuses remain independent.
+- Verified with local SQLite, real Gin routes for privileged actions and both relay and read-only key authentication, scoped data, idempotent audit and wallet settlement, plus the default UI organization interaction tests, typecheck, production build and targeted lint. The model regression ran against production sources with its test dependencies because an unrelated model test still refers to the removed UpdateUserAccessToken. External databases and live deployment were not tested.
+- Source commit titled `Add platform organization oversight and suspension` for push to `origin/main`.
+
 ## 2026-12-08 - Support HappyWan video generation in Alibaba Bailian
 
 - Local feature based on the [HappyWan API contract](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference) and [Bailian pricing](https://help.aliyun.com/zh/model-studio/model-pricing). Alibaba factory plugin 1.4.3 declares `happywan` and `happywan-prime`. The native video submission and query, OpenAI Videos and Responses share validation and conversion. Both models accept smart or 2–45 second duration, frame and multimodal references, edit and extension. Optional JPEG last-frame output is available alongside the video.

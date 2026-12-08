@@ -168,9 +168,16 @@ func UpdateOrganization(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization name must be between 1 and 128 characters")
 		return
 	}
-	if err := model.DB.Model(&model.Organization{}).Where("id = ?", id).Updates(map[string]interface{}{"name": req.Name, "updated_at": common.GetTimestamp()}).Error; err != nil {
-		common.ApiError(c, err)
+	result := model.DB.Model(&model.Organization{}).Where("id = ? AND suspended = ?", id, false).Updates(map[string]interface{}{"name": req.Name, "updated_at": common.GetTimestamp()})
+	if result.Error != nil {
+		common.ApiError(c, result.Error)
 		return
+	}
+	if result.RowsAffected == 0 {
+		if _, err := model.GetActiveOrganizationById(id); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 	item, err := organizationOverview(id, c.GetInt("id"))
 	if err != nil {
@@ -346,6 +353,9 @@ func CreateOrganizationInvitation(c *gin.Context) {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&organization, id).Error; err != nil {
 			return err
 		}
+		if organization.Suspended {
+			return model.ErrOrganizationSuspended
+		}
 		var actor model.OrganizationMember
 		if err := tx.Where("organization_id = ? AND user_id = ? AND status = ?", id, c.GetInt("id"), model.OrganizationMemberActive).First(&actor).Error; err != nil {
 			return err
@@ -402,7 +412,7 @@ func ListOrganizationInvitations(c *gin.Context) {
 		common.ApiSuccess(c, invitations)
 		return
 	}
-	if err := model.DB.Table("organization_invitations").Select("organization_invitations.*, organizations.name AS organization_name").Joins("JOIN organizations ON organizations.id = organization_invitations.organization_id").Where("organization_invitations.email = ? AND organization_invitations.status = ? AND organization_invitations.expires_at > ?", model.NormalizeEmail(user.Email), model.OrganizationInvitationPending, common.GetTimestamp()).Order("organization_invitations.id desc").Scan(&invitations).Error; err != nil {
+	if err := model.DB.Table("organization_invitations").Where("organizations.suspended = ?", false).Select("organization_invitations.*, organizations.name AS organization_name").Joins("JOIN organizations ON organizations.id = organization_invitations.organization_id").Where("organization_invitations.email = ? AND organization_invitations.status = ? AND organization_invitations.expires_at > ?", model.NormalizeEmail(user.Email), model.OrganizationInvitationPending, common.GetTimestamp()).Order("organization_invitations.id desc").Scan(&invitations).Error; err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -428,6 +438,9 @@ func AcceptOrganizationInvitation(c *gin.Context) {
 		var organization model.Organization
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&organization, invitation.OrganizationId).Error; err != nil {
 			return err
+		}
+		if organization.Suspended {
+			return model.ErrOrganizationSuspended
 		}
 		var inviter model.OrganizationMember
 		if err := tx.Where("organization_id = ? AND user_id = ? AND status = ?", invitation.OrganizationId, invitation.InvitedBy, model.OrganizationMemberActive).First(&inviter).Error; err != nil {
@@ -483,6 +496,9 @@ func RevokeOrganizationInvitation(c *gin.Context) {
 		var organization model.Organization
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&organization, organizationId).Error; err != nil {
 			return err
+		}
+		if organization.Suspended {
+			return model.ErrOrganizationSuspended
 		}
 		var actor model.OrganizationMember
 		if err := tx.Where("organization_id = ? AND user_id = ? AND status = ?", organizationId, c.GetInt("id"), model.OrganizationMemberActive).First(&actor).Error; err != nil {
@@ -607,6 +623,10 @@ func GetOrganizationWalletTransactions(c *gin.Context) {
 		common.ApiErrorMsg(c, "organization manager permission required")
 		return
 	}
+	listOrganizationWalletTransactions(c, id, 100)
+}
+
+func listOrganizationWalletTransactions(c *gin.Context, id, legacyLimit int) {
 	var transactions []model.OrganizationWalletTransaction
 	query := model.DB.Model(&model.OrganizationWalletTransaction{}).Where("organization_id = ?", id)
 	if kind := c.Query("type"); kind != "" {
@@ -621,7 +641,7 @@ func GetOrganizationWalletTransactions(c *gin.Context) {
 	if until, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64); until > 0 {
 		query = query.Where("created_at <= ?", until)
 	}
-	query, page, err := organizationPage(c, query, 100)
+	query, page, err := organizationPage(c, query, legacyLimit)
 	if err != nil {
 		common.ApiError(c, err)
 		return

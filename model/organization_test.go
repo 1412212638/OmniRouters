@@ -79,6 +79,35 @@ func TestRemovedOrganizationMemberCannotUseOrExposeOrganizationKeysAsPersonal(t 
 	require.False(t, reserved)
 }
 
+func TestSuspendedOrganizationRejectsNewUsageAndOrganizationKeys(t *testing.T) {
+	organization, member := setupOrganizationTest(t)
+	token, err := CreateOrganizationToken(organization.Id, member.UserId, "suspend-me")
+	require.NoError(t, err)
+	require.NoError(t, SetOrganizationSuspended(organization.Id, 90002, true, "abuse review"))
+
+	_, err = GetActiveOrganizationById(organization.Id)
+	require.ErrorIs(t, err, ErrOrganizationSuspended)
+	_, err = ValidateUserToken(token.Key)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+	reserved, err := TryReserveOrganizationQuota(organization.Id, member.UserId, 1, "2026-12")
+	require.ErrorIs(t, err, ErrOrganizationSuspended)
+	require.False(t, reserved)
+
+	// An outstanding payment still credits the wallet that owns the checkout.
+	order := &TopUp{OrganizationId: organization.Id, UserId: member.UserId, TradeNo: "pre-suspension-checkout"}
+	require.NoError(t, DB.Transaction(func(tx *gorm.DB) error {
+		return creditTopUpWallet(tx, order, 50, nil)
+	}))
+	stored, err := GetOrganizationById(organization.Id)
+	require.NoError(t, err)
+	require.Equal(t, 1050, stored.Quota)
+
+	// Re-enabling is an explicit administrator action and restores the existing key.
+	require.NoError(t, SetOrganizationSuspended(organization.Id, 90002, false, "review completed"))
+	_, err = ValidateUserToken(token.Key)
+	require.NoError(t, err)
+}
+
 func TestOrganizationOwnershipTransferKeepsOneOwner(t *testing.T) {
 	organization, member := setupOrganizationTest(t)
 	require.NoError(t, DB.Model(member).Update("role", OrganizationMemberOwner).Error)

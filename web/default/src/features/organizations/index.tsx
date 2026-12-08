@@ -545,15 +545,16 @@ function OrganizationWorkspacePage() {
                     key={entry.organization.id}
                     className='hover:border-primary/50 focus-visible:ring-ring min-h-45 cursor-pointer transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:outline-none'
                     role='button'
-                    tabIndex={0}
+                    aria-disabled={entry.organization.suspended}
+                    tabIndex={entry.organization.suspended ? -1 : 0}
                     onClick={() =>
-                      userId &&
+                      userId && !entry.organization.suspended &&
                       selectOrganization(userId, entry.organization.id)
                     }
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault()
-                        if (userId) {
+                        if (userId && !entry.organization.suspended) {
                           selectOrganization(userId, entry.organization.id)
                         }
                       }
@@ -564,7 +565,7 @@ function OrganizationWorkspacePage() {
                         <Building2 className='size-5' />
                       </div>
                       <CardTitle className='min-w-0 truncate pt-1'>
-                        {entry.organization.name}
+                        {entry.organization.name} {entry.organization.suspended && <Badge variant="destructive">{t("Suspended")}</Badge>}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className='mt-auto space-y-3'>

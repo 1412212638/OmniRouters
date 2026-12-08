@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { UserMemberships } from '@/features/organizations/platform-user'
 import { Dialog } from '@/components/dialog'
 import { Label } from '@/components/ui/label'
 import { formatQuota, formatCompactNumber } from '@/lib/format'
@@ -146,6 +147,7 @@ export function UserInfoDialog({
             </>
           )}
 
+          {userId && <UserMemberships key={userId} id={userId}/>}
           {/* Remark */}
           {userInfo.remark && (
             <div className='space-y-1.5'>

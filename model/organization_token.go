@@ -37,7 +37,7 @@ func CreateOrganizationToken(organizationId, userId int, name string) (*Token, e
 		ExpiredTime: -1, UnlimitedQuota: true, KeyType: TokenKeyTypeGeneral,
 		AllowUserQuotaQuery: false}
 	if err := DB.Transaction(func(tx *gorm.DB) error {
-		organization, err := lockOrganization(tx, organizationId)
+		organization, err := lockActiveOrganization(tx, organizationId)
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func CreateOrganizationToken(organizationId, userId int, name string) (*Token, e
 func mutateOrganizationToken(organizationId, tokenId, actorId int, change func(*gorm.DB, *Token) error) (*Token, error) {
 	var token Token
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockOrganization(tx, organizationId); err != nil {
+		if _, err := lockActiveOrganization(tx, organizationId); err != nil {
 			return err
 		}
 		var actor OrganizationMember
@@ -130,7 +130,7 @@ func DeleteOrganizationToken(organizationId, tokenId, actorId int) error {
 
 func RemoveOrganizationMembership(organizationId, actorUserId, userId int) error {
 	return DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockOrganization(tx, organizationId); err != nil {
+		if _, err := lockActiveOrganization(tx, organizationId); err != nil {
 			return err
 		}
 		var actor OrganizationMember
@@ -196,7 +196,7 @@ func TransferOrganizationQuotaOnce(organizationId, userId, quota int, requestId 
 	// TryReserveUserQuota would persist/enqueue the debit before that transaction.
 	var cacheReserved bool
 	err = DB.Transaction(func(tx *gorm.DB) error {
-		if _, err := lockOrganization(tx, organizationId); err != nil {
+		if _, err := lockActiveOrganization(tx, organizationId); err != nil {
 			return err
 		}
 		var activeMember OrganizationMember
