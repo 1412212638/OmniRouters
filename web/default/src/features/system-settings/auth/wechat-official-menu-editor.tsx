@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 
 type MenuButton = {
@@ -190,8 +191,8 @@ export function WeChatOfficialMenuEditor({
     <div className='grid gap-3 sm:grid-cols-2'>
       <label className='space-y-1.5 text-sm'>
         <span className='text-muted-foreground'>{t('Menu action')}</span>
-        <select
-          className='border-input bg-background h-8 w-full rounded-lg border px-2 text-sm'
+        <NativeSelect
+          className='w-full'
           value={button.type ?? 'click'}
           onChange={(event) =>
             updateButton({
@@ -202,9 +203,9 @@ export function WeChatOfficialMenuEditor({
             })
           }
         >
-          <option value='click'>{t('Click reply')}</option>
-          <option value='view'>{t('Open webpage')}</option>
-        </select>
+          <NativeSelectOption value='click'>{t('Click reply')}</NativeSelectOption>
+          <NativeSelectOption value='view'>{t('Open webpage')}</NativeSelectOption>
+        </NativeSelect>
       </label>
       {button.type === 'view' ? (
         <label className='space-y-1.5 text-sm sm:col-span-1'>

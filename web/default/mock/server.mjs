@@ -89,6 +89,7 @@ const usableGroup = {
   premium: { desc: 'Premium', ratio: 0.85 },
   research: { desc: 'Research', ratio: 0.6 },
 }
+const demoAutoGroups = ['default']
 
 // Local-only credentials used by `bun run dev:mock` previews.
 const demoUser = {
@@ -104,6 +105,29 @@ const demoUser = {
   request_count: 0,
 }
 const demoAccessToken = 'local-preview-token'
+const demoTokenRecords = [
+  { id: 1, organization_id: 0, name: 'Studio · Default', group: 'default', status: 1, remain_quota: 100000, used_quota: 12800 },
+  { id: 3, organization_id: 0, name: 'Production · Premium', group: 'premium', status: 1, remain_quota: 420000, used_quota: 80600 },
+  { id: 5, organization_id: 0, name: 'Legacy integration', group: 'default', status: 2, remain_quota: 0, used_quota: 240000 },
+  { id: 2, organization_id: 1, name: 'Organization · Studio', group: 'default', status: 1, remain_quota: 300000, used_quota: 52700 },
+  { id: 4, organization_id: 1, name: 'Organization · Batch jobs', group: 'research', status: 1, remain_quota: 800000, used_quota: 110000 },
+]
+let nextDemoTokenId = 6
+
+function demoTokenView(token) {
+  return {
+    unlimited_quota: false,
+    expired_time: -1,
+    created_time: Math.floor(Date.now() / 1000),
+    accessed_time: 0,
+    model_limits_enabled: false,
+    model_limits: '',
+    allow_ips: '',
+    ...token,
+    key: 'sk-local-preview-••••••••',
+    effective_status: token.status === 1 ? 'active' : 'disabled',
+  }
+}
 
 const demoBillingExports = [
   {
@@ -938,6 +962,7 @@ function statusResponse() {
       display_token_stat_enabled: true,
       display_in_currency: true,
       quota_display_type: 'currency',
+      default_use_auto_group: true,
       quota_per_unit: 500000,
       price: 7,
       usd_exchange_rate: 7.25,
@@ -964,7 +989,7 @@ function pricingResponse() {
     group_ratio: groupRatio,
     usable_group: usableGroup,
     supported_endpoint: supportedEndpoint,
-    auto_groups: ['default'],
+    auto_groups: demoAutoGroups,
     group_model_ratio: Object.fromEntries(
       Object.entries(usableGroup).map(([group]) => [
         group,
@@ -1445,6 +1470,118 @@ const server = http.createServer((req, res) => {
     return isDemoAuthenticated(req)
       ? json(res, 200, { success: true, data: demoUser })
       : authRequired(res)
+  }
+  if (url.pathname === '/api/token/' && req.method === 'GET') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    const organizationId = Number(req.headers['new-api-organization'] || 0)
+    const page = Math.max(1, Number(url.searchParams.get('p') || 1))
+    const pageSize = Math.max(1, Number(url.searchParams.get('size') || 10))
+    const tokens = demoTokenRecords
+      .filter((token) => token.organization_id === organizationId)
+      .map(demoTokenView)
+    return json(res, 200, {
+      success: true,
+      data: {
+        items: tokens.slice((page - 1) * pageSize, page * pageSize),
+        total: tokens.length,
+        page,
+        page_size: pageSize,
+      },
+    })
+  }
+  if (url.pathname === '/api/token/' && req.method === 'PUT') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    return readJson(req).then((body) => {
+      const organizationId = Number(req.headers['new-api-organization'] || 0)
+      const token = demoTokenRecords.find(
+        (item) =>
+          item.id === Number(body.id) && item.organization_id === organizationId
+      )
+      if (!token) return json(res, 404, { success: false, message: 'API key not found' })
+      if (url.searchParams.get('status_only') === 'true') {
+        token.status = Number(body.status) === 1 ? 1 : 2
+      } else {
+        Object.assign(token, {
+          name: String(body.name || token.name),
+          group: String(body.group || token.group),
+          remain_quota: Number(body.remain_quota ?? token.remain_quota),
+          unlimited_quota: Boolean(body.unlimited_quota),
+          expired_time: Number(body.expired_time ?? -1),
+          model_limits_enabled: Boolean(body.model_limits_enabled),
+          model_limits: String(body.model_limits || ''),
+          allow_ips: String(body.allow_ips || ''),
+        })
+      }
+      return json(res, 200, { success: true, data: demoTokenView(token) })
+    })
+  }
+  if (url.pathname === '/api/token/' && req.method === 'POST') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    return readJson(req).then((body) => {
+      const token = {
+        id: nextDemoTokenId++,
+        organization_id: Number(req.headers['new-api-organization'] || 0),
+        name: String(body.name || 'New API key'),
+        group: String(body.group || 'default'),
+        status: 1,
+        remain_quota: Number(body.remain_quota || 0),
+        used_quota: 0,
+      }
+      demoTokenRecords.push(token)
+      return json(res, 200, { success: true, data: demoTokenView(token) })
+    })
+  }
+  const tokenPath = url.pathname.match(/^\/api\/token\/(\d+)\/?$/)
+  if (tokenPath && (req.method === 'GET' || req.method === 'DELETE')) {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    const tokenId = Number(tokenPath[1])
+    const organizationId = Number(req.headers['new-api-organization'] || 0)
+    const tokenIndex = demoTokenRecords.findIndex(
+      (item) => item.id === tokenId && item.organization_id === organizationId
+    )
+    if (tokenIndex < 0) return json(res, 404, { success: false, message: 'API key not found' })
+    if (req.method === 'GET') {
+      return json(res, 200, { success: true, data: demoTokenView(demoTokenRecords[tokenIndex]) })
+    }
+    demoTokenRecords.splice(tokenIndex, 1)
+    return json(res, 200, { success: true, data: null })
+  }
+  if (url.pathname === '/api/token/auto-groups' && req.method === 'GET') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    const organizationId = Number(req.headers['new-api-organization'] || 0)
+    return json(res, 200, {
+      success: true,
+      data: { groups: organizationId ? [] : demoAutoGroups, max_count: 5 },
+    })
+  }
+  if (url.pathname === '/api/user/self/groups' && req.method === 'GET') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    const organizationId = Number(req.headers['new-api-organization'] || 0)
+    return json(res, 200, {
+      success: true,
+      data: {
+        ...(!organizationId && { auto: { desc: 'Automatic routing', ratio: 'auto' } }),
+        ...usableGroup,
+      },
+    })
+  }
+  if (url.pathname === '/api/user/models' && req.method === 'GET') {
+    if (!isDemoAuthenticated(req)) return authRequired(res)
+    const requestedGroup = url.searchParams.get('group')
+    const modelGroups = requestedGroup === 'auto'
+      ? demoAutoGroups
+      : requestedGroup
+        ? [requestedGroup]
+        : Object.keys(usableGroup)
+    return json(res, 200, {
+      success: true,
+      data: models
+        .filter((model) =>
+          model.enable_groups.includes('all') ||
+          modelGroups.some((group) => model.enable_groups.includes(group))
+        )
+        .map((model) => model.model_name),
+    })
   }
   if (url.pathname === '/api/user/auth/refresh' && req.method === 'POST') {
     return isDemoAuthenticated(req)

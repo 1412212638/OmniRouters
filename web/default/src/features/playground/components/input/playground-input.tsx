@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -21,6 +21,7 @@ import { PlaygroundInputTools } from './playground-input-tools'
 
 interface PlaygroundInputProps {
   config: PlaygroundConfig
+  keySelector: ReactNode
   onSubmit: (text: string) => void
   onStop?: () => void
   disabled?: boolean
@@ -47,6 +48,7 @@ interface PlaygroundInputProps {
 
 export function PlaygroundInput({
   config,
+  keySelector,
   onSubmit,
   onStop,
   disabled,
@@ -112,6 +114,7 @@ export function PlaygroundInput({
                 config={config}
                 disabled={disabled}
                 hasMessages={hasMessages}
+                keySelector={keySelector}
                 modelValue={modelValue}
                 parameterEnabled={parameterEnabled}
                 onConfigChange={onConfigChange}

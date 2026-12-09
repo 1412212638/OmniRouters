@@ -1,5 +1,8 @@
 {
   "translation": {
+    "360": "360",
+    "1000": "1000",
+    "10000": "10000",
     "Invoice": "Invoice",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.",
     "Payment under verification": "Payment under verification",
@@ -388,7 +391,6 @@
     "Recharge invoices": "Recharge invoices",
     "Recharge record ID": "Recharge record ID",
     "Record a completed refund to adjust the invoiceable amount for the original recharge.": "Record a completed refund to adjust the invoiceable amount for the original recharge.",
-    "Record a credit note": "Record a credit note",
     "Record a credit note already issued outside OmniRouters.": "Record a credit note already issued outside OmniRouters.",
     "Record a refund": "Record a refund",
     "Record an invoice already issued outside OmniRouters to prevent duplicate invoicing.": "Record an invoice already issued outside OmniRouters to prevent duplicate invoicing.",
@@ -430,9 +432,6 @@
     "No model rule; calculated at 1×": "No model rule; calculated at 1×",
     "Token prices per {{unit}} tokens": "Token prices per {{unit}} tokens",
     "Unit price = tier base price × group ratio × model ratio": "Unit price = tier base price × group ratio × model ratio",
-    "360": "360",
-    "1000": "1000",
-    "10000": "10000",
     "Sign in as user": "Sign in as user",
     "Allow pop-ups to open the user account.": "Allow pop-ups to open the user account.",
     "Could not sign in as this user.": "Could not sign in as this user.",
@@ -3040,6 +3039,7 @@
     "Limit period": "Limit period",
     "Limit Reached": "Limit Reached",
     "Limit which models can be used with this key": "Limit which models can be used with this key",
+    "Only models available to the selected group are listed. For Auto, this includes models available in any selected routing group.": "Only models available to the selected group are listed. For Auto, this includes models available in any selected routing group.",
     "Limited": "Limited",
     "Limited time": "Limited time",
     "LingYiWanWu": "LingYiWanWu",
@@ -6961,6 +6961,21 @@
     "API key updated": "API key updated",
     "No API keys found": "No API keys found",
     "Could not copy API key": "Could not copy API key",
-    "Unexpected error": "Unexpected error"
+    "Unexpected error": "Unexpected error",
+    "API key for Studio": "API key for Studio",
+    "Create an enabled API key to use Studio": "Create an enabled API key to use Studio",
+    "Loading API keys": "Loading API keys",
+    "Select an API key": "Select an API key",
+    "Select an API key to use Studio": "Select an API key to use Studio",
+    "Studio requests are billed to the selected API key. Select an organization key to use organization funds.": "Studio requests are billed to the selected API key. Select an organization key to use organization funds.",
+    "Available models and multipliers": "Available models and multipliers",
+    "Models and multipliers are listed for each Auto routing group": "Models and multipliers are listed for each Auto routing group",
+    "Models available to this key and their effective multipliers": "Models available to this key and their effective multipliers",
+    "Model information could not be loaded": "Model information could not be loaded",
+    "No models available for this group": "No models available for this group",
+    "Group multiplier": "Group multiplier",
+    "Model multiplier": "Model multiplier",
+    "Effective multiplier": "Effective multiplier",
+    "{{count}} models": "{{count}} models"
   }
 }

@@ -142,7 +142,7 @@ export function OrganizationPricing({ id }: { id: number }) {
                         {m.factor < 1 ? (
                           <Badge
                             variant='outline'
-                            className='border-teal-600/25 bg-teal-500/10 text-teal-800 dark:text-teal-300'
+                            className='text-muted-foreground'
                           >
                             {m.factor === 0
                               ? t('Free pricing')

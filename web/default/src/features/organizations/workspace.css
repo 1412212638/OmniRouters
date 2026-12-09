@@ -1,34 +1,27 @@
-.org-workspace {
-  --org-accent: #176c63;
-  --org-wash: color-mix(in srgb, var(--org-accent) 8%, var(--card));
-}
-.dark .org-workspace {
-  --org-accent: #79d8c4;
-}
 .org-masthead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   padding: clamp(1rem, 2.6vw, 2rem);
-  border: 1px solid color-mix(in srgb, var(--org-accent) 22%, var(--border));
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  background: linear-gradient(105deg, var(--org-wash), var(--card) 67%);
+  background: var(--card);
 }
 .org-emblem,
 .org-avatar {
   display: grid;
   flex: none;
   place-items: center;
-  color: var(--org-accent);
-  background: var(--org-wash);
+  color: var(--muted-foreground);
+  background: var(--muted);
 }
 .org-emblem {
   width: 3.25rem;
   height: 3.25rem;
   border-radius: 0.9rem;
-  color: white;
-  background: #216c61;
+  color: var(--muted-foreground);
+  background: var(--muted);
 }
 .org-emblem svg {
   width: 1.65rem;
@@ -70,11 +63,11 @@
   border-radius: 0;
 }
 .org-tabs [role='tab'][aria-selected='true'] {
-  color: var(--org-accent);
+  color: var(--foreground);
 }
 .org-tabs [role='tab']::after {
   bottom: 0;
-  background: var(--org-accent);
+  background: var(--foreground);
 }
 .org-workspace [role='tabpanel'] {
   min-width: 0;
@@ -100,14 +93,14 @@
   font-size: 0.875rem;
 }
 .org-metric [data-slot='card-title'] svg {
-  color: var(--org-accent);
+  color: var(--muted-foreground);
   width: 1rem;
   height: 1rem;
   flex-shrink: 0;
 }
 .org-workspace .org-balance {
-  background: var(--org-wash);
-  color: var(--org-accent);
+  background: var(--card);
+  color: var(--foreground);
 }
 .org-filter {
   padding: 0.75rem;

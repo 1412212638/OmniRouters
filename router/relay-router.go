@@ -64,12 +64,14 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter := router.Group("/pg")
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
-	playgroundRouter.Use(middleware.UserAuth(), middleware.RealNameBusinessGate(), middleware.Distribute())
+	playgroundRouter.Use(middleware.UserAuth(), middleware.RealNameBusinessGate())
 	{
-		playgroundRouter.POST("/chat/completions", controller.Playground)
 		playgroundRouter.POST("/images/source", controller.PlaygroundImageSource)
-		playgroundRouter.POST("/images/generations", controller.Playground)
-		playgroundRouter.POST("/images/edits", controller.Playground)
+		studioRelayRouter := playgroundRouter.Group("/")
+		studioRelayRouter.Use(middleware.PlaygroundTokenAuth(), middleware.Distribute())
+		studioRelayRouter.POST("/chat/completions", controller.Playground)
+		studioRelayRouter.POST("/images/generations", controller.Playground)
+		studioRelayRouter.POST("/images/edits", controller.Playground)
 	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(middleware.RouteTag("relay"))

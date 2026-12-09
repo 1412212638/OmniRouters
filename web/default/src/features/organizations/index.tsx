@@ -588,7 +588,7 @@ function OrganizationWorkspacePage() {
                     }}
                   >
                     <CardHeader className='flex-row items-start gap-3'>
-                      <div className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300'>
+                      <div className='bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-lg'>
                         <Building2 className='size-5' />
                       </div>
                       <CardTitle className='min-w-0 truncate pt-1'>

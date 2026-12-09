@@ -328,9 +328,9 @@ function OrganizationDetail({ id }: { id: number }) {
       {org.data && (
         <>
           <section className='bg-card overflow-hidden rounded-2xl border shadow-sm'>
-            <div className='flex flex-wrap items-center justify-between gap-4 border-b bg-linear-to-r from-teal-500/10 via-teal-500/3 to-transparent p-4 sm:p-6'>
+            <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-4 border-b p-4 sm:p-6'>
               <div className='flex min-w-0 flex-1 basis-72 items-center gap-4'>
-                <div className='grid size-12 shrink-0 place-items-center rounded-2xl bg-teal-800 text-teal-50 shadow-sm sm:size-14 dark:bg-teal-300 dark:text-teal-950'>
+                <div className='bg-muted text-muted-foreground grid size-12 shrink-0 place-items-center rounded-2xl sm:size-14'>
                   <Building2 className='size-6 sm:size-7' aria-hidden />
                 </div>
                 <div className='min-w-0'>
@@ -428,7 +428,7 @@ function OrganizationDetail({ id }: { id: number }) {
                     <TabsTrigger
                       value={value}
                       key={value}
-                      className='flex-none gap-2 px-3 after:bg-teal-600 group-data-horizontal/tabs:after:bottom-0 data-active:text-teal-800 sm:px-4 dark:data-active:text-teal-300'
+                      className='flex-none gap-2 px-3 after:bg-foreground group-data-horizontal/tabs:after:bottom-0 data-active:text-foreground sm:px-4'
                     >
                       <Icon aria-hidden />
                       {t(label)}

@@ -3,6 +3,8 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { useActiveOrganizationId } from '@/features/organizations/workspace-store'
+
 import { getUserGroups, getUserModels } from '../api'
 import {
   getGroupFallback,
@@ -31,6 +33,7 @@ export function usePlaygroundOptions({
   updateConfig,
 }: UsePlaygroundOptionsParams) {
   const { t } = useTranslation()
+  const organizationId = useActiveOrganizationId()
 
   const {
     data: modelsData,
@@ -38,7 +41,7 @@ export function usePlaygroundOptions({
     isError: isModelsError,
     isLoading: isLoadingModels,
   } = useQuery({
-    queryKey: ['playground-models', currentGroup],
+    queryKey: ['playground-models', organizationId, currentGroup],
     queryFn: () => getUserModels(currentGroup),
     enabled: currentGroup !== '',
   })
@@ -48,7 +51,7 @@ export function usePlaygroundOptions({
     error: groupsError,
     isError: isGroupsError,
   } = useQuery({
-    queryKey: ['playground-groups'],
+    queryKey: ['playground-groups', organizationId],
     queryFn: getUserGroups,
   })
 

@@ -363,7 +363,7 @@ export function ActivityRow({
   const date = new Date(row.created_at * 1000)
   return (
     <article className='grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-b py-4 first:pt-1 last:border-0'>
-      <span className='mt-0.5 grid size-8 place-items-center rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-300'>
+      <span className='bg-muted text-muted-foreground mt-0.5 grid size-8 place-items-center rounded-lg'>
         <Icon className='size-4' aria-hidden />
       </span>
       <div className='min-w-0 space-y-2'>

@@ -38,6 +38,9 @@ import {
 } from '@/components/ai-elements/prompt-input'
 import { ModelGroupSelector } from '@/components/model-group-selector'
 import { Button } from '@/components/ui/button'
+import { useActiveOrganizationId } from '@/features/organizations/workspace-store'
+import { StudioKeySelector } from '@/features/studio-key/studio-key-selector'
+import { useStudioKey } from '@/features/studio-key/use-studio-key'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -254,6 +257,8 @@ function ImagePromptInputHeader({
 
 export function ImagePlayground() {
   const { t } = useTranslation()
+  const organizationId = useActiveOrganizationId()
+  const studioKey = useStudioKey()
   const [prompt, setPrompt] = useState('')
   const [model, setModel] = useState('')
   const [group, setGroup] = useState('')
@@ -341,12 +346,35 @@ export function ImagePlayground() {
     [images, referenceImageKey]
   )
   const operation = referenceImage ? 'edit' : 'generation'
+  const selectedKey = studioKey.selectedKey
+  let availableGroups = groups
+  if (selectedKey?.group && selectedKey.group !== 'auto') {
+    availableGroups = groups.filter((option) => option.value === selectedKey.group)
+  } else if (selectedKey?.auto_groups?.length) {
+    availableGroups = groups.filter((option) =>
+      selectedKey.auto_groups?.includes(option.value)
+    )
+  }
   const parameterScope = `${selectedGroup}::${selectedModel}::${operation}`
   const parameterValues = parameterValuesByModel[parameterScope] ?? {}
   const parameterEnabled = parameterEnabledByModel[parameterScope] ?? {}
   const requestProfileScope = `${selectedGroup}::${selectedModel}`
   const requestProfile =
     requestProfilesByModel[requestProfileScope] ?? DEFAULT_IMAGE_REQUEST_PROFILE
+
+  useEffect(() => {
+    const keyGroup = studioKey.selectedKey?.group
+    if (keyGroup && keyGroup !== 'auto' && group !== keyGroup) {
+      setGroup(keyGroup)
+      return
+    }
+    if (
+      availableGroups.length > 0 &&
+      !availableGroups.some((option) => option.value === group)
+    ) {
+      setGroup(availableGroups[0].value)
+    }
+  }, [availableGroups, group, studioKey.selectedKey?.group])
 
   useEffect(() => {
     let cancelled = false
@@ -367,7 +395,7 @@ export function ImagePlayground() {
     return () => {
       cancelled = true
     }
-  }, [t])
+  }, [organizationId, t])
 
   useEffect(() => {
     if (!selectedGroup) return
@@ -395,7 +423,7 @@ export function ImagePlayground() {
     return () => {
       cancelled = true
     }
-  }, [selectedGroup, t])
+  }, [organizationId, selectedGroup, t])
 
   useEffect(() => {
     const modelIsLoadedForGroup = models.some(
@@ -491,6 +519,11 @@ export function ImagePlayground() {
     promptValue = prompt,
     attachedImage?: string
   ) => {
+    const tokenId = studioKey.selectedKeyId
+    if (!tokenId) {
+      toast.error(t('Select an API key to use Studio'))
+      return
+    }
     const trimmedPrompt = promptValue.trim()
     if (!trimmedPrompt) {
       toast.error(t('Prompt is required'))
@@ -557,18 +590,21 @@ export function ImagePlayground() {
         }
         response = await editImage(
           request as typeof request & { image: string },
+          tokenId,
           undefined,
           IMAGE_PLAYGROUND_ENDPOINTS.EDITS
         )
       } else if (effectiveEndpoint === 'gemini' && referenceSource) {
         response = await editGeminiImage(
           request as typeof request & { image: string },
+          tokenId,
           undefined,
           IMAGE_PLAYGROUND_ENDPOINTS.EDITS
         )
       } else {
         response = await generateImages(
           request,
+          tokenId,
           undefined,
           IMAGE_PLAYGROUND_ENDPOINTS.GENERATIONS
         )
@@ -632,6 +668,9 @@ export function ImagePlayground() {
   const canSubmit =
     prompt.trim().length > 0 &&
     Boolean(selectedModel) &&
+    Boolean(studioKey.selectedKeyId) &&
+    !studioKey.isLoading &&
+    !studioKey.isError &&
     !isGenerating &&
     !isRestoring &&
     !isLoadingOptions
@@ -876,7 +915,12 @@ export function ImagePlayground() {
             autoCapitalize='off'
             spellCheck={false}
             className='text-foreground min-h-20 px-5 pt-4 pb-3 leading-7 md:min-h-24 md:text-base'
-            disabled={isGenerating || isRestoring}
+            disabled={
+              isGenerating ||
+              isRestoring ||
+              !studioKey.selectedKeyId ||
+              studioKey.isLoading
+            }
             onChange={(event) => setPrompt(event.target.value)}
             placeholder={t('Enter prompt')}
             ref={promptInputRef}
@@ -886,6 +930,14 @@ export function ImagePlayground() {
             <div className='flex w-full flex-col gap-2.5 md:flex-row md:items-center md:justify-between'>
               <div className='flex items-center justify-between gap-2 md:justify-start'>
                 <PromptInputTools className='bg-background/70 border-border/60 rounded-lg border p-1 shadow-xs'>
+                  <StudioKeySelector
+                    keys={studioKey.keys}
+                    selectedKeyId={studioKey.selectedKeyId}
+                    onChange={studioKey.selectKey}
+                    isLoading={studioKey.isLoading}
+                    isError={studioKey.isError}
+                    onRetry={() => void studioKey.refetch()}
+                  />
                   <ImageParameterSettings
                     capabilities={capabilities}
                     modelValue={selectedModel}
@@ -988,7 +1040,7 @@ export function ImagePlayground() {
                   models={models}
                   onModelChange={handleModelChange}
                   selectedGroup={selectedGroup}
-                  groups={groups}
+                  groups={availableGroups}
                   onGroupChange={handleGroupChange}
                   disabled={isGenerating || isRestoring || isLoadingOptions}
                 />
@@ -1007,14 +1059,14 @@ export function ImagePlayground() {
                 </PromptInputButton>
               </div>
 
-              <div className='flex min-w-0 items-center md:hidden'>
+              <div className='flex min-w-0 items-center justify-between gap-1 md:hidden'>
                 <ModelGroupSelector
-                  className='w-full max-w-none'
+                  className='min-w-0'
                   selectedModel={selectedModel}
                   models={models}
                   onModelChange={handleModelChange}
                   selectedGroup={selectedGroup}
-                  groups={groups}
+                  groups={availableGroups}
                   onGroupChange={handleGroupChange}
                   disabled={isGenerating || isRestoring || isLoadingOptions}
                 />

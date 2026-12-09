@@ -29,7 +29,7 @@ import {
   resolveModelGroupRatios,
 } from '../lib/pricing-data'
 
-export function usePricingData() {
+export function usePricingData(options: { enabled?: boolean } = {}) {
   const { status } = useStatus()
   const userId = useAuthStore((state) => state.auth.user?.id)
   const organizationId = useActiveOrganizationId()
@@ -37,6 +37,7 @@ export function usePricingData() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: getPricingQueryKey(userId, organizationId),
     queryFn: getPricing,
+    enabled: options.enabled ?? true,
     staleTime: 5 * 60 * 1000,
   })
 
@@ -59,11 +60,10 @@ export function usePricingData() {
       const vendor = model.vendor_id
         ? vendorMap.get(model.vendor_id)
         : undefined
-      const availableVendors = model.available_vendors?.length
-        ? model.available_vendors
-        : vendor
-          ? [vendor]
-          : []
+      let availableVendors = model.available_vendors ?? []
+      if (availableVendors.length === 0 && vendor) {
+        availableVendors = [vendor]
+      }
       return {
         ...model,
         key: model.model_name,
@@ -73,8 +73,11 @@ export function usePricingData() {
         vendor_description:
           availableVendors[0]?.description || vendor?.description,
         modelFactorsByGroup: Object.fromEntries(
-          Object.entries(data.group_model_ratio ?? {}).flatMap(([group, rules]) =>
-            rules[model.model_name] === undefined ? [] : [[group, rules[model.model_name]]]
+          Object.entries(data.group_model_ratio ?? {}).flatMap(
+            ([group, rules]) =>
+              rules[model.model_name] === undefined
+                ? []
+                : [[group, rules[model.model_name]]]
           )
         ),
         group_ratio: resolveModelGroupRatios(

@@ -1,5 +1,5 @@
 import { GlobeIcon, PaperclipIcon, Trash2Icon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -36,6 +36,7 @@ type PlaygroundInputToolsProps = {
   config: PlaygroundConfig
   disabled?: boolean
   hasMessages?: boolean
+  keySelector: ReactNode
   modelValue: string
   parameterEnabled: ParameterEnabled
   onConfigChange: <K extends keyof PlaygroundConfig>(
@@ -53,6 +54,7 @@ export function PlaygroundInputTools({
   config,
   disabled,
   hasMessages = false,
+  keySelector,
   modelValue,
   parameterEnabled,
   onConfigChange,
@@ -83,6 +85,7 @@ export function PlaygroundInputTools({
   return (
     <>
       <PromptInputTools className='bg-background/70 border-border/60 rounded-lg border p-1 shadow-xs'>
+        {keySelector}
         <PlaygroundParameterSettings
           config={config}
           disabled={disabled}

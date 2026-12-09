@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { SSE } from 'sse.js'
 
 import { getCommonHeaders } from '@/lib/api'
+import { STUDIO_KEY_HEADER } from '@/features/studio-key/constants'
 
 import { API_ENDPOINTS, ERROR_MESSAGES } from '../constants'
 import {
@@ -35,6 +36,7 @@ export function useStreamRequest() {
   const sendStreamRequest = useCallback(
     (
       payload: ChatCompletionRequest,
+      tokenId: number,
       onUpdate: (type: StreamUpdateType, chunk: string) => void,
       onComplete: () => void,
       onError: (error: string, errorCode?: string) => void
@@ -42,7 +44,10 @@ export function useStreamRequest() {
       sseSourceRef.current?.close()
 
       const source = new SSE(API_ENDPOINTS.CHAT_COMPLETIONS, {
-        headers: getCommonHeaders(),
+        headers: {
+          ...getCommonHeaders(),
+          [STUDIO_KEY_HEADER]: String(tokenId),
+        },
         method: 'POST',
         payload: JSON.stringify(payload),
         withCredentials: true,

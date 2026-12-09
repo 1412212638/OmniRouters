@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { STUDIO_KEY_HEADER } from '@/features/studio-key/constants'
 
 import { API_ENDPOINTS } from './constants'
 import type {
@@ -13,10 +14,12 @@ import type {
  */
 export async function sendChatCompletion(
   payload: ChatCompletionRequest,
+  tokenId: number,
   signal?: AbortSignal
 ): Promise<ChatCompletionResponse> {
   const res = await api.post(API_ENDPOINTS.CHAT_COMPLETIONS, payload, {
     signal,
+    headers: { [STUDIO_KEY_HEADER]: String(tokenId) },
     skipErrorHandler: true,
   } as Record<string, unknown>)
   return res.data
@@ -28,7 +31,6 @@ export async function sendChatCompletion(
 export async function getUserModels(group: string): Promise<ModelOption[]> {
   const res = await api.get(API_ENDPOINTS.USER_MODELS, {
     params: { endpoint_type: 'openai', group },
-    skipOrganizationWorkspace: true,
   })
   const { data } = res
 
@@ -46,9 +48,7 @@ export async function getUserModels(group: string): Promise<ModelOption[]> {
  * Get user groups
  */
 export async function getUserGroups(): Promise<GroupOption[]> {
-  const res = await api.get(API_ENDPOINTS.USER_GROUPS, {
-    skipOrganizationWorkspace: true,
-  })
+  const res = await api.get(API_ENDPOINTS.USER_GROUPS)
   const { data } = res
 
   if (!data.success || !data.data) {

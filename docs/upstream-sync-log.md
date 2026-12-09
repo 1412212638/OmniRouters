@@ -1,5 +1,22 @@
 # Upstream Sync Log
 
+## 2026-12-10 - Publish the Studio key and model restriction changes
+
+- Consolidates the December 9–10 Studio authentication, key picker, shared dropdown, organization styling, and API key model preview and restriction entries in the source commit titled "Require existing Studio keys and show group-scoped model choices", for push to origin/main.
+- Rechecked the default frontend typecheck and all three key drawer tests before publication. The local environment lacks Go, so the backend tests were not run locally.
+
+## 2026-12-10 - Scope API key model restrictions to routing groups
+
+- The default frontend key drawer queries the existing workspace-aware model endpoint for the selected group. Auto combines distinct model names from its permitted global candidates or the key's custom candidates. Existing selections survive group changes so switching groups cannot silently clear a model allowlist. The multiplier table keeps opaque column headings visible during internal scrolling.
+- Updated the local mock and drawer integration coverage. Three drawer tests passed, including model choices for ordinary, inherited Auto and custom Auto groups. Frontend typecheck, scoped lint and formatting passed. Confirmed the table headings stayed visible after scrolling through the local demo rows. Production routing was not exercised. Local changes are uncommitted and unpushed.
+
+## 2026-12-09 - Bill Studio requests through a selected API key
+
+- Local feature based on the operator's decision. The chat and image studios list active, usable keys from the selected personal or organization workspace, store only the selected key ID in browser state, and send that ID on Studio relay requests. No available key links to key management. API-key list failures have a retry state. Fixed-group keys synchronize the Studio group selection and limit the visible group choices.
+- Added server-side ownership/workspace lookup, key validity checks, quota and subscription context, IP allow-list enforcement, and request group validation before channel distribution. The reference-image source route retains login authentication without model distribution. Organization model and group discovery follows the selected workspace.
+- The operator refined the composer interaction. The API key picker is now the first icon in the lower-left tool strip, with no separate row or management link. Chat and image composers use the same disabled key icon when no usable key exists, and image prompt entry is also disabled in that state. The local mock API keeps editable personal and organization demo keys in memory and supports status changes, edits, creation and deletion, with workspace scoping. Restarting the mock API restores its initial demo fixtures.
+- Verified status disable/re-enable and delete persistence against the local mock API, plus workspace list count. Browser preview confirmed the composer layout and successful disable toast/status update. Frontend typecheck, scoped lint, `node --check mock/server.mjs` and `git diff --check` passed. Go tests and gofmt could not run because this environment has no Go toolchain. Live billing remains unverified. Changes remain uncommitted and unpushed.
+
 ## 2026-12-09 - Retire the UI redesign drafts
 
 - At the user's request, removed the P0 brief and rollout plan added in `4ded5de6d` and updated the project memory. Deleted the local design-system draft, prototype worktree and branch, and stopped the loopback prototype server.
@@ -6594,3 +6611,36 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 
 - Payer order history and personal usage logs expose the payer's own organization orders and top-up events. The administrative funding detail reads settled organizational top-up transactions alongside personal entries, paginates the combined result and matches paid amounts by order, payer and wallet. The default frontend identifies the credited wallet. Personal balance, cumulative funding, invoice eligibility, callback settlement and organization usage visibility retain their accounting scopes.
 - Verified five provider callback regressions, order history isolation/search/pagination, organization usage isolation, targeted funding controller tests, default frontend typecheck, changed-file lint and production build. Tested three rendered views plus repeated completion against a separate local SQLite preview. The full controller test package has unrelated missing test symbols and wallet-wide lint reports existing diagnostics in other files. MySQL, PostgreSQL and production were not exercised. Included in the source commit named "Improve organization management and configure sign-in media" for push to origin/main.
+
+## 2026-12-09 - Preview API-key selection in Studio
+
+- Local preview support for the Studio API-key selector. The mock API now returns demo personal or organization keys according to workspace scope and provides the groups/models needed to render the chat Studio. The selected-key control displays the key name instead of its internal ID.
+- Source files: `web/default/mock/server.mjs` and `web/default/src/features/studio-key/studio-key-selector.tsx`.
+- Validation: default frontend typecheck and `git diff --check` passed. Opened the signed-in chat Studio in the local mock preview and confirmed the demo key is selectable and the composer becomes enabled. Mock API and frontend development servers are running locally. Real backend/API-key integration was not exercised in this preview.
+- Local source only. No commit or push.
+
+## 2026-12-09 - Place Studio key selection with request controls
+
+- Moved the API-key picker from the page header into the prompt composer controls for chat and image Studio. The selected key is now a compact control beside model/group selection, with a separate key-management shortcut. Loading, failure/retry, and no-key guidance remain available in the same composer area.
+- Source files: `web/default/src/features/studio-key/studio-key-selector.tsx`, `web/default/src/features/playground/components/input/playground-input.tsx`, `web/default/src/features/playground/components/input/playground-input-controls.tsx`, `web/default/src/features/playground/index.tsx`, and `web/default/src/features/image-playground/index.tsx`.
+- Validation: default frontend typecheck and `git diff --check` passed. Verified the updated chat composer in the local browser and inspected the image composer layout. The chat Studio remains open at localhost for user review.
+- Local source only. No commit or push.
+
+## 2026-12-09 - Match the Studio key picker to existing popovers
+
+- Replaced the native-looking key select menu with the shared Base UI popover used by Studio parameter controls. The menu opens above the lower-left key icon when space requires it, uses a compact header and clear key rows, and marks the selected key with a check. The separate management shortcut remains removed.
+- Source file: `web/default/src/features/studio-key/studio-key-selector.tsx`.
+- Validation: default frontend typecheck, scoped Oxlint and `git diff --check` passed. Opened the picker in local image Studio and visually confirmed its size, placement and key selection state. Local mock API and preview remain running. No commit or push.
+
+## 2026-12-09 - Use consistent dropdowns and neutral organization surfaces
+
+- Local UI refinement from user feedback. Reimplemented the shared `NativeSelect` wrapper with existing Base UI Select primitives so organization, ticket, audit, profile, payment-settings, and WeChat menu controls use the same keyboard-accessible popup and selection styling. Preserved controlled values, change callbacks, disabled options, labels and form names. Converted the remaining raw WeChat menu `<select>` to the shared wrapper.
+- Removed decorative teal gradients and icon fills from organization workspace and administrator directory headers/cards. Tabs, balance cards, metric icons and pricing labels now use neutral theme colors. Semantic status colors remain.
+- Source files: `web/default/src/components/ui/native-select.tsx`, `web/default/src/features/system-settings/auth/wechat-official-menu-editor.tsx`, and organization UI components.
+- Validation: default frontend typecheck, production build, changed-file Oxlint and `git diff --check` passed. The full lint script reports existing diagnostics in unrelated files. Verified the shared dropdown opens with selectable rows in the local mock browser. No commit or push.
+
+## 2026-12-10 - Restore model multiplier previews when editing a demo key
+
+- Local preview fix in `web/default/mock/server.mjs`. Added authenticated reads for key details scoped to the active workspace and for Auto routing groups. Detail views use the masked key representation and retain saved form fields.
+- The default key drawer shows searchable available models with group, model and effective multipliers. Its solid scrolling table header and removal of the price column affect display only. Production key management and billing logic are unchanged.
+- Verified Node syntax, successful detail, Auto group and pricing responses through the local frontend proxy, and the edit drawer for Studio · Default showing 30 models. Local mock data only. Uncommitted and unpushed.

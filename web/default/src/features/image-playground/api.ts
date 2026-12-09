@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { STUDIO_KEY_HEADER } from '@/features/studio-key/constants'
 
 export const IMAGE_PLAYGROUND_ENDPOINTS = {
   GENERATIONS: '/pg/images/generations',
@@ -114,11 +115,13 @@ export type ImageGroupOption = {
 
 export async function generateImages(
   payload: ImageGenerationRequest,
+  tokenId: number,
   signal?: AbortSignal,
   endpoint = IMAGE_PLAYGROUND_ENDPOINTS.GENERATIONS
 ): Promise<ImageGenerationResponse> {
   const response = await api.post(endpoint, payload, {
     signal,
+    headers: { [STUDIO_KEY_HEADER]: String(tokenId) },
     skipErrorHandler: true,
   } as Record<string, unknown>)
   return response.data
@@ -126,6 +129,7 @@ export async function generateImages(
 
 export async function editImage(
   payload: ImageEditRequest,
+  tokenId: number,
   signal?: AbortSignal,
   endpoint = IMAGE_PLAYGROUND_ENDPOINTS.EDITS
 ): Promise<ImageGenerationResponse> {
@@ -162,6 +166,7 @@ export async function editImage(
 
   const response = await api.post(endpoint, formData, {
     signal,
+    headers: { [STUDIO_KEY_HEADER]: String(tokenId) },
     skipErrorHandler: true,
   } as Record<string, unknown>)
   return response.data
@@ -169,6 +174,7 @@ export async function editImage(
 
 export async function editGeminiImage(
   payload: ImageEditRequest,
+  tokenId: number,
   signal?: AbortSignal,
   endpoint = IMAGE_PLAYGROUND_ENDPOINTS.EDITS
 ): Promise<ImageGenerationResponse> {
@@ -186,6 +192,7 @@ export async function editGeminiImage(
   })
   const response = await api.post(endpoint, { ...payload, image: imageData }, {
     signal,
+    headers: { [STUDIO_KEY_HEADER]: String(tokenId) },
     skipErrorHandler: true,
   } as Record<string, unknown>)
   return response.data

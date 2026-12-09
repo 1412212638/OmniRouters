@@ -70,6 +70,7 @@ import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
 } from './api-key-group-combobox'
+import { ApiKeyModelPricingPreview } from './api-key-model-pricing-preview'
 import { useApiKeys } from './api-keys-provider'
 import { AutoGroupOrderEditor } from './auto-group-order-editor'
 
@@ -97,14 +98,6 @@ export function ApiKeysMutateDrawer({
     null
   )
   const defaultUseAutoGroup = status?.default_use_auto_group === true
-
-  // Fetch models
-  const { data: modelsData } = useQuery({
-    queryKey: ['user-models', userId, organizationId],
-    queryFn: () => getUserModels(),
-    enabled: open,
-    staleTime: 0,
-  })
 
   // Fetch groups
   const {
@@ -140,7 +133,6 @@ export function ApiKeysMutateDrawer({
     staleTime: 0,
   })
 
-  const models = modelsData?.data || []
   const groups = useMemo<ApiKeyGroupOption[]>(
     () =>
       Object.entries(groupsData?.data || {}).map(([key, info]) => ({
@@ -344,7 +336,50 @@ export function ApiKeysMutateDrawer({
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
+  const selectedAutoGroups = form.watch('auto_groups')
   const unlimitedQuota = form.watch('unlimited_quota')
+  const pricingPreviewGroups = useMemo(() => {
+    if (selectedGroup === 'auto') {
+      return autoGroupsMode === 'custom'
+        ? (selectedAutoGroups || []).filter((group) =>
+            availableAutoGroupNames.includes(group)
+          )
+        : globalAutoGroups
+    }
+    return selectedGroup ? [selectedGroup] : []
+  }, [
+    selectedGroup,
+    autoGroupsMode,
+    selectedAutoGroups,
+    availableAutoGroupNames,
+    globalAutoGroups,
+  ])
+  const { data: modelLimitModelNames = [] } = useQuery({
+    queryKey: [
+      'api-key-model-limit-options',
+      userId,
+      organizationId,
+      pricingPreviewGroups,
+    ],
+    queryFn: async () => {
+      const results = await Promise.all(
+        pricingPreviewGroups.map((group) => getUserModels({ group }))
+      )
+      return [...new Set(results.flatMap((result) => result.data ?? []))].sort(
+        (left, right) => left.localeCompare(right)
+      )
+    },
+    enabled: open && pricingPreviewGroups.length > 0,
+    staleTime: 0,
+  })
+  const modelLimitOptions = useMemo(
+    () =>
+      modelLimitModelNames.map((model) => ({
+        label: model,
+        value: model,
+      })),
+    [modelLimitModelNames]
+  )
 
   return (
     <Sheet
@@ -428,6 +463,12 @@ export function ApiKeysMutateDrawer({
                     <FormMessage />
                   </FormItem>
                 )}
+              />
+
+              <ApiKeyModelPricingPreview
+                open={open}
+                group={selectedGroup ?? ''}
+                groups={pricingPreviewGroups}
               />
 
               {selectedGroup === 'auto' && (
@@ -714,10 +755,7 @@ export function ApiKeysMutateDrawer({
                           <FormLabel>{t('Model Limits')}</FormLabel>
                           <FormControl>
                             <MultiSelect
-                              options={models.map((m) => ({
-                                label: m,
-                                value: m,
-                              }))}
+                              options={modelLimitOptions}
                               selected={field.value}
                               onChange={field.onChange}
                               placeholder={t(
@@ -726,7 +764,9 @@ export function ApiKeysMutateDrawer({
                             />
                           </FormControl>
                           <FormDescription>
-                            {t('Limit which models can be used with this key')}
+                            {t(
+                              'Only models available to the selected group are listed. For Auto, this includes models available in any selected routing group.'
+                            )}
                           </FormDescription>
                           <FormMessage />
                         </FormItem>

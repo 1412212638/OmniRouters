@@ -14,6 +14,7 @@ const domGlobals = [
   'HTMLFormElement',
   'SVGElement',
   'Node',
+  'NodeFilter',
   'Element',
   'Event',
   'KeyboardEvent',
@@ -56,7 +57,10 @@ const reactTestGlobals = globalThis as typeof globalThis & {
 }
 reactTestGlobals.IS_REACT_ACT_ENVIRONMENT = true
 
-type ApiMethod = (url: string, data?: unknown) => Promise<{ data: unknown }>
+type ApiMethod = (
+  url: string,
+  config?: { params?: Record<string, string> }
+) => Promise<{ data: unknown }>
 type MockableApi = {
   get: ApiMethod
   post: ApiMethod
@@ -73,12 +77,42 @@ const originalPost = apiClient.post
 let renderedDrawer: RenderedDrawer | null = null
 
 function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
-  apiClient.get = async (url) => {
+  apiClient.get = async (url, config) => {
     switch (url) {
       case '/api/status':
         return { data: { data: { default_use_auto_group: true } } }
       case '/api/user/models':
-        return { data: { success: true, data: [] } }
+        return {
+          data: {
+            success: true,
+            data:
+              config?.params?.group === 'vip'
+                ? ['vip-model', 'shared-model']
+                : ['default-model', 'shared-model'],
+          },
+        }
+      case '/api/pricing':
+        return {
+          data: {
+            success: true,
+            data: [
+              {
+                id: 1,
+                model_name: 'default-model',
+                enable_groups: ['default'],
+              },
+              { id: 2, model_name: 'vip-model', enable_groups: ['vip'] },
+              { id: 3, model_name: 'shared-model', enable_groups: ['all'] },
+              {
+                id: 4,
+                model_name: 'research-model',
+                enable_groups: ['research'],
+              },
+            ],
+            vendors: [],
+            group_ratio: {},
+          },
+        }
       case '/api/user/self/groups':
         return {
           data: {
@@ -124,7 +158,15 @@ async function waitForCondition(
     })
     const timeoutId = setTimeout(() => {
       observer.disconnect()
-      reject(new Error(`${failureMessage}: ${document.body.textContent}`))
+      if (condition()) {
+        resolve()
+        return
+      }
+      reject(
+        new Error(
+          `${failureMessage}; busy=${document.querySelector('[aria-busy]')?.getAttribute('aria-busy')}; disabled=${findButton('Save changes', false)?.disabled}; ${document.body.textContent}`
+        )
+      )
     }, 1500)
 
     observer.observe(document, {
@@ -150,12 +192,7 @@ async function renderCreateDrawer(): Promise<void> {
     { updatedAt: freshAt }
   )
   queryClient.setQueryData(
-    ['user-models'],
-    { success: true, data: [] },
-    { updatedAt: freshAt }
-  )
-  queryClient.setQueryData(
-    ['user-groups'],
+    ['user-groups', undefined, null],
     {
       success: true,
       data: {
@@ -266,6 +303,49 @@ after(() => {
 })
 
 describe('API keys mutate drawer Auto group integration', () => {
+  test('filters model limit choices to the selected group and unions Auto groups', async () => {
+    const createdPayloads: Array<Record<string, unknown>> = []
+    installApiFixtures(createdPayloads)
+    await renderCreateDrawer()
+
+    await act(async () => findButton('Advanced Settings', true).click())
+    const input = document.querySelector<HTMLInputElement>(
+      'input[placeholder="Select models (empty for allow all)"]'
+    )
+    assert.ok(input)
+    async function press(key: string) {
+      await act(async () => {
+        input?.focus()
+        input?.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true })
+        )
+      })
+    }
+    async function readOptions() {
+      await press('ArrowDown')
+      const options = [
+        ...document.querySelectorAll('[data-slot="combobox-item"]'),
+      ].map((item) => item.textContent?.trim())
+      await press('Escape')
+      return options
+    }
+    assert.deepEqual(await readOptions(), [
+      'default-model',
+      'shared-model',
+      'vip-model',
+    ])
+    const autoOrderControl = getControlByLabel<HTMLElement>('Auto group order')
+    const addGroupTrigger = autoOrderControl.querySelector<HTMLButtonElement>(
+      'button[role="combobox"]'
+    )
+    assert.ok(addGroupTrigger)
+    await selectComboboxOption(addGroupTrigger, 'Priority access')
+    assert.deepEqual(await readOptions(), ['shared-model', 'vip-model'])
+    const groupTrigger = getControlByLabel<HTMLButtonElement>('Group')
+    await selectComboboxOption(groupTrigger, 'Standard access')
+    assert.deepEqual(await readOptions(), ['default-model', 'shared-model'])
+  })
+
   test('inherits the root Auto order and sends an empty override for every batch-created key', async () => {
     const createdPayloads: Array<Record<string, unknown>> = []
     installApiFixtures(createdPayloads)

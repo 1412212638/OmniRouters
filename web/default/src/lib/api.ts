@@ -356,6 +356,7 @@ export async function getSelf() {
 }
 
 interface GetUserModelsOptions {
+  group?: string
   endpointType?: string
 }
 
@@ -368,9 +369,15 @@ export async function getUserModels(
   data?: string[]
 }> {
   const res = await api.get('/api/user/models', {
-    params: options.endpointType
-      ? { endpoint_type: options.endpointType }
-      : undefined,
+    params:
+      options.group || options.endpointType
+        ? {
+            ...(options.group ? { group: options.group } : {}),
+            ...(options.endpointType
+              ? { endpoint_type: options.endpointType }
+              : {}),
+          }
+        : undefined,
   })
   return res.data
 }

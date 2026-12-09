@@ -24,6 +24,7 @@ import { useStreamRequest } from './use-stream-request'
 interface UseChatHandlerOptions {
   config: PlaygroundConfig
   parameterEnabled: ParameterEnabled
+  tokenId: number | null
   onMessageUpdate: (updater: (prev: Message[]) => Message[]) => void
 }
 
@@ -52,6 +53,7 @@ function mergePendingStreamChunk(
 export function useChatHandler({
   config,
   parameterEnabled,
+  tokenId,
   onMessageUpdate,
 }: UseChatHandlerOptions) {
   const { t } = useTranslation()
@@ -203,6 +205,7 @@ export function useChatHandler({
       )
       sendStreamRequest(
         payload,
+        tokenId ?? 0,
         handleStreamUpdate,
         handleStreamComplete,
         handleStreamError
@@ -211,6 +214,7 @@ export function useChatHandler({
     [
       config,
       parameterEnabled,
+      tokenId,
       sendStreamRequest,
       handleStreamUpdate,
       handleStreamComplete,
@@ -236,6 +240,7 @@ export function useChatHandler({
         setIsRequesting(true)
         const response = await sendChatCompletion(
           payload,
+          tokenId ?? 0,
           abortController.signal
         )
         if (abortController.signal.aborted) return
@@ -267,19 +272,23 @@ export function useChatHandler({
         }
       }
     },
-    [config, parameterEnabled, onMessageUpdate, handleStreamError]
+    [config, parameterEnabled, tokenId, onMessageUpdate, handleStreamError]
   )
 
   // Send chat request (stream or non-stream based on config)
   const sendChat = useCallback(
     (messages: Message[]) => {
+      if (!tokenId) {
+        toast.error(t('Select an API key to use Studio'))
+        return
+      }
       if (config.stream) {
         sendStreamingChat(messages)
       } else {
         sendNonStreamingChat(messages)
       }
     },
-    [config.stream, sendStreamingChat, sendNonStreamingChat]
+    [config.stream, tokenId, sendStreamingChat, sendNonStreamingChat, t]
   )
 
   // Stop generation
