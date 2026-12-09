@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-10 - Fix the Studio controller build
+
+- The GHCR build for `f81688cc7` stopped at Go compilation because the Studio handler retained an unused relay-info variable. Removed the redundant initialization with a nil request and its import. The shared Relay handler initializes relay info from the validated chat or image request. Key authentication, group checks, and billing still use the existing route and middleware.
+- Checked both Studio relay formats against the shared handler and ran the staged diff check. The local machine has no Go toolchain. Source commit "Fix Studio relay controller compilation" for push to origin/main and validation by the GHCR workflow.
+
 ## 2026-12-10 - Publish the Studio key and model restriction changes
 
 - Consolidates the December 9–10 Studio authentication, key picker, shared dropdown, organization styling, and API key model preview and restriction entries in the source commit titled "Require existing Studio keys and show group-scoped model choices", for push to origin/main.

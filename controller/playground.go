@@ -2,7 +2,6 @@ package controller
 
 import (
 	"github.com/QuantumNous/new-api/model"
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/types"
 
@@ -24,11 +23,6 @@ func Playground(c *gin.Context) {
 	imageRelayMode := relayconstant.Path2RelayMode(c.Request.URL.Path)
 	if imageRelayMode == relayconstant.RelayModeImagesGenerations || imageRelayMode == relayconstant.RelayModeImagesEdits {
 		relayFormat = types.RelayFormatOpenAIImage
-	}
-	relayInfo, err := relaycommon.GenRelayInfo(c, relayFormat, nil, nil)
-	if err != nil {
-		newAPIError = types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
-		return
 	}
 
 	userId := c.GetInt("id")
