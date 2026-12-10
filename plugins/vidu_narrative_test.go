@@ -338,7 +338,7 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		preconsumeFacts := viduTestObject(t, built["usageFacts"])
 		assert.Equal(t, float64(12), preconsumeFacts["billable_seconds"])
 		assert.Equal(t, float64(480), preconsumeFacts["credits"])
-		assert.NotContains(t, preconsumeFacts, "compose_count")
+		assert.NotContains(t, preconsumeFacts, "compose_recorded")
 
 		request["duration"] = float64(1)
 		_, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", ctx)
@@ -362,7 +362,7 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		require.NoError(t, err)
 		facts := viduTestObject(t, completed)
 		assert.Equal(t, float64(10), facts["video_seconds"])
-		assert.Equal(t, float64(1), facts["compose_count"])
+		assert.Equal(t, true, facts["compose_recorded"])
 		assert.InDelta(t, 7.25, facts["billable_seconds"], 1e-9)
 		assert.Equal(t, float64(290), facts["credits"])
 		assert.Equal(t, true, facts["credits_actual"])

@@ -281,9 +281,13 @@ Sources: [dashboard session handling](../../controller/auth_session.go), [scoped
 
 2026-12-11 在本地网关通过同一段 15 秒 MP3 对 MV 1.0 与 MV 2.0 各完成一次真实上游任务。实测 MV 1.0 540p 标准关闭对口型返回 114 credits，MV 2.0 720p 演绎返回 399 credits；两者都折算为 19 计价秒，网关代理取片均为 `200 video/mp4`。用户侧任务查询不暴露 credits；管理员账单审计在 `admin_info.vidu_usage_facts` 保留实际用量。`docs/vidu-model-parameters.md` 增加了脱敏响应示例、两种视频 API 的状态映射、错误结构、代理取片说明和实测结算记录。之后有新的真实任务响应时，按日期补记字段和状态，签名 URL 与凭据不得写入文档。来源：[参数文档](../../docs/vidu-model-parameters.md)、[公开任务投影](../../relay/public_video_task.go)、[任务响应 DTO](../../dto/task.go)、[视频任务转换](../../relay/channel/task/jsplugin/adaptor.go)及[插件状态转换](../../plugins/tasks/vidu/plugin.js)。本次实测结果限于这两条成功任务，其他模型和失败任务的上游计费仍需独立核验。
 
+2026-12-11 按用户要求将交付客户的 [Vidu 参数文档](../../docs/vidu-model-parameters.md)统一为 `/v1/videos` JSON 工作流，仅描述 OmniRouters 暴露的创建、轮询和代理取片接口。八个模型分别列出参数、限制和请求示例，另附统一响应结构、状态说明和错误示例。文档内容对照当前 `/v1/videos` 插件适配、任务响应 DTO 与公开视频错误过滤逻辑核验。没有在客户文档中列出其他创建接口、请求格式、上游接口或内部计费实现。短剧空素材被上游拒绝以及短剧代理样本 403 等实测限制如实记录。
+
 ## Vidu 通用成片实际积分结算
 
 2026-12-11 的一条真实 `agent-general-film-1.0` 任务以 10 秒、1080p 默认值成功完成。上游任务记录回报 `credits: 290`，视频片段合计 10 秒并带有一条成功合成记录。实际调用只创建并轮询一键生成任务，没有调用编辑或独立重新合成接口。旧实现按 40 credits/秒加 1 credit 合成费计算为 401，并已将该条测试任务按 ¥20.05 结算。修正后预扣估算只按请求时长 × 40 credits/秒计算，不再加入 1 credit 合成费；成功任务仍优先按有效上游 `credits` 结算，折为 `credits / 40` 个兼容计价秒。缺少或无效积分时保留预扣并标记待核账，明确返回零时按零结算。网关时长下限同步从 1 秒调整为上游实际要求的 10 秒，实测代理 HEAD 为 `200 video/mp4`。原任务按实收 401 与实报 290 相差 111 credits，其中 1 credit 是不适用的独立合成费假设，另 110 credits 的差异仍无法由单条样本解释。历史扣费未调整，是否返还需另行处理。来源：[参数文档与实测记录](../../docs/vidu-model-parameters.md#实际请求与返回记录)、[Vidu 插件](../../plugins/tasks/vidu/plugin.js)、[回归用例](../../plugins/vidu_narrative_test.go)。该结果仅代表一条 10 秒任务，其他档位的 credits 规则仍待真实样本核对。
+
+2026-12-11 GHCR 工作流的插件元数据预检发现，usageSchema 的 `pricingDisplay: "audit"` 只接受布尔值，而通用成片把数值型 `compose_count` 标记为 audit，导致插件注册失败。审计事实调整为布尔字段 `compose_recorded`，表示上游是否回报成功合成记录，不参与计费。来源：[字段校验](../../pkg/jsplugin/registry.go)、[Vidu 插件](../../plugins/tasks/vidu/plugin.js)及[回归用例](../../plugins/vidu_narrative_test.go)。
 
 ## Vidu 其余五个模型真实调用
 

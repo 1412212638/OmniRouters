@@ -141,7 +141,7 @@ export const meta = {
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 180, description: { en: "Estimated billable video duration", zh: "预估计费视频时长" } },
         video_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
-        compose_count: { type: "number", unit: "count", max: 1, pricingDisplay: "audit", unitLabel: { en: "task", zh: "次" }, description: { en: "Successful composition records returned by the provider", zh: "上游回报的成功合成记录数，仅供审计" } },
+        compose_recorded: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether the provider returned a successful composition record", zh: "上游是否回报成功合成记录，仅供审计" } },
         credits: { type: "number", unit: "credit", max: 7200, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
       },
@@ -1039,7 +1039,7 @@ function completedVideoUsage(ctx, taskResult, body, model) {
     if (generatedSeconds !== null && generatedSeconds > MAX_ONE_CLICK_VIDEO_SECONDS) return null;
     const usage = { billable_seconds: credits / GENERAL_FILM_CREDITS_PER_SECOND, credits: credits, credits_actual: true };
     if (generatedSeconds !== null) usage.video_seconds = generatedSeconds;
-    if (composeCount > 0) usage.compose_count = composeCount;
+    if (composeCount > 0) usage.compose_recorded = true;
     return usage;
   }
   const root = body.data && typeof body.data === "object" ? body.data : body;

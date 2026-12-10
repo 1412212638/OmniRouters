@@ -2,6 +2,8 @@
 
 ## 2026-12-11
 
+- 修复 Vidu 插件元数据预检失败，将通用成片数值型合成计数审计字段改为布尔型 `compose_recorded`，并调整完成用量及回归断言。根因是 usageSchema 的 audit 展示仅支持布尔字段。见[维护决策](decisions/maintenance.md#vidu-通用成片实际积分结算)。
+- 将 Vidu 客户参数文档统一整理为 `/v1/videos` JSON 接口，补充八个模型的字段表、限制、请求示例及通用创建/轮询/下载响应说明，并记录实测边界。见[参数说明](../docs/vidu-model-parameters.md)。
 - 根据真实调用链确认通用成片只提交并轮询一键生成任务，没有调用片段编辑或独立重新合成接口。预扣改为仅按请求时长 × 40 credits/秒，不再加 1 credit 合成费；记录的合成任务仍仅作审计。实测回包 290 credits 与 40/秒估算间仍有 110 credits 差异，需更多上游样本核验。见[维护决策](decisions/maintenance.md#vidu-通用成片实际积分结算)及[参数文档](../docs/vidu-model-parameters.md#实际请求与返回记录)。
 - 用最低预估费用实测其余五个 Vidu 模型，并在过程中按官方文档修正短剧创建和查询的 Bearer 鉴权。记录实测积分、状态与媒体代理结果；短剧代理 403 和解说剧单字样本预扣偏低的事实留作后续核查。见[维护决策](decisions/maintenance.md#vidu-其余五个模型真实调用)及[参数文档](../docs/vidu-model-parameters.md#其他-vidu-模型真实调用记录)。
 - 扩充 Vidu 参数文档，补充视频创建与轮询响应体、两套视频 API 的状态映射、失败结构、代理取片方式及 MV 真实调用记录；后续实测响应按脱敏方式继续记录。见[维护决策](decisions/maintenance.md#vidu-实际响应文档记录)。
