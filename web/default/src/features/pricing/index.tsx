@@ -131,10 +131,7 @@ import {
   getSoraPricingDisplay,
   stripTrailingZeros,
 } from './lib/price'
-import {
-  shouldHideTaskModelProvider,
-  taskPriceLabel,
-} from './lib/task-price-display'
+import { taskPriceLabel } from './lib/task-price-display'
 import { formatToolPrice, getPricingToolPrices } from './lib/tool-price'
 import type {
   Modality,
@@ -1252,10 +1249,7 @@ function CatalogModelCard(props: {
 }) {
   const { t } = useTranslation()
   const { copyToClipboard } = useCopyToClipboard()
-  const hideProvider = shouldHideTaskModelProvider(props.model)
-  const modelIconKey = hideProvider
-    ? undefined
-    : props.model.icon || props.model.developer_icon || props.model.vendor_icon
+  const modelIconKey = props.model.icon || props.model.developer_icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 30) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
   const modelTitle = getDisplayedModelName(props.model, t)
@@ -1276,7 +1270,7 @@ function CatalogModelCard(props: {
   const hasDiscount =
     isFree || (discountRatio >= 0 && discountRatio < 1)
   let availableVendors = props.model.available_vendors || []
-  if (!hideProvider && availableVendors.length === 0) {
+  if (availableVendors.length === 0) {
     availableVendors = [
       {
         id: props.model.vendor_id || 0,
@@ -1285,7 +1279,6 @@ function CatalogModelCard(props: {
       },
     ]
   }
-  if (hideProvider) availableVendors = []
   const visibleVendors = availableVendors.slice(0, 4)
   const hiddenVendors = availableVendors.slice(4)
 
@@ -1573,13 +1566,11 @@ function CatalogModelCard(props: {
       <div className='mt-2.5 grid min-w-0 grid-cols-1 gap-4 pt-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(158px,50%)]'>
         <div className='min-w-0 space-y-2'>
           <div className='text-muted-foreground text-sm'>
-            {hideProvider
-              ? t('Video')
-              : t('Available from {{count}} providers', {
-                  count:
-                    props.model.available_vendors?.length ||
-                    (props.model.vendor_id ? 1 : 0),
-                })}
+            {t('Available from {{count}} providers', {
+              count:
+                props.model.available_vendors?.length ||
+                (props.model.vendor_id ? 1 : 0),
+            })}
           </div>
           <div className='flex min-w-0 items-center gap-1.5'>
             {visibleVendors.map((vendor) => (
@@ -1976,26 +1967,19 @@ function CatalogModelTableRow(props: {
   const isFree = isFreePricingModel(props.model, displayGroupRatio)
   const hasDiscount =
     isFree || (discountRatio >= 0 && discountRatio < 1)
-  const hideProvider = shouldHideTaskModelProvider(props.model)
-  const modelIconKey = hideProvider
-    ? undefined
-    : props.model.icon || props.model.developer_icon || props.model.vendor_icon
+  const modelIconKey = props.model.icon || props.model.developer_icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 24) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
   const modelTitle = getDisplayedModelName(props.model, t)
-  const vendors = !hideProvider && props.model.available_vendors?.length
+  const vendors = props.model.available_vendors?.length
     ? props.model.available_vendors
     : []
   const vendorNames = vendors.map((vendor) => vendor.name).filter(Boolean)
-  const providerName = hideProvider
-    ? t('Video')
-    : vendorNames[0] ||
-      props.model.vendor_name ||
-      props.model.developer_name ||
-      '-'
-  const providerCount = hideProvider
-    ? 0
-    : vendors.length || (props.model.vendor_id ? 1 : 0)
+  const providerName = vendorNames[0] ||
+    props.model.vendor_name ||
+    props.model.developer_name ||
+    '-'
+  const providerCount = vendors.length || (props.model.vendor_id ? 1 : 0)
 
   const renderPriceColumn = (column: CatalogTablePriceColumn) => {
     if (column.id === 'input') {

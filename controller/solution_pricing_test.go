@@ -10,10 +10,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPublicSolutionPricingKeepsEffectivePriceAndHidesProvider(t *testing.T) {
+func TestPublicSolutionPricingKeepsConfiguredVendorAndHidesPluginBrand(t *testing.T) {
 	const expr = `tier("usage", u("credits") * 0.07)`
+	vendors := []model.PricingVendor{{ID: 9, Name: "omnirouters", Icon: "omnirouters"}}
 	source := model.Pricing{
-		ModelName: "public-video", VendorID: 9, VendorName: "Vidu", Icon: "Vidu.Color",
+		ModelName:       "public-video",
+		VendorID:        9,
+		VendorName:      "omnirouters",
+		VendorIcon:      "omnirouters",
+		Icon:            "Vidu.Color",
+		AvailableVendors: vendors,
 		BillingUsageSchema:    map[string]jsplugin.UsageFieldSchema{"credits": {PricingDisplay: "per_video_second"}},
 		BillingPluginVariants: []model.PricingPluginVariant{{PluginKey: "vidu", PluginName: "Vidu", BillingExpr: expr}},
 	}
@@ -24,7 +30,9 @@ func TestPublicSolutionPricingKeepsEffectivePriceAndHidesProvider(t *testing.T) 
 	require.NotContains(t, strings.ToLower(string(data)), "vidu")
 	require.Equal(t, expr, public.BillingPluginVariants[0].BillingExpr)
 	require.Equal(t, "vidu", source.BillingPluginVariants[0].PluginKey)
-	vendors := []model.PricingVendor{{ID: 9, Name: "Vidu"}}
-	require.Empty(t, publicPricingVendors(vendors, []model.Pricing{public}))
-	require.Equal(t, vendors, publicPricingVendors(vendors, []model.Pricing{{VendorID: 9}}))
+	require.Equal(t, 9, public.VendorID)
+	require.Equal(t, "omnirouters", public.VendorName)
+	require.Equal(t, "omnirouters", public.VendorIcon)
+	require.Equal(t, vendors, public.AvailableVendors)
+	require.Equal(t, vendors, publicPricingVendors(vendors, []model.Pricing{public}))
 }

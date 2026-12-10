@@ -13,7 +13,6 @@ import {
 import { getTaskPricingDisplayTiers } from './task-matrix-display'
 import { getTaskPluginUsageSchema } from './task-plugin-usage'
 import {
-  shouldHideTaskModelProvider,
   taskPricingConditions,
   taskUsageUnitLabel,
 } from './task-price-display'
@@ -201,6 +200,4 @@ test('factory Vidu price tables contain only supported selling conditions', asyn
     if (model === 'agent-general-film-1.0') assert.deepEqual(tiers[0].unitPrices, { video_seconds: 2, compose_count: 0.05 })
     if (model === 'agent-drama-ad-1.0') assert.deepEqual(tiers.map(t => t.unitPrices.billable_seconds.toFixed(2)), ['1.70', '1.05', '4.25'])
   }
-  assert.equal(shouldHideTaskModelProvider({ model_name: 'agent-mv-1.0' }), true)
-  assert.equal(shouldHideTaskModelProvider({ model_name: 'gpt-4.1' }), false)
 })

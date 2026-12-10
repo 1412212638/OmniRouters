@@ -105,10 +105,6 @@ func hideSolutionProvider(item *model.Pricing) {
 	if item.BillingUsageSchema["credits"].PricingDisplay != "per_video_second" {
 		return
 	}
-	item.VendorID, item.DeveloperID = 0, 0
-	item.AvailableVendors = nil
-	item.OwnerBy, item.VendorName, item.VendorIcon = "", "", ""
-	item.DeveloperName, item.DeveloperIcon = "", ""
 	for _, field := range []*string{&item.Icon, &item.Description, &item.Tags} {
 		if strings.Contains(strings.ToLower(*field), "vidu") || strings.Contains(*field, "生数") {
 			*field = ""
