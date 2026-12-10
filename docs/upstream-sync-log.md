@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-11 - Complete the Vidu composition audit pricing example
+
+- Local build fix from GHCR workflow run #827. The general-film pricing example omitted `compose_recorded` from `facts`, so plugin registration rejected the example as missing a schema key. Added `compose_recorded: false` to the pre-consumption 15-second example. Completed tasks still record `true` when the upstream response contains a successful composition record.
+- Preserved the optional audit-only meaning of composition metadata and all billing facts and settlement behavior.
+- Validation: inspected the failing workflow output, confirmed the example now includes the required key, and passed `git diff --check`. Local Go validation could not run because the Go toolchain is unavailable. Source commit and push status will be recorded after the commit is created.
+
 ## 2026-12-10 - Configure task video prices per usage credit
 
 - Changed all eight task video model defaults to the single price expression `credits × 0.05`. The task pricing editor exposes one billable-credit price column for these model schemas. Catalog cards and details convert the configured credit price using the model's usage examples and show customer-facing video price per second. The provider name and raw credit usage are omitted from catalog price labels. Task logs retain audit facts for administrators and project an appropriate customer view.

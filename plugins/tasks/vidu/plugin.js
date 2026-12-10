@@ -146,7 +146,7 @@ export const meta = {
         credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
       },
       examples: [
-        { label: "15s", facts: { billable_seconds: 15, video_seconds: 15, credits: 600, credits_actual: false } },
+        { label: "15s", facts: { billable_seconds: 15, video_seconds: 15, compose_recorded: false, credits: 600, credits_actual: false } },
       ],
     },
     {
