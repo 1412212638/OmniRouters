@@ -6797,11 +6797,11 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 - Reworked `docs/vidu-model-parameters.md` as a customer-facing JSON guide for the single `/v1/videos` API family. Added a parameter table and request example for each of the eight Vidu models, common creation/polling/completion/failure responses, status definitions, and proxy download instructions. Removed alternate request APIs, formats, upstream endpoints, and internal billing implementation details from the customer guide.
 - Preserved the implementation-specific validation limits and disclosed that omitted narrative assets become an empty list even though an upstream short-play sample rejected empty assets. Clarified that `completed_at` currently reflects the gateway task update timestamp. Updated project memory to match the published documentation scope.
 - Validation: checked every documented parameter and response field against `plugins/tasks/vidu/plugin.js`, `relay/channel/task/jsplugin/adaptor.go`, `relay/public_video_task.go`, `relaykit/dto/openai_video.go`, and the task endpoint router. Confirmed no alternate client API paths or request formats remain in the guide. `git diff --check` passed. No provider request was made.
-- Result: local documentation and memory changes only, not committed or pushed.
+- Result: documentation and memory changes are included in commit `eb19d5c22`, pushed to `origin/main`.
 
 ## 2026-12-11 - Fix Vidu plugin metadata validation in GHCR build
 
 - GitHub Actions failed in `go run ./cmd/check-task-plugins` because `compose_count` was a numeric usage field declared with `pricingDisplay: "audit"`; the registry only permits boolean fields for this display mode. Replaced it with boolean audit fact `compose_recorded`, set only when a successful composition record is present, and updated the focused Vidu completion assertions.
 - Kept the provider's actual credits as the settlement source and retained composition records as non-billing audit context. The new customer guide does not expose this internal audit field. No provider task or pricing behavior was changed.
 - Validation: `node --check plugins/tasks/vidu/plugin.js`, an actual-plugin completion check for the boolean audit field and 290-credit settlement, and `git diff --check` passed. The task-plugin metadata command and focused Go test could not run because Go is unavailable in the local shell. GitHub Actions supplied the failing check and exact validation error.
-- Result: local changes only, not committed or pushed.
+- Result: source fix and customer documentation are included in commit `eb19d5c22`, pushed to `origin/main`.
