@@ -10,8 +10,13 @@ import {
   taskMatrixToTiers,
   tryParseTaskMatrixConfig,
 } from './task-expr'
+import { getTaskPricingDisplayTiers } from './task-matrix-display'
 import { getTaskPluginUsageSchema } from './task-plugin-usage'
-import { taskPricingConditions, taskUsageUnitLabel } from './task-price-display'
+import {
+  shouldHideTaskModelProvider,
+  taskPricingConditions,
+  taskUsageUnitLabel,
+} from './task-price-display'
 
 const plugin: Pick<TaskPluginOption, 'usageSchema' | 'usageProfiles'> = {
   usageSchema: {
@@ -182,24 +187,20 @@ test('factory Vidu price tables contain only supported selling conditions', asyn
       .href
   )
   const counts: Record<string, number> = {
-    'agent-mv-1.0': 5,
-    'agent-mv-2.0': 8,
-    'agent-explain-comic-1.0': 2,
-    'agent-short-play-1.0': 2,
-    'agent-video-replicate-1.0': 11,
-    'agent-general-film-1.0': 1,
-    'agent-ecommerce-ad-1.0': 1,
-    'agent-drama-ad-1.0': 3,
+    'agent-mv-1.0': 10, 'agent-mv-2.0': 8, 'agent-explain-comic-1.0': 2,
+    'agent-short-play-1.0': 2, 'agent-video-replicate-1.0': 3,
+    'agent-general-film-1.0': 1, 'agent-ecommerce-ad-1.0': 1, 'agent-drama-ad-1.0': 3,
   }
   for (const [model, count] of Object.entries(counts)) {
     const schema = getTaskPluginUsageSchema(meta, model)
     assert.ok(schema)
-    const { rows } = createDefaultTaskMatrixConfig(schema)
-    assert.equal(rows.length, count, model)
-    assert.ok(
-      rows.every(
-        ({ combination }) => !Object.hasOwn(combination, 'credits_actual')
-      )
-    )
+    const { examples } = meta.usageProfiles.find((p: { models: string[] }) => p.models.includes(model))
+    const tiers = getTaskPricingDisplayTiers('tier("usage", u("credits") * 0.05)', schema, examples)
+    assert.equal(tiers.length, count, model)
+    assert.ok(tiers.every((tier) => !Object.hasOwn(tier.unitPrices, 'credits')))
+    if (model === 'agent-general-film-1.0') assert.deepEqual(tiers[0].unitPrices, { video_seconds: 2, compose_count: 0.05 })
+    if (model === 'agent-drama-ad-1.0') assert.deepEqual(tiers.map(t => t.unitPrices.billable_seconds.toFixed(2)), ['1.70', '1.05', '4.25'])
   }
+  assert.equal(shouldHideTaskModelProvider({ model_name: 'agent-mv-1.0' }), true)
+  assert.equal(shouldHideTaskModelProvider({ model_name: 'gpt-4.1' }), false)
 })

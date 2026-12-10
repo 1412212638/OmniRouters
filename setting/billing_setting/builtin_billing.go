@@ -12,9 +12,15 @@ const deepSeekFlashExpr = deepSeekPeak + ` ? tier("peak", p * 0.3 + cr * 0.006 +
 // Built-in token prices use actual USD per million tokens. Keep new model
 // defaults here instead of splitting them across the legacy ratio tables.
 var builtinBillingExpr = map[string]string{
-	// Vidu ad reference sale prices use the site's 1:1 billing convention.
-	"agent-ecommerce-ad-1.0": `tier("1080p", u("billable_seconds") * 1.25)`,
-	"agent-drama-ad-1.0":     `u("ad_tier") == "720p_standard" ? tier("720p_standard", u("billable_seconds") * 1.0625) : u("ad_tier") == "720p_fast" ? tier("720p_fast", u("billable_seconds") * 0.65625) : tier("1080p_standard", u("billable_seconds") * 2.65625)`,
+	// Task-video defaults use one customer price per billable usage credit.
+	"agent-mv-1.0":              `tier("usage", u("credits") * 0.05)`,
+	"agent-mv-2.0":              `tier("usage", u("credits") * 0.05)`,
+	"agent-explain-comic-1.0":   `tier("usage", u("credits") * 0.05)`,
+	"agent-short-play-1.0":      `tier("usage", u("credits") * 0.05)`,
+	"agent-video-replicate-1.0": `tier("usage", u("credits") * 0.05)`,
+	"agent-general-film-1.0":    `tier("usage", u("credits") * 0.05)`,
+	"agent-ecommerce-ad-1.0":    `tier("usage", u("credits") * 0.05)`,
+	"agent-drama-ad-1.0":        `tier("usage", u("credits") * 0.05)`,
 	// https://developers.openai.com/api/docs/pricing (Standard, 2026-09-09).
 	// The Images API reports image output in output_tokens, normalized to c.
 	"gpt-image-2":            `tier("standard", p * 5 + cr * 1.25 + img * 8 + img_cr * 2 + c * 30)`,

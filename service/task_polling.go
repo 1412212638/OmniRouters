@@ -687,7 +687,7 @@ func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor
 			usageModel = task.Properties.OriginModelName
 		}
 		if pending, _ := taskResult.UsageFacts["reconciliation_pending"].(bool); pending &&
-			(usageModel == "agent-ecommerce-ad-1.0" || usageModel == "agent-drama-ad-1.0") {
+			hasViduCreditAudit(usageModel) {
 			logger.LogWarn(ctx, fmt.Sprintf("任务 %s 缺少有效结算用量，保留预扣额度，待核账", task.TaskID))
 			return true
 		}

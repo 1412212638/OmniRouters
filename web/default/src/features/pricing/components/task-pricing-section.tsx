@@ -62,10 +62,11 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
   const tiers = useMemo(() => {
     if (!schema || !expression) return []
     const { billingExpr } = splitBillingExprAndRequestRules(expression)
-    return getTaskPricingDisplayTiers(billingExpr, schema).filter((tier) => {
+    return getTaskPricingDisplayTiers(billingExpr, schema, props.model.billing_usage_examples).filter((tier) => {
       // Conditions describe a possible tier, but an unpriced tier should not
       // appear as a row full of dashes in the public pricing table.
       return (
+        (schema.credits?.pricingDisplay === 'per_video_second' && Object.keys(tier.unitPrices).length > 0) ||
         tier.constant > 0 ||
         Object.values(tier.unitPrices).some((price) => Number(price) > 0) ||
         Object.values(tier.freeQuantities || {}).some(
@@ -73,7 +74,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
         )
       )
     })
-  }, [expression, schema])
+  }, [expression, schema, props.model.billing_usage_examples])
   const numberFields = useMemo(() => {
     return Object.entries(schema || {}).filter(
       ([field, definition]) =>
@@ -81,6 +82,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
         definition.unit &&
         tiers.some(
           (tier) =>
+            (schema?.credits?.pricingDisplay === 'per_video_second' && Object.hasOwn(tier.unitPrices, field)) ||
             Number(tier.unitPrices[field]) > 0 ||
             Number(tier.freeQuantities?.[field]) > 0
         )
@@ -111,7 +113,9 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
         <Badge variant='secondary'>{t('Usage based')}</Badge>
       </div>
       <p className='text-muted-foreground text-xs leading-5'>
-        {combinedVideoSecondsField
+        {schema.credits?.pricingDisplay === 'per_video_second'
+          ? t('Video prices are estimates based on output duration. Final charges follow actual generation usage.')
+          : combinedVideoSecondsField
           ? t(
               'With a reference video, its duration and the generated video duration are billed together.'
             )
@@ -220,7 +224,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
                 }
                 return (
                   <span className={discountedPriceClassName}>
-                    {value > 0
+                    {value > 0 || (schema.credits?.pricingDisplay === 'per_video_second' && Object.hasOwn(tier.unitPrices, field))
                       ? `${formatTaskPrice(displayValue * ratio, props, definition.unit)} / ${priceUnit}`
                       : '-'}
                   </span>

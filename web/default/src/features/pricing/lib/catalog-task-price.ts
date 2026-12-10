@@ -190,9 +190,12 @@ export function getCatalogTaskPriceRows(
       outputUnit: secondUnit,
     }
   }
+  const composition = entries.find((entry) => entry.field === 'compose_count')
+  const compositionField = schema.compose_count
   return {
-    inputValue: '-',
-    inputUnit: '',
+    ...(composition && { inputLabel: taskPriceLabel(compositionField?.description, 'Composition', language) }),
+    inputValue: composition?.formatted ?? '-',
+    inputUnit: composition ? taskUsageUnitLabel(compositionField, language, countFallback) : '',
     outputValue: formatCardPriceRange(videoPrice.formatted),
     outputUnit: secondUnit,
   }

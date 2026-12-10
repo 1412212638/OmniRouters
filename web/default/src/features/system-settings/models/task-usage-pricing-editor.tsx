@@ -31,6 +31,7 @@ import type { BillingUsageSchema } from '@/features/pricing/types'
 import { isSeedAudioPricingSchema } from '@/features/pricing/lib/seed-audio-pricing'
 import {
   combineBillingExpr,
+  parseTaskTiersFromExpr,
   splitBillingExprAndRequestRules,
 } from '@/features/pricing/lib/billing-expr'
 import { SeedAudioPricingEditor } from './seed-audio-pricing-editor'
@@ -44,10 +45,43 @@ type TaskUsagePricingEditorProps = {
 }
 
 export function TaskUsagePricingEditor(props: TaskUsagePricingEditorProps) {
+  if (props.schema?.credits?.pricingDisplay === 'per_video_second') {
+    return <CreditPriceEditor {...props} schema={props.schema} />
+  }
   if (isSeedAudioPricingSchema(props.schema)) {
     return <SeedAudioPricingEditor {...props} schema={props.schema} />
   }
   return <TaskMatrixPricingEditor {...props} />
+}
+
+function CreditPriceEditor({
+  expression, inheritedExpression, schema, onExpressionChange,
+}: TaskUsagePricingEditorProps) {
+  const { t } = useTranslation()
+  const { billingExpr, requestRuleExpr } = splitBillingExprAndRequestRules(expression.trim() || inheritedExpression || '')
+  const [tier, ...otherTiers] = parseTaskTiersFromExpr(billingExpr, schema, true)
+  const isCreditPrice = tier && !otherTiers.length && !tier.conditions.length &&
+    !tier.conditionText && tier.constant === 0 && Object.keys(tier.unitPrices).length === 1 &&
+    Object.hasOwn(tier.unitPrices, 'credits')
+  const updatePrice = (value: number) =>
+    onExpressionChange(combineBillingExpr(`tier("usage", u("credits") * ${Math.max(0, value)})`, requestRuleExpr))
+  return (
+    <Field>
+      <FieldLabel>{t('Price per credit')}</FieldLabel>
+      <FieldDescription>{t('Set the price for each billable usage credit. The model catalog displays estimated video prices per second.')}</FieldDescription>
+      {billingExpr && !isCreditPrice ? (
+        <Button type='button' variant='outline' onClick={() => updatePrice(0.05)}>
+          {t('Switch to credit pricing')}
+        </Button>
+      ) : (
+        <DraftNumberInput type='text' inputMode='decimal' aria-label='credits base'
+          value={isCreditPrice ? tier.unitPrices.credits : ''} onValueChange={updatePrice} />
+      )}
+      {inheritedExpression !== undefined && expression && (
+        <Button type='button' variant='ghost' size='sm' onClick={() => onExpressionChange('')}>{t('Reset')}</Button>
+      )}
+    </Field>
+  )
 }
 
 function TaskMatrixPricingEditor({
@@ -169,17 +203,6 @@ function TaskMatrixPricingEditor({
           )}
         </AlertDescription>
       </Alert>
-      {schema.billable_seconds &&
-        schema.script_characters &&
-        schema.resolution && (
-          <Alert className='mt-3'>
-            <AlertDescription className='text-xs leading-5'>
-              {t(
-                'Vidu narrative models settle from actual credits, converted to billable seconds by resolution. Credit rates are 20/25 per second for explain comic at 720p/1080p, and 28/58 for short play. Enter your customer-facing currency price per second below.'
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
       {numberFields.some(([field, definition]) =>
         isTaskCharacterField(field, definition)
       ) && (

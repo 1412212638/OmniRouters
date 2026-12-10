@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { BillingUsageSchema } from '../types'
+import type { BillingUsageExample, BillingUsageSchema } from '../types'
 import {
   parseTaskTiersFromExpr,
   splitBillingExprAndRequestRules,
@@ -63,9 +63,31 @@ export function getTaskMatrixDisplayTiers(
  */
 export function getTaskPricingDisplayTiers(
   expression: string | null | undefined,
-  schema: BillingUsageSchema | null | undefined
+  schema: BillingUsageSchema | null | undefined,
+  examples?: BillingUsageExample[]
 ): ParsedTaskTier[] {
   const tiers = parseTaskTiersFromExpr(expression || '', schema, true)
+  const base = tiers.length === 1 ? tiers[0] : undefined
+  if (schema?.credits?.pricingDisplay === 'per_video_second' && examples?.length &&
+      base && base.constant === 0 && !base.conditions.length && !base.conditionText &&
+      Object.keys(base.unitPrices).length === 1 && base.unitPrices.credits !== undefined) {
+    const durationField = schema.video_seconds ? 'video_seconds' : schema.audio_seconds ? 'audio_seconds' : 'billable_seconds'
+    return examples.flatMap(({ label, facts }) => {
+      const seconds = Number(facts.billable_seconds ?? facts.audio_seconds)
+      const credits = Number(facts.credits)
+      if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(credits) || credits < 0) return []
+      // For composition jobs the legacy billable duration includes the composition's equivalent seconds.
+      const rate = credits / seconds
+      const unitPrices = { [durationField]: rate * base.unitPrices.credits }
+      if (facts.compose_count === 1 && typeof facts.video_seconds === 'number') {
+        unitPrices.compose_count = Math.max(0, credits - rate * facts.video_seconds) * base.unitPrices.credits
+      }
+      const conditions = Object.entries(facts)
+        .filter(([field]) => schema[field]?.enum || (field === 'lip_sync' && schema[field]?.type === 'boolean'))
+        .map(([field, value]) => ({ field, value: String(value) }))
+      return [{ ...base, label, conditions, unitPrices }]
+    })
+  }
   if (tiers.length === 0 && expression && schema) {
     const { billingExpr } = splitBillingExprAndRequestRules(expression)
     return readConditionalTaskPricing(billingExpr, schema) ?? []

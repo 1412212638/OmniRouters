@@ -67,7 +67,10 @@ import {
 } from '../lib/price'
 import { getSeedAudioMinuteRates } from '../lib/seed-audio-pricing'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
-import { getSimpleTaskTokenFields } from '../lib/task-price-display'
+import {
+  getSimpleTaskTokenFields,
+  shouldHideTaskModelProvider,
+} from '../lib/task-price-display'
 import { formatTierDisplayLabel } from '../lib/tier-display-label'
 import { formatToolPrice, getPricingToolPrices } from '../lib/tool-price'
 import type {
@@ -216,7 +219,8 @@ function ModelHeaderMeta(props: { model: PricingModel }) {
 function ModelHeader(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
-  const modelIconKey = model.icon || model.developer_icon || model.vendor_icon
+  const hideProvider = shouldHideTaskModelProvider(model)
+  const modelIconKey = hideProvider ? undefined : model.icon || model.developer_icon || model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 20) : null
   const description = model.description || model.vendor_description || null
   const isSpecialExpression =
@@ -248,7 +252,7 @@ function ModelHeader(props: { model: PricingModel }) {
         />
       </div>
       <div className='mt-1 flex flex-wrap items-center gap-1.5 text-xs'>
-        {(model.developer_name || model.vendor_name) && (
+        {!hideProvider && (model.developer_name || model.vendor_name) && (
           <span className='text-muted-foreground'>
             {model.developer_name || model.vendor_name}
           </span>

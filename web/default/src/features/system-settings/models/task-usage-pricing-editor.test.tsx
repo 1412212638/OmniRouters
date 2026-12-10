@@ -402,7 +402,7 @@ test('SeedAudio editor opens the saved minute expression and edits only the sele
   }
 })
 
-test('Vidu MV plugin table inherits, edits, reopens and resets five billable combinations', async () => {
+test('Vidu MV plugin table edits one customer price per usage credit', async () => {
   const { meta } = await import(
     new URL('../../../../../../plugins/tasks/vidu/plugin.js', import.meta.url)
       .href
@@ -410,8 +410,7 @@ test('Vidu MV plugin table inherits, edits, reopens and resets five billable com
   const { schema } = meta.usageProfiles.find((profile: { models: string[] }) =>
     profile.models.includes('agent-mv-1.0')
   )
-  const inherited =
-    'u("resolution") == "540p" ? tier("540", u("audio_seconds") * 0.1875) : u("resolution") == "720p" ? tier("720", u("audio_seconds") * 0.25) : tier("1080", u("audio_seconds") * 0.3125)'
+  const inherited = 'tier("usage", u("credits") * 0.05)'
   let saved = ''
   function Harness() {
     const [value, setValue] = useState(saved)
@@ -439,15 +438,15 @@ test('Vidu MV plugin table inherits, edits, reopens and resets five billable com
       )
     })
   const inputs = () =>
-    [...host.querySelectorAll<HTMLInputElement>('input[aria-label^="audio_seconds "]')]
+    [...host.querySelectorAll<HTMLInputElement>('input[aria-label^="credits "]')]
   try {
     await render('open')
     assert.deepEqual(
       inputs().map((el) => el.value),
-      ['0.1875', '0.25', '0.25', '0.3125', '0.3125']
+      ['0.05']
     )
     assert.equal(saved, '')
-    const input = inputs()[2]
+    const input = inputs()[0]
     const setter = Object.getOwnPropertyDescriptor(
       dom.HTMLInputElement.prototype,
       'value'
@@ -455,37 +454,37 @@ test('Vidu MV plugin table inherits, edits, reopens and resets five billable com
     assert.ok(setter)
     await act(async () => {
       input.focus()
-      setter.call(input, '0.375')
+      setter.call(input, '0.06')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => input.blur())
     await render('reopened')
     assert.deepEqual(
       inputs().map((el) => el.value),
-      ['0.1875', '0.25', '0.375', '0.3125', '0.3125']
+      ['0.06']
     )
     const { evaluateBillingExpression } =
       await import('@/features/pricing/lib/billing-expression/runtime')
-    for (const [resolution, lip_sync, expected] of [
-      ['540p', false, 11.25],
-      ['720p', false, 15],
-      ['720p', true, 22.5],
-      ['1080p', false, 18.75],
-      ['1080p', true, 18.75],
-    ] as const) {
-      const result = evaluateBillingExpression(saved, {
-        usage: { resolution, lip_sync, audio_seconds: 60 },
-      })
-      assert.ok(result.status === 'success')
-      assert.equal(result.cost, expected)
-    }
+    const result = evaluateBillingExpression(saved, { usage: { credits: 10 } })
+    assert.ok(result.status === 'success')
+    assert.equal(result.cost, 0.6)
     const reset = [...host.querySelectorAll('button')].find(
       (button) => button.textContent === 'Reset'
     )
     assert.ok(reset)
     await act(async () => reset.click())
     assert.equal(saved, '')
-    assert.equal(inputs()[2].value, '0.25')
+    assert.equal(inputs()[0].value, '0.05')
+    saved = 'tier("legacy", u("audio_seconds") * 0.25)'
+    await render('legacy')
+    assert.ok(saved.includes('audio_seconds'))
+    const switchPrice = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Switch to credit pricing'
+    )
+    assert.ok(switchPrice)
+    await act(async () => switchPrice.click())
+    assert.equal(inputs()[0].value, '0.05')
+    assert.equal(saved, inherited)
   } finally {
     await act(async () => root.unmount())
     host.remove()

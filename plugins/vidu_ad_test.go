@@ -18,12 +18,12 @@ func TestViduAdvertising(t *testing.T) {
 	require.NoError(t, err)
 	for _, tc := range []struct {
 		model, resolution, mode, path, auth, template string
-		rate, quotaPerSecond                          int
+		rate                                          int
 	}{
-		{"agent-ecommerce-ad-1.0", "1080p", "", "/ent/v2/ad-one-click", "Token", "", 40, 1250000},
-		{"agent-drama-ad-1.0", "720p", "standard", "/ent/v2/template", "Bearer", "new_drama_ads", 34, 1062500},
-		{"agent-drama-ad-1.0", "720p", "fast", "/ent/v2/template", "Bearer", "short_drama_ads_fast", 21, 656250},
-		{"agent-drama-ad-1.0", "1080p", "standard", "/ent/v2/template", "Bearer", "new_drama_ads", 85, 2656250},
+		{"agent-ecommerce-ad-1.0", "1080p", "", "/ent/v2/ad-one-click", "Token", "", 40},
+		{"agent-drama-ad-1.0", "720p", "standard", "/ent/v2/template", "Bearer", "new_drama_ads", 34},
+		{"agent-drama-ad-1.0", "720p", "fast", "/ent/v2/template", "Bearer", "short_drama_ads_fast", 21},
+		{"agent-drama-ad-1.0", "1080p", "standard", "/ent/v2/template", "Bearer", "new_drama_ads", 85},
 	} {
 		t.Run(tc.model+tc.resolution+tc.mode, func(t *testing.T) {
 			request := map[string]any{"model": tc.model, "images": []any{"https://assets.example/product.jpg"}}
@@ -62,12 +62,13 @@ func TestViduAdvertising(t *testing.T) {
 			facts := call("extractUsage")
 			ctx["billingUsageFacts"] = facts
 			require.Equal(t, float64(tc.rate), facts["credits_per_second"])
+			require.Equal(t, float64(15*tc.rate), facts["credits"])
 			expr, ok := billing_setting.GetBuiltinBillingExpr(tc.model)
 			require.True(t, ok)
 			snap := &billingexpr.BillingSnapshot{ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), ExprVersion: 1, TaskUsageBilling: true, QuotaPerUnit: 1000000, GroupRatio: 1, UsageFacts: facts}
 			reserved, _, err := service.EvaluateTaskCompletionUsage(snap, nil)
 			require.NoError(t, err)
-			require.Equal(t, 15*tc.quotaPerSecond, reserved.ActualQuotaAfterGroup)
+			require.Equal(t, 15*tc.rate*50000, reserved.ActualQuotaAfterGroup)
 			terminal := map[string]any{"state": "success", "creations": []any{map[string]any{"url": "https://assets.example/final.mp4"}}}
 			for _, seconds := range []int{0, 10, 20} {
 				terminal["credits"] = seconds * tc.rate
@@ -76,7 +77,7 @@ func TestViduAdvertising(t *testing.T) {
 				actual := call("extractUsageOnComplete", result, terminal)
 				final, _, err := service.EvaluateTaskCompletionUsage(snap, actual)
 				require.NoError(t, err)
-				require.Equal(t, seconds*tc.quotaPerSecond, final.ActualQuotaAfterGroup)
+				require.Equal(t, seconds*tc.rate*50000, final.ActualQuotaAfterGroup)
 			}
 			delete(terminal, "credits")
 			state := viduTestObject(t, call("parseTaskResult", terminal)["state"])

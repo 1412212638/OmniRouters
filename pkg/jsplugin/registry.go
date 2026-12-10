@@ -1623,6 +1623,10 @@ func validateUsageFieldSchema(name string, field UsageFieldSchema) error {
 		if field.Type != "number" || field.Unit != "second" {
 			return fmt.Errorf("plugin meta usageSchema field %q combined video display requires seconds", name)
 		}
+	case "per_video_second":
+		if field.Type != "number" || field.Unit != "credit" {
+			return fmt.Errorf("plugin meta usageSchema field %q per-video-second display requires credit units", name)
+		}
 	default:
 		return fmt.Errorf("plugin meta usageSchema field %q has unknown pricingDisplay %q", name, field.PricingDisplay)
 	}

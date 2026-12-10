@@ -13,7 +13,7 @@ export const meta = {
     en: "Shengshu Vidu video generation, AI music videos, narrated dramas, short plays, and one-click video solutions",
     zh: "生数 Vidu 视频生成、AI MV、解说剧、短剧和一键视频方案",
   },
-  version: "1.1.0",
+  version: "1.2.0",
   author: { name: "QuantumNous" },
   channelTypes: [52],
   models: ["viduq2", "viduq1", "vidu2.0", "vidu1.5", "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0"],
@@ -47,19 +47,28 @@ export const meta = {
     {
       models: ["agent-mv-1.0"],
       schema: {
-        audio_seconds: { type: "number", unit: "second", max: 900, description: { en: "Billable MV seconds at the standard tier", zh: "按标准档折算的 MV 计价秒数" } },
+        audio_seconds: { type: "number", unit: "second", max: 900, description: { en: "MV generation", zh: "MV 生成" } },
+        credits: { type: "number", unit: "credit", max: 30000, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
+        quality: { enum: ["standard", "high"], enumLabels: { standard: { en: "Standard", zh: "标准" }, high: { en: "High", zh: "高品质" } }, description: { en: "Generation quality", zh: "生成品质" } },
         lip_sync: { type: "boolean", pricingOptionsByResolution: { "540p": ["false"] }, description: { en: "Lip sync", zh: "对口型" } },
       },
       examples: [
-        { label: "540p · 60s", facts: { audio_seconds: 60, resolution: "540p", lip_sync: false } },
-        { label: "720p · 60s · lip sync", facts: { audio_seconds: 60, resolution: "720p", lip_sync: true } },
-      ],
+        ["540p", false, 6, 6],
+        ["720p", false, 8, 24],
+        ["720p", true, 12, 28],
+        ["1080p", false, 10, 29],
+        ["1080p", true, 14, 33],
+      ].flatMap(([resolution, lip_sync, standardRate, highRate]) => [
+        { label: `${resolution} · standard · 60s`, facts: { audio_seconds: 60, credits: 60 * standardRate, resolution, quality: "standard", lip_sync } },
+        { label: `${resolution} · high · 60s`, facts: { audio_seconds: 60, credits: 60 * highRate, resolution, quality: "high", lip_sync } },
+      ]),
     },
     {
       models: ["agent-mv-2.0"],
       schema: {
         audio_seconds: { type: "number", unit: "second", max: 300, description: { en: "Billable MV seconds", zh: "MV 计价秒数" } },
+        credits: { type: "number", unit: "credit", max: 30000, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
         mode: {
           enum: ["perform", "sing", "sing_perform", "dance"],
@@ -73,16 +82,22 @@ export const meta = {
         },
       },
       examples: [
-        { label: "Performance · 720p · 60s", facts: { audio_seconds: 60, resolution: "720p", mode: "perform" } },
-        { label: "Singing · 1080p · 60s", facts: { audio_seconds: 60, resolution: "1080p", mode: "sing" } },
+        { label: "Performance · 720p · 60s", facts: { audio_seconds: 60, credits: 1260, resolution: "720p", mode: "perform" } },
+        { label: "Singing · 720p · 60s", facts: { audio_seconds: 60, credits: 1440, resolution: "720p", mode: "sing" } },
+        { label: "Sing + performance · 720p · 60s", facts: { audio_seconds: 60, credits: 1440, resolution: "720p", mode: "sing_perform" } },
+        { label: "Dance · 720p · 60s", facts: { audio_seconds: 60, credits: 1440, resolution: "720p", mode: "dance" } },
+        { label: "Performance · 1080p · 60s", facts: { audio_seconds: 60, credits: 1500, resolution: "1080p", mode: "perform" } },
+        { label: "Singing · 1080p · 60s", facts: { audio_seconds: 60, credits: 1680, resolution: "1080p", mode: "sing" } },
+        { label: "Sing + performance · 1080p · 60s", facts: { audio_seconds: 60, credits: 1680, resolution: "1080p", mode: "sing_perform" } },
+        { label: "Dance · 1080p · 60s", facts: { audio_seconds: 60, credits: 1680, resolution: "1080p", mode: "dance" } },
       ],
     },
     {
       models: ["agent-explain-comic-1.0"],
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
-        credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
-        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        credits: { type: "number", unit: "credit", max: 208800, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from completion usage", zh: "积分是否来自最终任务用量" } },
         script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
         resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
       },
@@ -95,8 +110,8 @@ export const meta = {
       models: ["agent-short-play-1.0"],
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
-        credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
-        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        credits: { type: "number", unit: "credit", max: 208800, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from completion usage", zh: "积分是否来自最终任务用量" } },
         script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
         duration: { type: "number", max: 30, description: { en: "Requested duration, 0 means automatic", zh: "请求时长，0 表示自动规划" } },
         resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
@@ -110,8 +125,8 @@ export const meta = {
       models: ["agent-video-replicate-1.0"],
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
-        credits: { type: "number", max: 3600, description: { en: "Estimated or actual Vidu credits, administrator-only audit detail", zh: "预估或实际 Vidu 积分，仅管理员核账" } },
-        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from final Vidu task usage", zh: "积分是否来自 Vidu 最终任务用量" } },
+        credits: { type: "number", unit: "credit", max: 3600, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from final task usage", zh: "积分是否来自最终任务用量" } },
         resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
         quality: { enum: ["fast", "standard", "plus", "medium", "high"], pricingOptionsByResolution: REPLICATE_QUALITY_BY_RESOLUTION, description: { en: "Generation quality", zh: "生成质量" } },
       },
@@ -126,8 +141,8 @@ export const meta = {
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 180.025, description: { en: "Generated video duration plus composition credit converted to seconds", zh: "生成视频时长及折算后的成片合成积分" } },
         video_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
-        compose_count: { type: "number", unit: "count", max: 1, unitLabel: { en: "task", zh: "次" }, description: { en: "Successful final composition count", zh: "成功的成片合成次数" } },
-        credits: { type: "number", max: 7201, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
+        compose_count: { type: "number", unit: "count", max: 1, unitLabel: { en: "task", zh: "次" }, description: { en: "Composition fee", zh: "成片合成费" } },
+        credits: { type: "number", unit: "credit", max: 7201, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
       },
       examples: [
@@ -137,14 +152,16 @@ export const meta = {
     {
       models: ["agent-ecommerce-ad-1.0"],
       schema: {
+        credits: { type: "number", unit: "credit", max: 3600, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         billable_seconds: { type: "number", unit: "second", description: { en: "Billable seconds", zh: "计费秒数" } },
         resolution: { enum: ["1080p"], description: { en: "Resolution", zh: "分辨率" } },
       },
-      examples: [{ label: "1080p", facts: { resolution: "1080p", billable_seconds: 15 } }],
+      examples: [{ label: "1080p", facts: { resolution: "1080p", billable_seconds: 15, credits: 600 } }],
     },
     {
       models: ["agent-drama-ad-1.0"],
       schema: {
+        credits: { type: "number", unit: "credit", max: 2550, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         billable_seconds: { type: "number", unit: "second", description: { en: "Billable seconds", zh: "计费秒数" } },
         ad_tier: {
           enum: ["720p_standard", "720p_fast", "1080p_standard"],
@@ -157,7 +174,7 @@ export const meta = {
         },
       },
       examples: ["720p_standard", "720p_fast", "1080p_standard"].map(tier => ({
-        label: tier, facts: { ad_tier: tier, billable_seconds: 15 },
+        label: tier, facts: { ad_tier: tier, billable_seconds: 15, credits: 15 * ({ "720p_standard": 34, "720p_fast": 21, "1080p_standard": 85 }[tier]) },
       })),
     },
   ],
@@ -424,6 +441,7 @@ function advertisingRequest(ctx, req, model) {
     facts.resolution = "1080p";
     facts.credits_per_second = 40;
   }
+  facts.credits = duration * facts.credits_per_second;
   validateViduTaskBodySize(body);
   return {
     url: ctx.baseUrl + (drama ? "/ent/v2/template" : "/ent/v2/ad-one-click"), method: "POST",
@@ -795,10 +813,12 @@ function agentMvRequest(ctx, req, model) {
     delete body.lip_ref_urls;
   }
   const facts = premium ? { resolution, mode } : { resolution, lip_sync: body.lip_sync };
+  if (!premium) facts.quality = quality;
   const baseRate = mvPricingRate(model, facts, false);
   const reservationRate = mvPricingRate(model, facts, !premium && quality === "high");
   // Older pricing expressions already charge audio_seconds at the standard tier's sale price.
   facts.audio_seconds = MV_RESERVATION_SECONDS * reservationRate / baseRate;
+  facts.credits = MV_RESERVATION_SECONDS * reservationRate;
   facts.mv_base_credits_per_second = baseRate;
   facts.credits_actual = false;
   return {
@@ -901,7 +921,19 @@ export function buildQueryRequest(ctx) {
   };
 }
 
+function isCreditPricedSolution(model) {
+  return isAgentMv(model) || isNarrativeDrama(model) || isViduOneClick(model) || isAdvertising(model);
+}
+
 export function parseTaskResult(ctx, body) {
+  const result = parseVideoTaskStatus(ctx, body);
+  if (result.status === "SUCCESS" && isCreditPricedSolution(ctx.upstreamModel || ctx.model)) {
+    result.state = { billing: extractUsageOnComplete(ctx, result, body) || { reconciliation_pending: true } };
+  }
+  return result;
+}
+
+function parseVideoTaskStatus(ctx, body) {
   if (isNarrativeShortPlay(ctx.upstreamModel || ctx.model)) {
     const task = body && body.task && typeof body.task === "object" ? body.task : {};
     const meta = task.meta && typeof task.meta === "object" ? task.meta : {};
@@ -937,10 +969,7 @@ export function parseTaskResult(ctx, body) {
   if (isAdvertising(ctx.upstreamModel || ctx.model)) {
     if (status === "IN_PROGRESS" && Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100) result.progress = body.progress + "%";
     if (status === "FAILURE") result.reason = body.err_msg || result.reason || "task failed";
-    if (status === "SUCCESS") {
-      const usage = advertisingCompletionUsage(ctx, body);
-      result.state = { billing: usage || { reconciliation_pending: true } };
-    }
+
   }
   if (url) result.url = url;
   return result;
@@ -985,8 +1014,16 @@ function advertisingCompletionUsage(ctx, body) {
 }
 
 export function extractUsageOnComplete(ctx, taskResult, body) {
-  if (!body) return null;
   const model = ctx && (ctx.upstreamModel || ctx.model);
+  const usage = completedVideoUsage(ctx, taskResult, body, model);
+  if (usage === null && taskResult?.status === "SUCCESS" && isCreditPricedSolution(model)) {
+    return { reconciliation_pending: true };
+  }
+  return usage;
+}
+
+function completedVideoUsage(ctx, taskResult, body, model) {
+  if (!body) return null;
   if (isAdvertising(model)) {
     if (body.state !== "success") return null;
     return advertisingCompletionUsage(ctx, body) || { reconciliation_pending: true };
@@ -1017,6 +1054,7 @@ export function extractUsageOnComplete(ctx, taskResult, body) {
     return { audio_seconds: creditsValue / baseRate, credits: creditsValue, credits_actual: true };
   }
   if (creditsValue === undefined || creditsValue === null) return null;
+  if (isCreditPricedSolution(model) && !Number.isSafeInteger(creditsValue)) return null;
   const credits = Number(creditsValue);
   if (!Number.isFinite(credits) || credits < 0) return null;
   if (isVideoReplicate(model)) {
@@ -1120,7 +1158,7 @@ export const protocols = {
             content: [{ type: "output_text", text: responsesVideoText(ctx), annotations: [], logprobs: [] }],
           },
         ],
-        metadata: { vendor: "vidu" },
+        metadata: isCreditPricedSolution(ctx.upstreamModel || ctx.model) ? {} : { vendor: "vidu" },
       };
     },
   },

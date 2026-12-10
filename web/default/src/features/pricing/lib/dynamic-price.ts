@@ -198,12 +198,13 @@ export function getTaskPriceEntries(
   const schema = model.billing_usage_schema
   if (!schema || !model.billing_expr) return []
   const { billingExpr } = splitBillingExprAndRequestRules(model.billing_expr)
-  const tiers = taskTiers ?? getTaskPricingDisplayTiers(billingExpr, schema)
+  const tiers = taskTiers ?? getTaskPricingDisplayTiers(billingExpr, schema, model.billing_usage_examples)
   if (tiers.length === 0) return []
 
   const fields = Object.keys(schema).filter((field) =>
     tiers.some(
       (tier) =>
+        (schema.credits?.pricingDisplay === 'per_video_second' && Object.hasOwn(tier.unitPrices, field)) ||
         Number(tier.unitPrices[field]) > 0 ||
         Number(tier.freeQuantities?.[field]) > 0
     )
@@ -212,7 +213,7 @@ export function getTaskPriceEntries(
     const definition = schema[field]
     const values = tiers
       .map((tier) => Number(tier.unitPrices[field]))
-      .filter((value) => Number.isFinite(value) && value > 0)
+      .filter((value) => Number.isFinite(value) && (value > 0 || (value === 0 && schema.credits?.pricingDisplay === 'per_video_second')))
     const freeValues = tiers
       .map((tier) => Number(tier.freeQuantities?.[field] ?? 0))
       .filter((value) => Number.isFinite(value) && value > 0)
@@ -303,6 +304,9 @@ export function getTaskVideoPriceEntry(
       return /resolution|fps|分辨率|帧率/i.test(metadata)
     }
   )
+  if (schema.credits?.pricingDisplay === 'per_video_second') {
+    return entries.find((entry) => entry.unit === 'second') ?? null
+  }
   if (!hasOutputDimension) return null
   const durationEntries = Object.entries(schema).filter(
     ([, definition]) => definition.unit === 'second'
@@ -620,7 +624,8 @@ export function getDynamicPricingSummary(
   const taskTiers = model.billing_usage_schema
     ? getTaskPricingDisplayTiers(
         splitBillingExprAndRequestRules(model.billing_expr || '').billingExpr,
-        model.billing_usage_schema
+        model.billing_usage_schema,
+        model.billing_usage_examples
       )
     : []
   const taskEntries = model.billing_usage_schema

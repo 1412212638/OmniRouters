@@ -1,7 +1,10 @@
 package controller
 
 import (
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -97,6 +100,41 @@ func filterVisibleModelRatioExpiry(expiry map[string]map[string]int64, usableGro
 	return filtered
 }
 
+// Public video solution listings keep the effective plugin price but omit channel identity.
+func hideSolutionProvider(item *model.Pricing) {
+	if item.BillingUsageSchema["credits"].PricingDisplay != "per_video_second" {
+		return
+	}
+	item.VendorID, item.DeveloperID = 0, 0
+	item.AvailableVendors = nil
+	item.OwnerBy, item.VendorName, item.VendorIcon = "", "", ""
+	item.DeveloperName, item.DeveloperIcon = "", ""
+	for _, field := range []*string{&item.Icon, &item.Description, &item.Tags} {
+		if strings.Contains(strings.ToLower(*field), "vidu") || strings.Contains(*field, "生数") {
+			*field = ""
+		}
+	}
+	item.BillingPluginVariants = slices.Clone(item.BillingPluginVariants)
+	for i := range item.BillingPluginVariants {
+		v := &item.BillingPluginVariants[i]
+		v.PluginKey, v.PluginName, v.Icon = "option-"+strconv.Itoa(i+1), "", ""
+	}
+}
+
+func publicPricingVendors(vendors []model.PricingVendor, pricing []model.Pricing) []model.PricingVendor {
+	visible := map[int]bool{}
+	for _, item := range pricing {
+		visible[item.VendorID] = true
+		visible[item.DeveloperID] = true
+		for _, vendor := range item.AvailableVendors {
+			visible[vendor.ID] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(vendors), func(v model.PricingVendor) bool {
+		return !visible[v.ID] && (strings.Contains(strings.ToLower(v.Name+" "+v.Icon), "vidu") || strings.Contains(v.Name, "生数"))
+	})
+}
+
 func GetPricing(c *gin.Context) {
 	// This public endpoint also returns customer-specific prices when logged in.
 	// Never let a browser or shared proxy reuse one identity's prices for another.
@@ -169,12 +207,13 @@ func GetPricing(c *gin.Context) {
 		}
 		pricing[i].ModelGroupRatio = resolved
 		pricing[i].RateLimits = setting.GetModelRateLimits(pricing[i].EnableGroup)
+		hideSolutionProvider(&pricing[i])
 	}
 
 	c.JSON(200, gin.H{
 		"success":                  true,
 		"data":                     pricing,
-		"vendors":                  model.GetVendors(),
+		"vendors":                  publicPricingVendors(model.GetVendors(), pricing),
 		"group_ratio":              groupRatio,
 		"group_model_ratio":        modelGroupRatios,
 		"group_model_ratio_expiry": modelGroupRatioExpiry,

@@ -1,5 +1,13 @@
 # Upstream Sync Log
 
+## 2026-12-10 - Configure task video prices per usage credit
+
+- Changed all eight task video model defaults to the single price expression `credits × 0.05`. The task pricing editor exposes one billable-credit price column for these model schemas. Catalog cards and details convert the configured credit price using the model's usage examples and show customer-facing video price per second. The provider name and raw credit usage are omitted from catalog price labels. Task logs retain audit facts for administrators and project an appropriate customer view.
+- Updated the mock catalog, parameter guide, project memory and pricing editor regression coverage. Existing saved second-based expressions remain readable by the billing evaluator. Existing production prices are not automatically rewritten and need to be changed per model in the admin pricing page.
+- Preserved all eight model IDs, task request/settlement paths, submit-time billing snapshots, existing Vidu integration behavior, and unrelated untracked deployment notes. No live Vidu task or production price mutation was performed.
+- Validation on December 10 used the cached Go 1.26.10 toolchain. Vidu plugin tests, the jsplugin and service packages, the public catalog projection test, and the controller build passed. The default frontend typecheck and 15 pricing tests passed, including legacy price conversion, all eight display profiles and separate composition fees. Broader Go testing remains blocked by pre-existing controller test fixture errors, the options test database panic and a Doubao plugin assertion. Production deployment and paid billing remain unverified.
+- Release commit titled `feat: price video solutions per usage credit`, prepared for the operator-authorized push to origin/main on top of header commit `4e8ffa782`.
+
 ## 2026-12-10 - Fix the Studio controller build
 
 - The GHCR build for `f81688cc7` stopped at Go compilation because the Studio handler retained an unused relay-info variable. Removed the redundant initialization with a nil request and its import. The shared Relay handler initializes relay info from the validated chat or image request. Key authentication, group checks, and billing still use the existing route and middleware.

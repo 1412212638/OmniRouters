@@ -68,7 +68,7 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 	}
 	if snap := info.TieredBillingSnapshot; snap != nil {
 		other.SetPublic("billing_mode", "tiered_expr")
-		other.SetPublic("expr_b64", base64.StdEncoding.EncodeToString([]byte(snap.ExprString)))
+		setTaskLogExpression(other, usageModel, snap.ExprString)
 		other.SetPublic("matched_tier", snap.EstimatedTier)
 		if len(snap.UsageFacts) > 0 {
 			other.SetPublic("usage_facts", publicTaskUsageFacts(usageModel, snap.UsageFacts))
@@ -185,10 +185,10 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 		}
 		if snap := bc.TieredSnapshot; snap != nil {
 			other.SetPublic("billing_mode", "tiered_expr")
-			other.SetPublic("expr_b64", base64.StdEncoding.EncodeToString([]byte(snap.ExprString)))
+			modelName := viduAuditModel(task.Properties.OriginModelName, task.Properties.UpstreamModelName)
+			setTaskLogExpression(other, modelName, snap.ExprString)
 			other.SetPublic("matched_tier", snap.EstimatedTier)
 			if len(snap.UsageFacts) > 0 {
-				modelName := viduAuditModel(task.Properties.OriginModelName, task.Properties.UpstreamModelName)
 				other.SetPublic("usage_facts", publicTaskUsageFacts(modelName, snap.UsageFacts))
 				if hasViduCreditAudit(modelName) {
 					other.SetAdmin("vidu_usage_facts", snap.UsageFacts)
@@ -214,10 +214,19 @@ func viduAuditModel(origin, upstream string) string {
 
 func hasViduCreditAudit(modelName string) bool {
 	switch modelName {
-	case "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0":
+	case "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0":
 		return true
 	}
 	return false
+}
+
+func setTaskLogExpression(other *model.LogOther, name, expr string) {
+	encoded := base64.StdEncoding.EncodeToString([]byte(expr))
+	if hasViduCreditAudit(name) {
+		other.SetAdmin("expr_b64", encoded)
+		return
+	}
+	other.SetPublic("expr_b64", encoded)
 }
 
 func publicTaskUsageFacts(modelName string, facts map[string]any) map[string]any {

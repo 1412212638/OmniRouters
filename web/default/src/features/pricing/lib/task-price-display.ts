@@ -23,6 +23,7 @@ import type {
   BillingUsageSchema,
   PricingModel,
 } from '../types'
+
 import {
   splitBillingExprAndRequestRules,
   type ParsedTaskTier,
@@ -32,6 +33,21 @@ import { formatBillingCondition } from './billing-expression/condition-display'
 import { compileBillingExpression } from './billing-expression/parser'
 import { visitExpression } from './billing-expression/types'
 import { getTaskPricingDisplayTiers } from './task-matrix-display'
+
+const PROVIDER_HIDDEN_TASK_MODELS = new Set([
+  'agent-mv-1.0',
+  'agent-mv-2.0',
+  'agent-explain-comic-1.0',
+  'agent-short-play-1.0',
+  'agent-video-replicate-1.0',
+  'agent-general-film-1.0',
+  'agent-ecommerce-ad-1.0',
+  'agent-drama-ad-1.0',
+])
+
+export function shouldHideTaskModelProvider(model: Pick<PricingModel, 'model_name'>): boolean {
+  return PROVIDER_HIDDEN_TASK_MODELS.has(model.model_name || '')
+}
 
 const SIMPLE_TASK_TOKEN_FIELDS = new Set(['input_tokens', 'output_tokens'])
 
