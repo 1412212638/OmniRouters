@@ -1,3 +1,9 @@
+const REPLICATE_QUALITY_BY_RESOLUTION = {
+  "540p": ["fast", "standard"],
+  "720p": ["fast", "standard", "plus", "medium", "high"],
+  "1080p": ["fast", "standard", "plus", "high"],
+};
+
 export const meta = {
   apiVersion: 1,
   key: "vidu",
@@ -43,7 +49,7 @@ export const meta = {
       schema: {
         audio_seconds: { type: "number", unit: "second", max: 900, description: { en: "Billable MV seconds at the standard tier", zh: "按标准档折算的 MV 计价秒数" } },
         resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
-        lip_sync: { type: "boolean", description: { en: "Lip sync", zh: "对口型" } },
+        lip_sync: { type: "boolean", pricingOptionsByResolution: { "540p": ["false"] }, description: { en: "Lip sync", zh: "对口型" } },
       },
       examples: [
         { label: "540p · 60s", facts: { audio_seconds: 60, resolution: "540p", lip_sync: false } },
@@ -76,7 +82,7 @@ export const meta = {
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
         credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
-        credits_actual: { type: "boolean", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
         script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
         resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
       },
@@ -90,7 +96,7 @@ export const meta = {
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
         credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
-        credits_actual: { type: "boolean", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
         script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
         duration: { type: "number", max: 30, description: { en: "Requested duration, 0 means automatic", zh: "请求时长，0 表示自动规划" } },
         resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
@@ -105,9 +111,9 @@ export const meta = {
       schema: {
         billable_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
         credits: { type: "number", max: 3600, description: { en: "Estimated or actual Vidu credits, administrator-only audit detail", zh: "预估或实际 Vidu 积分，仅管理员核账" } },
-        credits_actual: { type: "boolean", description: { en: "Whether credits came from final Vidu task usage", zh: "积分是否来自 Vidu 最终任务用量" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether credits came from final Vidu task usage", zh: "积分是否来自 Vidu 最终任务用量" } },
         resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
-        quality: { enum: ["fast", "standard", "plus", "medium", "high"], description: { en: "Generation quality", zh: "生成质量" } },
+        quality: { enum: ["fast", "standard", "plus", "medium", "high"], pricingOptionsByResolution: REPLICATE_QUALITY_BY_RESOLUTION, description: { en: "Generation quality", zh: "生成质量" } },
       },
       examples: [
         { label: "540p · 10s", facts: { billable_seconds: 10, credits: 120, credits_actual: false, resolution: "540p", quality: "standard" } },
@@ -122,7 +128,7 @@ export const meta = {
         video_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
         compose_count: { type: "number", unit: "count", max: 1, unitLabel: { en: "task", zh: "次" }, description: { en: "Successful final composition count", zh: "成功的成片合成次数" } },
         credits: { type: "number", max: 7201, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
-        credits_actual: { type: "boolean", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
       },
       examples: [
         { label: "15s · 1 composition", facts: { billable_seconds: 15.025, video_seconds: 15, compose_count: 1, credits: 601, credits_actual: false } },
@@ -175,11 +181,6 @@ const GENERAL_FILM_CREDITS_PER_SECOND = 40;
 const GENERAL_FILM_COMPOSE_CREDITS = 1;
 const MAX_NARRATIVE_BILLABLE_SECONDS = 3600;
 const MAX_ONE_CLICK_VIDEO_SECONDS = 180;
-const REPLICATE_QUALITY_BY_RESOLUTION = {
-  "540p": ["fast", "standard"],
-  "720p": ["fast", "standard", "plus", "medium", "high"],
-  "1080p": ["fast", "standard", "plus", "high"],
-};
 
 function trimmed(value) {
   return String(value || "").trim();

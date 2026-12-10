@@ -332,11 +332,7 @@ test('SeedAudio editor opens the saved minute expression and edits only the sele
       )
     })
   const minuteFields = () =>
-    Array.from(
-      host.querySelectorAll<HTMLInputElement>(
-        'input[aria-label$="Price per minute"]'
-      )
-    )
+    [...host.querySelectorAll<HTMLInputElement>('input[aria-label$="Price per minute"]')]
   try {
     await render('initial')
     assert.deepEqual(
@@ -348,7 +344,8 @@ test('SeedAudio editor opens the saved minute expression and edits only the sele
     const setter = Object.getOwnPropertyDescriptor(
       dom.HTMLInputElement.prototype,
       'value'
-    )!.set!
+    )?.set
+    assert.ok(setter)
     await act(async () => {
       input.focus()
       setter.call(input, '5.25')
@@ -399,6 +396,96 @@ test('SeedAudio editor opens the saved minute expression and edits only the sele
     await render('custom')
     assert.equal(minuteFields().length, 0)
     assert.equal(host.querySelector('textarea')?.value, saved)
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})
+
+test('Vidu MV plugin table inherits, edits, reopens and resets five billable combinations', async () => {
+  const { meta } = await import(
+    new URL('../../../../../../plugins/tasks/vidu/plugin.js', import.meta.url)
+      .href
+  )
+  const { schema } = meta.usageProfiles.find((profile: { models: string[] }) =>
+    profile.models.includes('agent-mv-1.0')
+  )
+  const inherited =
+    'u("resolution") == "540p" ? tier("540", u("audio_seconds") * 0.1875) : u("resolution") == "720p" ? tier("720", u("audio_seconds") * 0.25) : tier("1080", u("audio_seconds") * 0.3125)'
+  let saved = ''
+  function Harness() {
+    const [value, setValue] = useState(saved)
+    return (
+      <TaskUsagePricingEditor
+        schema={schema}
+        expression={value}
+        inheritedExpression={inherited}
+        onExpressionChange={(next) => {
+          saved = next
+          setValue(next)
+        }}
+      />
+    )
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = (key: string) =>
+    act(async () => {
+      root.render(
+        <I18nextProvider i18n={i18n}>
+          <Harness key={key} />
+        </I18nextProvider>
+      )
+    })
+  const inputs = () =>
+    [...host.querySelectorAll<HTMLInputElement>('input[aria-label^="audio_seconds "]')]
+  try {
+    await render('open')
+    assert.deepEqual(
+      inputs().map((el) => el.value),
+      ['0.1875', '0.25', '0.25', '0.3125', '0.3125']
+    )
+    assert.equal(saved, '')
+    const input = inputs()[2]
+    const setter = Object.getOwnPropertyDescriptor(
+      dom.HTMLInputElement.prototype,
+      'value'
+    )?.set
+    assert.ok(setter)
+    await act(async () => {
+      input.focus()
+      setter.call(input, '0.375')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => input.blur())
+    await render('reopened')
+    assert.deepEqual(
+      inputs().map((el) => el.value),
+      ['0.1875', '0.25', '0.375', '0.3125', '0.3125']
+    )
+    const { evaluateBillingExpression } =
+      await import('@/features/pricing/lib/billing-expression/runtime')
+    for (const [resolution, lip_sync, expected] of [
+      ['540p', false, 11.25],
+      ['720p', false, 15],
+      ['720p', true, 22.5],
+      ['1080p', false, 18.75],
+      ['1080p', true, 18.75],
+    ] as const) {
+      const result = evaluateBillingExpression(saved, {
+        usage: { resolution, lip_sync, audio_seconds: 60 },
+      })
+      assert.ok(result.status === 'success')
+      assert.equal(result.cost, expected)
+    }
+    const reset = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Reset'
+    )
+    assert.ok(reset)
+    await act(async () => reset.click())
+    assert.equal(saved, '')
+    assert.equal(inputs()[2].value, '0.25')
   } finally {
     await act(async () => root.unmount())
     host.remove()

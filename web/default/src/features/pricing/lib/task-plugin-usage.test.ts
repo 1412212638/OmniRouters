@@ -11,10 +11,7 @@ import {
   tryParseTaskMatrixConfig,
 } from './task-expr'
 import { getTaskPluginUsageSchema } from './task-plugin-usage'
-import {
-  taskPricingConditions,
-  taskUsageUnitLabel,
-} from './task-price-display'
+import { taskPricingConditions, taskUsageUnitLabel } from './task-price-display'
 
 const plugin: Pick<TaskPluginOption, 'usageSchema' | 'usageProfiles'> = {
   usageSchema: {
@@ -177,4 +174,32 @@ describe('task plugin model pricing metadata', () => {
   test('empty model profiles replace rather than merge the default schema', () => {
     assert.deepEqual(getTaskPluginUsageSchema(plugin, 'no-usage'), {})
   })
+})
+
+test('factory Vidu price tables contain only supported selling conditions', async () => {
+  const { meta } = await import(
+    new URL('../../../../../../plugins/tasks/vidu/plugin.js', import.meta.url)
+      .href
+  )
+  const counts: Record<string, number> = {
+    'agent-mv-1.0': 5,
+    'agent-mv-2.0': 8,
+    'agent-explain-comic-1.0': 2,
+    'agent-short-play-1.0': 2,
+    'agent-video-replicate-1.0': 11,
+    'agent-general-film-1.0': 1,
+    'agent-ecommerce-ad-1.0': 1,
+    'agent-drama-ad-1.0': 3,
+  }
+  for (const [model, count] of Object.entries(counts)) {
+    const schema = getTaskPluginUsageSchema(meta, model)
+    assert.ok(schema)
+    const { rows } = createDefaultTaskMatrixConfig(schema)
+    assert.equal(rows.length, count, model)
+    assert.ok(
+      rows.every(
+        ({ combination }) => !Object.hasOwn(combination, 'credits_actual')
+      )
+    )
+  }
 })

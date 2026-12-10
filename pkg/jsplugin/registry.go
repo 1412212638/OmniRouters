@@ -176,19 +176,20 @@ type AuthMeta struct {
 // influence billing. Numeric facts use one of the host-owned canonical units;
 // boolean facts are flags; enum facts constrain non-numeric pricing selectors.
 type UsageFieldSchema struct {
-	Type           string                   `json:"type,omitempty"`
-	Unit           string                   `json:"unit,omitempty"`
+	Type string `json:"type,omitempty"`
+	Unit string `json:"unit,omitempty"`
 	// Max overrides the host's default safety ceiling for this numeric usage
 	// field. It is bounded by MaxQuota when plugin metadata is validated.
-	Max            *float64                 `json:"max,omitempty"`
-	UnitLabel      LocalizedText            `json:"unitLabel,omitempty"`
-	PricingDisplay string                   `json:"pricingDisplay,omitempty"`
-	Enum           []string                 `json:"enum,omitempty"`
-	Description    LocalizedText            `json:"description,omitempty"`
-	EnumLabels     map[string]LocalizedText `json:"enumLabels,omitempty"`
+	Max                        *float64                 `json:"max,omitempty"`
+	UnitLabel                  LocalizedText            `json:"unitLabel,omitempty"`
+	PricingDisplay             string                   `json:"pricingDisplay,omitempty"`
+	PricingOptionsByResolution map[string][]string      `json:"pricingOptionsByResolution,omitempty"`
+	Enum                       []string                 `json:"enum,omitempty"`
+	Description                LocalizedText            `json:"description,omitempty"`
+	EnumLabels                 map[string]LocalizedText `json:"enumLabels,omitempty"`
 	// FreeQuantity is a display/editor default for count-based task pricing.
 	// The generated billing expression remains the source of truth.
-	FreeQuantity   int                      `json:"freeQuantity,omitempty"`
+	FreeQuantity int `json:"freeQuantity,omitempty"`
 }
 
 type LoadedPlugin struct {
@@ -899,6 +900,10 @@ func CloneUsageSchema(schema map[string]UsageFieldSchema) map[string]UsageFieldS
 		if field.Description != nil {
 			field.Description = maps.Clone(field.Description)
 		}
+		field.PricingOptionsByResolution = maps.Clone(field.PricingOptionsByResolution)
+		for resolution, options := range field.PricingOptionsByResolution {
+			field.PricingOptionsByResolution[resolution] = slices.Clone(options)
+		}
 		field.UnitLabel = maps.Clone(field.UnitLabel)
 		if field.EnumLabels != nil {
 			labels := make(map[string]LocalizedText, len(field.EnumLabels))
@@ -1501,7 +1506,7 @@ func decodeUsageSchema(value any) (map[string]UsageFieldSchema, error) {
 		}
 		for key := range fieldObject {
 			switch key {
-			case "type", "unit", "max", "unitLabel", "pricingDisplay", "enum", "description", "enumLabels", "freeQuantity":
+			case "type", "unit", "max", "unitLabel", "pricingDisplay", "pricingOptionsByResolution", "enum", "description", "enumLabels", "freeQuantity":
 			default:
 				return nil, fmt.Errorf("plugin meta usageSchema field %q has unknown property %q", name, key)
 			}
@@ -1552,10 +1557,43 @@ func decodeUsageSchema(value any) (map[string]UsageFieldSchema, error) {
 				field.EnumLabels[value] = label
 			}
 		}
+		if raw, exists := fieldObject["pricingOptionsByResolution"]; exists {
+			rows, ok := raw.(map[string]any)
+			if !ok || name == "resolution" || (field.Type != "boolean" && len(field.Enum) == 0) {
+				return nil, fmt.Errorf("invalid pricingOptionsByResolution for %q", name)
+			}
+			options := field.Enum
+			if field.Type == "boolean" {
+				options = []string{"false", "true"}
+			}
+			field.PricingOptionsByResolution = make(map[string][]string, len(rows))
+			for resolution := range rows {
+				values, err := strictStringSlice(rows, resolution)
+				if err != nil || len(values) == 0 {
+					return nil, fmt.Errorf("empty or invalid pricing options for %q at %q", name, resolution)
+				}
+				for index, value := range values {
+					if slices.Contains(values[:index], value) {
+						return nil, fmt.Errorf("duplicate pricing option %q for %q", value, name)
+					}
+					if !slices.Contains(options, value) {
+						return nil, fmt.Errorf("unknown pricing option %q for %q", value, name)
+					}
+				}
+				field.PricingOptionsByResolution[resolution] = values
+			}
+		}
 		if err = validateUsageFieldSchema(name, field); err != nil {
 			return nil, err
 		}
 		schema[name] = field
+	}
+	for name, field := range schema {
+		for resolution := range field.PricingOptionsByResolution {
+			if !slices.Contains(schema["resolution"].Enum, resolution) {
+				return nil, fmt.Errorf("unknown pricing resolution %q for %q", resolution, name)
+			}
+		}
 	}
 	return schema, nil
 }
@@ -1575,9 +1613,18 @@ func validateUsageFieldSchema(name string, field UsageFieldSchema) error {
 	if field.FreeQuantity > 0 && (field.Type != "number" || field.Unit != "count") {
 		return fmt.Errorf("plugin meta usageSchema field %q freeQuantity requires a number field with count unit", name)
 	}
-	if field.PricingDisplay != "" &&
-		(field.Type != "number" || field.Unit != "second" || field.PricingDisplay != "input_output_video_seconds") {
-		return fmt.Errorf("plugin meta usageSchema field %q pricingDisplay must be input_output_video_seconds on a second field", name)
+	switch field.PricingDisplay {
+	case "":
+	case "audit":
+		if field.Type != "boolean" {
+			return fmt.Errorf("plugin meta usageSchema field %q audit display requires boolean", name)
+		}
+	case "input_output_video_seconds":
+		if field.Type != "number" || field.Unit != "second" {
+			return fmt.Errorf("plugin meta usageSchema field %q combined video display requires seconds", name)
+		}
+	default:
+		return fmt.Errorf("plugin meta usageSchema field %q has unknown pricingDisplay %q", name, field.PricingDisplay)
 	}
 	if field.UnitLabel != nil {
 		if field.Type != "number" || field.Unit != "count" || field.Enum != nil {

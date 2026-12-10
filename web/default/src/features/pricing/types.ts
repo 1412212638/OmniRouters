@@ -159,7 +159,8 @@ export type BillingUsageFieldSchema = {
   type?: 'number' | 'boolean'
   unit?: BillingUsageUnit
   unitLabel?: string | Record<string, string>
-  pricingDisplay?: 'input_output_video_seconds'
+  pricingDisplay?: 'input_output_video_seconds' | 'audit'
+  pricingOptionsByResolution?: Record<string, string[]>
   /** Suggested free quantity for count fields when creating new task pricing. */
   freeQuantity?: number
   enum?: string[]
@@ -171,7 +172,7 @@ export type BillingUsageSchema = Record<string, BillingUsageFieldSchema>
 
 export type BillingUsageExample = {
   label: string
-  facts: Record<string, string | number>
+  facts: Record<string, string | number | boolean>
 }
 
 export type BillingPluginVariant = {

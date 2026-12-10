@@ -79,23 +79,38 @@ export function getTaskNumberFields(
     .sort(([left], [right]) => left.localeCompare(right))
 }
 
-export function getTaskEnumFields(
+function taskConditionValues(field: BillingUsageFieldSchema) {
+  return field.type === 'boolean' && field.pricingDisplay !== 'audit'
+    ? ['false', 'true']
+    : (field.enum ?? [])
+}
+
+export function getTaskConditionFields(
   schema: BillingUsageSchema | null | undefined
 ): [string, BillingUsageFieldSchema][] {
   if (!schema) return []
   return Object.entries(schema)
-    .filter((entry) => Boolean(entry[1].enum?.length))
-    .sort(([left], [right]) => left.localeCompare(right))
+    .filter(([, field]) => taskConditionValues(field).length > 0)
+    .sort(
+      ([left], [right]) =>
+        Number(right === 'resolution') - Number(left === 'resolution') ||
+        left.localeCompare(right)
+    )
 }
 
-export function getTaskEnumCombinations(
+export function getTaskConditionCombinations(
   schema: BillingUsageSchema | null | undefined
 ): Record<string, string>[] {
   let combinations: Record<string, string>[] = [{}]
-  for (const [field, definition] of getTaskEnumFields(schema)) {
+  for (const [field, definition] of getTaskConditionFields(schema)) {
     const nextCombinations: Record<string, string>[] = []
     for (const combination of combinations) {
-      for (const value of definition.enum ?? []) {
+      const values =
+        definition.pricingOptionsByResolution?.[combination.resolution] ??
+        taskConditionValues(definition)
+      for (const value of values) {
+        // Limit the Cartesian product for user-installed plugin schemas.
+        if (nextCombinations.length >= 512) return []
         nextCombinations.push({ ...combination, [field]: value })
       }
     }
@@ -138,7 +153,7 @@ export function createDefaultTaskMatrixConfig(
       .map(([field, definition]) => [field, definition.freeQuantity ?? 0])
   )
   return {
-    rows: getTaskEnumCombinations(schema).map((combination) => ({
+    rows: getTaskConditionCombinations(schema).map((combination) => ({
       combination,
       constant: 0,
       unitPrices: { ...unitPrices },
@@ -223,17 +238,24 @@ export function tryParseTaskMatrixConfig(
   schema: BillingUsageSchema
 ): TaskMatrixConfig | null {
   if (!expression) return null
-  const tiers = parseTaskTiersFromExpr(expression, schema)
+  const tiers = parseTaskTiersFromExpr(expression, schema, true)
   if (tiers.length === 0) return null
 
   const numberFields = getTaskNumberFields(schema)
-  const combinations = getTaskEnumCombinations(schema)
+  const combinations = getTaskConditionCombinations(schema)
   const fallbackTier = tiers.at(-1)
   if (!fallbackTier || fallbackTier.conditions.length !== 0) return null
 
   for (const tier of tiers) {
     const fields = new Set(tier.conditions.map((condition) => condition.field))
-    if (fields.size !== tier.conditions.length) return null
+    if (
+      fields.size !== tier.conditions.length ||
+      tier.conditions.some(
+        ({ field }) => schema[field]?.pricingDisplay === 'audit'
+      )
+    ) {
+      return null
+    }
   }
 
   const rows = combinations.map((combination) => {
@@ -263,7 +285,7 @@ export function tryParseTaskMatrixConfig(
 
 export function evaluateTaskVisualConfig(
   config: TaskVisualConfig,
-  sample: Record<string, number | string>,
+  sample: Record<string, number | string | boolean>,
   schema?: BillingUsageSchema
 ): TaskPreviewResult | null {
   const fallback = config.tiers.at(-1)
@@ -272,7 +294,7 @@ export function evaluateTaskVisualConfig(
   let matchedTier = fallback
   for (const tier of config.tiers.slice(0, -1)) {
     const matches = tier.conditions.every(
-      (condition) => sample[condition.field] === condition.value
+      (condition) => String(sample[condition.field]) === condition.value
     )
     if (matches) {
       matchedTier = tier
@@ -366,9 +388,9 @@ export function normalizeTaskVisualConfig(
     getTaskNumberFields(schema).map(([field]) => field)
   )
   const enumFields = new Map(
-    getTaskEnumFields(schema).map(([field, definition]) => [
+    getTaskConditionFields(schema).map(([field, definition]) => [
       field,
-      definition.enum ?? [],
+      taskConditionValues(definition),
     ])
   )
 
@@ -442,11 +464,14 @@ function generateTaskTierCall(
   return `tier(${JSON.stringify(tier.label)}, ${generateTaskTierBody(tier, numberFields)})`
 }
 
-function generateTaskCondition(conditions: TaskVisualCondition[]): string {
+function generateTaskCondition(
+  conditions: TaskVisualCondition[],
+  schema: BillingUsageSchema
+): string {
   return conditions
     .map(
       (condition) =>
-        `u(${JSON.stringify(condition.field)}) == ${JSON.stringify(condition.value)}`
+        `u(${JSON.stringify(condition.field)}) == ${schema[condition.field]?.type === 'boolean' ? condition.value : JSON.stringify(condition.value)}`
     )
     .join(' && ')
 }
@@ -470,7 +495,7 @@ export function generateTaskExprFromConfig(
       parts.push(call)
       continue
     }
-    const condition = generateTaskCondition(tier.conditions)
+    const condition = generateTaskCondition(tier.conditions, schema)
     if (!condition) return ''
     parts.push(`${condition} ? ${call}`)
   }
@@ -482,8 +507,17 @@ export function tryParseTaskVisualConfig(
   schema: BillingUsageSchema
 ): TaskVisualConfig | null {
   if (!expression) return null
-  const tiers = parseTaskTiersFromExpr(expression, schema)
-  if (tiers.length === 0) return null
+  const tiers = parseTaskTiersFromExpr(expression, schema, true)
+  if (
+    tiers.length === 0 ||
+    tiers.some((tier) =>
+      tier.conditions.some(
+        ({ field }) => schema[field]?.pricingDisplay === 'audit'
+      )
+    )
+  ) {
+    return null
+  }
   return normalizeTaskVisualConfig(
     {
       tiers: tiers.map((tier) => ({
@@ -491,7 +525,7 @@ export function tryParseTaskVisualConfig(
         conditions: tier.conditions,
         constant: tier.constant,
         unitPrices: tier.unitPrices,
-        freeQuantities: { ...(tier.freeQuantities ?? {}) },
+        freeQuantities: { ...tier.freeQuantities },
       })),
     },
     schema

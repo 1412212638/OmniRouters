@@ -14,8 +14,8 @@ export type NativeRoute = { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type ProtocolName = "openai_responses" | "openai_video";
 export type ResponsesMode = "stream" | "sync" | "background";
 export type ProtocolClaim = "openai_video" | { name: "openai_responses"; supports: readonly ResponsesMode[]; models?: readonly string[] } | { name: "openai_video"; models?: readonly string[] };
-export type UsageFieldSchema = { type: "number"; unit: "second" | "count" | "token" | "credit"; max?: number; description?: LocalizedText } | { type: "number"; max: number; unit?: never; description?: LocalizedText } | { type: "boolean"; description?: LocalizedText } | { enum: readonly string[]; description?: LocalizedText };
-export type UsageExample = { label: string; facts: Readonly<Record<string, string | number>> };
+export type UsageFieldSchema = { type: "number"; unit: "second" | "count" | "token" | "credit"; max?: number; description?: LocalizedText } | { type: "number"; max: number; unit?: never; description?: LocalizedText } | { type: "boolean"; pricingDisplay?: "audit"; pricingOptionsByResolution?: Readonly<Record<string, readonly ("true" | "false")[]>>; description?: LocalizedText } | { enum: readonly string[]; pricingOptionsByResolution?: Readonly<Record<string, readonly string[]>>; description?: LocalizedText };
+export type UsageExample = { label: string; facts: UsageFacts };
 
 export interface Meta {
   apiVersion: 1; key: string; name: string; icon?: string; description?: LocalizedText;

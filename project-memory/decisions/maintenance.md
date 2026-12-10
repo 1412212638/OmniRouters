@@ -253,6 +253,8 @@ Sources: [dashboard session handling](../../controller/auth_session.go), [scoped
 
 2026-12-10 核实，旧实现将调用方的 `audio_seconds` 用于预扣，完成钩子只返回 `credits`，使用秒价表达式的任务会沿用初始时长。现以 60 秒音频估算预扣，按最终积分折算回原表达式的 `audio_seconds` 结算。MV 1.0 的标准/高品质以及对口型消耗按 [Vidu 价格页](https://platform.vidu.cn/pricing) 与 [MV 文档](https://platform.vidu.cn/docs/api-reference/solutions/entertainment/one-click-ai-mv) 核对。MV 2.0 的 1080p 基准沿用本站原模拟定价 25/28 积分每秒，公开价格表本次仅查到 720p 的 21/24。已有秒价表达式继续生效，积分核账信息供管理员查看。仅本地模拟验证，尚未核对真实付费订单。来源见[插件](../../plugins/tasks/vidu/plugin.js)、[现有价格示例](../../web/default/mock/server.mjs)及[详细计算示例](../../docs/vidu-model-parameters.md#mv-按秒结算与后台配置)。
 
+2026-12-10 根据线上后台截图修正[任务定价表](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.tsx)。[插件元数据](../../plugins/tasks/vidu/plugin.js)按分辨率限定可选条件；MV 1.0 可直接设置五档，MV 2.0 可设置八档。仅核账的布尔字段不参与表格展开。表达式仍为保存格式，已有分辨率价格与模型继承价在打开表格时按适用档位回显。已在本地组件验证读写、重开及计价结果，生产配置由运营方维护。
+
 ## Vidu 一次性解说剧与短剧
 
 2026-12-10 按 Vidu 官方接口文档扩展既有 Vidu 插件，新增 `agent-explain-comic-1.0` 与 `agent-short-play-1.0`。两者复用同一渠道 API Key，提交后由网关按任务 ID 轮询并代理最终视频。短剧只实现一次性创建、查询和成片交付，不包含分镜重生成或重新合成。请求支持清晰度、比例和质量，短剧额外提供请求时长，剧本字符上限 20,000,000；上游提交 JSON 限制为 20 MiB。短剧文档表格与 cURL 示例的 Authorization 前缀不同，本实现沿用现有 Vidu 插件及示例中的 `Token` 写法；线上鉴权仍待真实渠道请求确认。2026-12-10 按用户确认加入基于实际积分的每秒结算。来源：[解说剧 API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/one-click-narrated-drama)、[短剧 API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/short-play)、[插件实现](../../plugins/tasks/vidu/plugin.js)及[回归测试](../../plugins/vidu_narrative_test.go)。

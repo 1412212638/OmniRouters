@@ -25,7 +25,8 @@ import {
 } from './billing-expr'
 import { readConditionalTaskPricing } from './billing-expression/task-display'
 import {
-  getTaskEnumFields,
+  getTaskConditionFields,
+  getTaskConditionCombinations,
   taskMatrixRowLabel,
   tryParseTaskMatrixConfig,
 } from './task-expr'
@@ -41,7 +42,7 @@ export function getTaskMatrixDisplayTiers(
   schema: BillingUsageSchema | null | undefined
 ): ParsedTaskTier[] | null {
   if (!schema) return null
-  if (getTaskEnumFields(schema).length === 0) return null
+  if (getTaskConditionFields(schema).length === 0) return null
 
   const matrix = tryParseTaskMatrixConfig(expression, schema)
   if (!matrix) return null
@@ -70,10 +71,16 @@ export function getTaskPricingDisplayTiers(
     return readConditionalTaskPricing(billingExpr, schema) ?? []
   }
   const fallback = tiers.at(-1)
-  if (schema && tiers.length === 1 && fallback && !fallback.conditions.length && !fallback.conditionText) {
-    const conditions = getTaskEnumFields(schema)
-      .filter(([, field]) => field.enum?.length === 1)
-      .map(([field, definition]) => ({ field, value: definition.enum![0] }))
+  if (
+    schema &&
+    tiers.length === 1 &&
+    fallback &&
+    !fallback.conditions.length &&
+    !fallback.conditionText
+  ) {
+    const conditions = getTaskConditionFields(schema).flatMap(([field, definition]) =>
+      definition.enum?.length === 1 ? [{ field, value: definition.enum[0] }] : []
+    )
     if (conditions.length) return [{ ...fallback, conditions }]
   }
   if (!schema || tiers.length < 2 || !fallback) return tiers
@@ -85,19 +92,15 @@ export function getTaskPricingDisplayTiers(
       )
     ),
   ].sort()
-  let combinations: TaskTierCondition[][] = [[]]
-  for (const field of fields) {
-    const definition = schema[field]
-    const values =
-      definition?.type === 'boolean' ? ['false', 'true'] : definition?.enum
-    // Avoid expanding large plugin schemas merely to name a fallback row.
-    if (!values?.length || combinations.length * values.length > 256) {
-      return tiers
-    }
-    combinations = combinations.flatMap((combination) =>
-      values.map((value) => [...combination, { field, value }])
-    )
-  }
+  if (fields.some((field) => !schema[field])) return tiers
+  const visibleSchema = Object.fromEntries(
+    fields.map((field) => [field, schema[field]])
+  )
+  const combinations: TaskTierCondition[][] = getTaskConditionCombinations(
+    visibleSchema
+  ).map((row) =>
+    Object.entries(row).map(([field, value]) => ({ field, value }))
+  )
   const remaining = combinations.filter(
     (combination) =>
       !previous.some((tier) =>

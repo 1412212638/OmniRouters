@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import {
   isTaskCharacterField,
@@ -13,7 +14,7 @@ import {
 import {
   createDefaultTaskMatrixConfig,
   generateTaskExprFromConfig,
-  getTaskEnumFields,
+  getTaskConditionFields,
   getTaskNumberFields,
   taskMatrixRowLabel,
   taskMatrixToTiers,
@@ -28,17 +29,12 @@ import {
 import type { BillingUsageSchema } from '@/features/pricing/types'
 
 import { isSeedAudioPricingSchema } from '@/features/pricing/lib/seed-audio-pricing'
+import {
+  combineBillingExpr,
+  splitBillingExprAndRequestRules,
+} from '@/features/pricing/lib/billing-expr'
 import { SeedAudioPricingEditor } from './seed-audio-pricing-editor'
 import { DraftNumberInput } from './pricing-number-input'
-
-function normalizeConfig(config: TaskMatrixConfig, schema: BillingUsageSchema) {
-  return {
-    rows:
-      config.rows.length > 0
-        ? config.rows
-        : createDefaultTaskMatrixConfig(schema).rows,
-  }
-}
 
 type TaskUsagePricingEditorProps = {
   schema?: BillingUsageSchema
@@ -57,31 +53,58 @@ export function TaskUsagePricingEditor(props: TaskUsagePricingEditorProps) {
 function TaskMatrixPricingEditor({
   schema,
   expression,
+  inheritedExpression,
   onExpressionChange,
 }: TaskUsagePricingEditorProps) {
   const { t, i18n } = useTranslation()
-  const [config, setConfig] = useState<TaskMatrixConfig | null>(null)
+  const effectiveExpression = expression.trim() || inheritedExpression || ''
   const numberFields = useMemo(() => getTaskNumberFields(schema), [schema])
-  const enumFields = useMemo(() => getTaskEnumFields(schema), [schema])
+  const enumFields = useMemo(() => getTaskConditionFields(schema), [schema])
 
-  useEffect(() => {
-    if (!schema || numberFields.length === 0) {
-      setConfig(null)
-      return
-    }
-    const parsed = tryParseTaskMatrixConfig(expression, schema)
-    setConfig(
-      normalizeConfig(parsed ?? createDefaultTaskMatrixConfig(schema), schema)
-    )
-  }, [expression, numberFields.length, schema])
+  const empty = useMemo(
+    () => schema && createDefaultTaskMatrixConfig(schema),
+    [schema]
+  )
+  const config = useMemo(
+    () =>
+      schema && effectiveExpression
+        ? tryParseTaskMatrixConfig(effectiveExpression, schema)
+        : empty,
+    [effectiveExpression, empty, schema]
+  )
 
-  if (!schema || numberFields.length === 0 || !config) return null
+  if (!schema || numberFields.length === 0 || !empty) return null
 
   const updateConfig = (next: TaskMatrixConfig) => {
-    setConfig(next)
     const tiers = taskMatrixToTiers(next, schema)
     const nextExpression = generateTaskExprFromConfig({ tiers }, schema)
-    if (nextExpression) onExpressionChange(nextExpression)
+    if (nextExpression) {
+      const { requestRuleExpr } =
+        splitBillingExprAndRequestRules(effectiveExpression)
+      onExpressionChange(combineBillingExpr(nextExpression, requestRuleExpr))
+    }
+  }
+
+  if (!config?.rows.length) {
+    return (
+      <Field>
+        <FieldLabel>{t('Task pricing')}</FieldLabel>
+        <Textarea
+          aria-label={t('Billing expression')}
+          value={effectiveExpression}
+          onChange={(event) => onExpressionChange(event.target.value)}
+        />
+        {empty.rows.length > 0 && (
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => updateConfig(empty)}
+          >
+            {t('Start a new price table')}
+          </Button>
+        )}
+      </Field>
+    )
   }
 
   const updatePrice = (rowIndex: number, field: string, value: number) => {
@@ -146,15 +169,17 @@ function TaskMatrixPricingEditor({
           )}
         </AlertDescription>
       </Alert>
-      {schema.billable_seconds && schema.credits && schema.resolution && (
-        <Alert className='mt-3'>
-          <AlertDescription className='text-xs leading-5'>
-            {t(
-              'Vidu narrative models settle from actual credits, converted to billable seconds by resolution. Credit rates are 20/25 per second for explain comic at 720p/1080p, and 28/58 for short play. Enter your customer-facing currency price per second below.'
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
+      {schema.billable_seconds &&
+        schema.script_characters &&
+        schema.resolution && (
+          <Alert className='mt-3'>
+            <AlertDescription className='text-xs leading-5'>
+              {t(
+                'Vidu narrative models settle from actual credits, converted to billable seconds by resolution. Credit rates are 20/25 per second for explain comic at 720p/1080p, and 28/58 for short play. Enter your customer-facing currency price per second below.'
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
       {numberFields.some(([field, definition]) =>
         isTaskCharacterField(field, definition)
       ) && (
@@ -217,7 +242,11 @@ function TaskMatrixPricingEditor({
               >
                 <td className='px-3 py-2 font-medium'>
                   {Object.entries(row.combination)
-                    .map(([field, value]) => taskEnumLabel(schema[field], value, i18n.language))
+                    .map(([field, value]) =>
+                      schema[field]?.type === 'boolean'
+                        ? `${taskPriceLabel(schema[field].description, field, i18n.language)} · ${value === 'true' ? t('Yes') : t('No')}`
+                        : taskEnumLabel(schema[field], value, i18n.language)
+                    )
                     .join(' · ') || taskMatrixRowLabel(row.combination)}
                 </td>
                 <td className='px-3 py-2'>
@@ -278,7 +307,7 @@ function TaskMatrixPricingEditor({
       )}
       <div className='mt-3 flex items-center justify-between gap-3'>
         <code className='bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 text-xs'>
-          {expression ||
+          {effectiveExpression ||
             t('Expression will be generated after entering prices')}
         </code>
         <Button
@@ -287,8 +316,8 @@ function TaskMatrixPricingEditor({
           size='sm'
           onClick={() => {
             if (!schema) return
-            const reset = createDefaultTaskMatrixConfig(schema)
-            updateConfig(reset)
+            if (inheritedExpression !== undefined) onExpressionChange('')
+            else updateConfig(empty)
           }}
         >
           {t('Reset')}

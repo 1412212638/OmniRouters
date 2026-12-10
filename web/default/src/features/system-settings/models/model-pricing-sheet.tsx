@@ -1246,7 +1246,7 @@ export const ModelPricingEditorPanel = forwardRef<
                                       inheritedExpression={
                                         pricingMode === 'tiered_expr'
                                           ? combineBillingExpr(billingExpr, requestRuleExpr)
-                                          : undefined
+                                          : ''
                                       }
                                       expression={
                                         pluginBillingExpressions[plugin.key] ||
