@@ -84,6 +84,7 @@ func TestViduNarrativeOneShotModels(t *testing.T) {
 		request    map[string]any
 		path       string
 		wantAction string
+		wantAuth   string
 	}{
 		{
 			name:  "explain comic",
@@ -96,6 +97,7 @@ func TestViduNarrativeOneShotModels(t *testing.T) {
 			},
 			path:       "/ent/v1/explain-comic/tasks",
 			wantAction: "explain_comic",
+			wantAuth:   "Token test-key",
 		},
 		{
 			name:  "short play",
@@ -108,6 +110,7 @@ func TestViduNarrativeOneShotModels(t *testing.T) {
 			},
 			path:       "/ent/v1/short-play/tasks",
 			wantAction: "short_play",
+			wantAuth:   "Bearer test-key",
 		},
 	}
 
@@ -122,7 +125,7 @@ func TestViduNarrativeOneShotModels(t *testing.T) {
 			request := viduTestObject(t, value)
 			assert.Equal(t, "https://api.vidu.cn"+tc.path, request["url"])
 			assert.Equal(t, tc.wantAction, request["action"])
-			assert.Equal(t, "Token test-key", request["headers"].(map[string]any)["Authorization"])
+			assert.Equal(t, tc.wantAuth, request["headers"].(map[string]any)["Authorization"])
 			body := request["body"].(map[string]any)
 			assert.Equal(t, tc.request["script_name"], body["script_name"])
 			assert.Equal(t, tc.request["script_content"], body["script_content"])
@@ -151,6 +154,7 @@ func TestViduNarrativeOneShotModels(t *testing.T) {
 			} else {
 				assert.Equal(t, "https://api.vidu.cn/ent/v2/tasks/upstream-task/creations", query["url"])
 			}
+			assert.Equal(t, tc.wantAuth, query["headers"].(map[string]any)["Authorization"])
 		})
 	}
 }
@@ -317,7 +321,7 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		assert.Equal(t, "https://cdn.example/final.mp4", viduTestObject(t, parsed)["url"])
 	})
 
-	t.Run("general film settles successful scene seconds and one composition", func(t *testing.T) {
+	t.Run("general film estimates video seconds and settles returned credits", func(t *testing.T) {
 		model := "agent-general-film-1.0"
 		request := map[string]any{
 			"images":   []any{"https://cdn.example/one.jpg", "https://cdn.example/two.jpg"},
@@ -331,7 +335,15 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		require.NoError(t, err)
 		built := viduTestObject(t, value)
 		assert.Equal(t, "https://api.vidu.cn/ent/v2/one-click/general_one_click", built["url"])
-		assert.Equal(t, float64(12.025), viduTestObject(t, built["usageFacts"])["billable_seconds"])
+		preconsumeFacts := viduTestObject(t, built["usageFacts"])
+		assert.Equal(t, float64(12), preconsumeFacts["billable_seconds"])
+		assert.Equal(t, float64(480), preconsumeFacts["credits"])
+		assert.NotContains(t, preconsumeFacts, "compose_count")
+
+		request["duration"] = float64(1)
+		_, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", ctx)
+		require.ErrorContains(t, err, "duration must be an integer from 10 to 180")
+		request["duration"] = float64(12)
 
 		queryValue, err := plugin.Engine.Call(t.Context(), "buildQueryRequest", map[string]any{
 			"model": model, "upstreamModel": model, "baseUrl": "https://api.vidu.cn", "apiKey": "test-key", "taskId": "job-7",
@@ -339,7 +351,9 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "https://api.vidu.cn/ent/v2/one-click/general_one_click/job-7", viduTestObject(t, queryValue)["url"])
 
-		body := map[string]any{"job_records": []any{map[string]any{"jobs": []any{
+		body := map[string]any{"credits": float64(290), "job_records": []any{map[string]any{"jobs": []any{
+			map[string]any{"type": "generate_video", "state": "success", "mv_generate_video_input": map[string]any{"duration": float64(3)}},
+			map[string]any{"type": "generate_video", "state": "success", "mv_generate_video_input": map[string]any{"duration": float64(3)}},
 			map[string]any{"type": "generate_video", "state": "success", "mv_generate_video_input": map[string]any{"duration": float64(4)}},
 			map[string]any{"type": "generate_video", "state": "failed", "mv_generate_video_input": map[string]any{"duration": float64(2)}},
 			map[string]any{"type": "compose_video", "state": "success", "signed_url": "https://cdn.example/final.mp4"},
@@ -347,10 +361,33 @@ func TestViduOneClickVideoModels(t *testing.T) {
 		completed, err := plugin.Engine.Call(t.Context(), "extractUsageOnComplete", map[string]any{"upstreamModel": model}, map[string]any{}, body)
 		require.NoError(t, err)
 		facts := viduTestObject(t, completed)
-		assert.Equal(t, float64(4), facts["video_seconds"])
+		assert.Equal(t, float64(10), facts["video_seconds"])
 		assert.Equal(t, float64(1), facts["compose_count"])
-		assert.InDelta(t, 4.025, facts["billable_seconds"], 1e-9)
-		assert.Equal(t, float64(161), facts["credits"])
+		assert.InDelta(t, 7.25, facts["billable_seconds"], 1e-9)
+		assert.Equal(t, float64(290), facts["credits"])
+		assert.Equal(t, true, facts["credits_actual"])
+
+		completedWithoutCredits, err := plugin.Engine.Call(
+			t.Context(), "extractUsageOnComplete", map[string]any{"upstreamModel": model},
+			map[string]any{"status": "SUCCESS"}, map[string]any{"state": "success"},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, true, viduTestObject(t, completedWithoutCredits)["reconciliation_pending"])
+		completedWithExcessiveCredits, err := plugin.Engine.Call(
+			t.Context(), "extractUsageOnComplete", map[string]any{"upstreamModel": model},
+			map[string]any{"status": "SUCCESS"}, map[string]any{"credits": float64(7201)},
+		)
+		require.NoError(t, err)
+		assert.Equal(t, true, viduTestObject(t, completedWithExcessiveCredits)["reconciliation_pending"])
+
+		completedWithZeroCredits, err := plugin.Engine.Call(
+			t.Context(), "extractUsageOnComplete", map[string]any{"upstreamModel": model},
+			map[string]any{}, map[string]any{"credits": float64(0)},
+		)
+		require.NoError(t, err)
+		zeroFacts := viduTestObject(t, completedWithZeroCredits)
+		assert.Equal(t, float64(0), zeroFacts["credits"])
+		assert.Equal(t, true, zeroFacts["credits_actual"])
 
 		parsed, err := plugin.Engine.Call(t.Context(), "parseTaskResult", map[string]any{"upstreamModel": model}, body)
 		require.NoError(t, err)

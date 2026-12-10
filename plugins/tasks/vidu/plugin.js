@@ -139,14 +139,14 @@ export const meta = {
     {
       models: ["agent-general-film-1.0"],
       schema: {
-        billable_seconds: { type: "number", unit: "second", max: 180.025, description: { en: "Generated video duration plus composition credit converted to seconds", zh: "生成视频时长及折算后的成片合成积分" } },
+        billable_seconds: { type: "number", unit: "second", max: 180, description: { en: "Estimated billable video duration", zh: "预估计费视频时长" } },
         video_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
-        compose_count: { type: "number", unit: "count", max: 1, unitLabel: { en: "task", zh: "次" }, description: { en: "Composition fee", zh: "成片合成费" } },
-        credits: { type: "number", unit: "credit", max: 7201, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
+        compose_count: { type: "number", unit: "count", max: 1, pricingDisplay: "audit", unitLabel: { en: "task", zh: "次" }, description: { en: "Successful composition records returned by the provider", zh: "上游回报的成功合成记录数，仅供审计" } },
+        credits: { type: "number", unit: "credit", max: 7200, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
         credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
       },
       examples: [
-        { label: "15s · 1 composition", facts: { billable_seconds: 15.025, video_seconds: 15, compose_count: 1, credits: 601, credits_actual: false } },
+        { label: "15s", facts: { billable_seconds: 15, video_seconds: 15, credits: 600, credits_actual: false } },
       ],
     },
     {
@@ -195,7 +195,6 @@ const MV_HIGH_RATE = { "540p": 6, "720p": 24, "1080p": 29 };
 // The 1080p premium conversion uses the platform's existing MV pricing tiers.
 const MV_PREMIUM_RATE = { "720p": { perform: 21, other: 24 }, "1080p": { perform: 25, other: 28 } };
 const GENERAL_FILM_CREDITS_PER_SECOND = 40;
-const GENERAL_FILM_COMPOSE_CREDITS = 1;
 const MAX_NARRATIVE_BILLABLE_SECONDS = 3600;
 const MAX_ONE_CLICK_VIDEO_SECONDS = 180;
 
@@ -512,8 +511,8 @@ function videoReplicateRequest(ctx, req) {
 function generalFilmRequest(ctx, req) {
   const images = urlList(req.images, "images", 1, 7);
   const duration = Number(req.duration);
-  if (!Number.isInteger(duration) || duration < 1 || duration > MAX_ONE_CLICK_VIDEO_SECONDS) {
-    throw new Error("duration must be an integer from 1 to 180");
+  if (!Number.isInteger(duration) || duration < 10 || duration > MAX_ONE_CLICK_VIDEO_SECONDS) {
+    throw new Error("duration must be an integer from 10 to 180");
   }
   const prompt = trimmed(req.prompt);
   if ([...prompt].length > 3000) throw new Error("prompt must be at most 3000 characters");
@@ -527,8 +526,6 @@ function generalFilmRequest(ctx, req) {
     body.payload = req.payload;
   }
   validateViduTaskBodySize(body);
-  const composeCount = 1;
-  const billableSeconds = duration + composeCount * GENERAL_FILM_COMPOSE_CREDITS / GENERAL_FILM_CREDITS_PER_SECOND;
   return {
     url: ctx.baseUrl + "/ent/v2/one-click/general_one_click",
     method: "POST",
@@ -536,10 +533,9 @@ function generalFilmRequest(ctx, req) {
     body: body,
     action: "general_film",
     usageFacts: {
-      billable_seconds: billableSeconds,
+      billable_seconds: duration,
       video_seconds: duration,
-      compose_count: composeCount,
-      credits: duration * GENERAL_FILM_CREDITS_PER_SECOND + composeCount * GENERAL_FILM_COMPOSE_CREDITS,
+      credits: duration * GENERAL_FILM_CREDITS_PER_SECOND,
       credits_actual: false,
       aspect_ratio: aspectRatio,
     },
@@ -721,7 +717,7 @@ function narrativeDramaRequest(ctx, req, model) {
   return {
     url: ctx.baseUrl + (shortPlay ? "/ent/v1/short-play/tasks" : "/ent/v1/explain-comic/tasks"),
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: (shortPlay ? "Bearer " : "Token ") + ctx.apiKey },
     body: body,
     action: shortPlay ? "short_play" : "explain_comic",
     usageFacts: {
@@ -911,7 +907,7 @@ export function buildQueryRequest(ctx) {
     return {
       url: ctx.baseUrl + taskPath,
       method: "GET",
-      headers: { Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+      headers: { Accept: "application/json", Authorization: (isNarrativeShortPlay(model) ? "Bearer " : "Token ") + ctx.apiKey },
     };
   }
   return {
@@ -1029,17 +1025,22 @@ function completedVideoUsage(ctx, taskResult, body, model) {
     return advertisingCompletionUsage(ctx, body) || { reconciliation_pending: true };
   }
   if (model === "agent-general-film-1.0") {
+    const root = body.data && typeof body.data === "object" ? body.data : body;
+    const credits = root.credits;
+    if (
+      !Number.isSafeInteger(credits) ||
+      credits < 0 ||
+      credits > MAX_ONE_CLICK_VIDEO_SECONDS * GENERAL_FILM_CREDITS_PER_SECOND
+    ) {
+      return null;
+    }
     const generatedSeconds = successfulGeneratedSeconds(body);
     const composeCount = successfulCompositionCount(body);
-    if (generatedSeconds === null || generatedSeconds > MAX_ONE_CLICK_VIDEO_SECONDS || composeCount !== 1) return null;
-    const billableSeconds = generatedSeconds + composeCount * GENERAL_FILM_COMPOSE_CREDITS / GENERAL_FILM_CREDITS_PER_SECOND;
-    return {
-      billable_seconds: billableSeconds,
-      video_seconds: generatedSeconds,
-      compose_count: composeCount,
-      credits: generatedSeconds * GENERAL_FILM_CREDITS_PER_SECOND + composeCount * GENERAL_FILM_COMPOSE_CREDITS,
-      credits_actual: true,
-    };
+    if (generatedSeconds !== null && generatedSeconds > MAX_ONE_CLICK_VIDEO_SECONDS) return null;
+    const usage = { billable_seconds: credits / GENERAL_FILM_CREDITS_PER_SECOND, credits: credits, credits_actual: true };
+    if (generatedSeconds !== null) usage.video_seconds = generatedSeconds;
+    if (composeCount > 0) usage.compose_count = composeCount;
+    return usage;
   }
   const root = body.data && typeof body.data === "object" ? body.data : body;
   const derived = root.derived_data && typeof root.derived_data === "object" ? root.derived_data : {};

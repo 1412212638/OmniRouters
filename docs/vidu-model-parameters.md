@@ -24,6 +24,94 @@ Content-Type: application/json
 - `/v1/responses` 返回 Response ID 后，使用 `GET /v1/responses/{response_id}` 查询。
 - 任务完成后，视频由网关的结果地址代理交付。具体地址见返回对象中的结果字段。
 
+### 创建响应、轮询状态与结果
+
+创建成功表示网关已接受任务，不代表视频已经生成。任务 ID 用于后续查询。不同 API 入口采用不同的响应格式。
+
+使用 `POST /v1/video/generations` 时，创建和查询都返回 `code` 与 `data` 包装。字段以当前网关的公开任务响应为准：
+
+```json
+{
+  "code": "success",
+  "data": {
+    "task_id": "task_example123",
+    "model": "agent-mv-1.0",
+    "action": "one_click_mv",
+    "status": "QUEUED",
+    "progress": "10%",
+    "created_at": 1796918400,
+    "updated_at": 1796918400,
+    "submit_time": 1796918400,
+    "start_time": 0,
+    "finish_time": 0
+  }
+}
+```
+
+轮询 `GET /v1/video/generations/{task_id}`，直到 `data.status` 进入终态。状态值包括 `NOT_START`、`SUBMITTED`、`QUEUED`、`IN_PROGRESS`、`SUCCESS`、`FAILURE` 和 `UNKNOWN`。它们分别表示尚未开始、已提交、排队、生成中、成功、失败和状态暂不可识别。`progress` 是网关记录的进度百分比，排队和生成期间可能多次不变。未开始时间为 `0`。失败时响应会附带经过网关筛选的 `error` 和兼容字段 `fail_reason`，不会透传原始上游错误文本。
+
+成功响应示例：
+
+```json
+{
+  "code": "success",
+  "data": {
+    "task_id": "task_example123",
+    "model": "agent-mv-1.0",
+    "action": "one_click_mv",
+    "status": "SUCCESS",
+    "progress": "100%",
+    "created_at": 1796918400,
+    "updated_at": 1796918520,
+    "submit_time": 1796918400,
+    "start_time": 1796918410,
+    "finish_time": 1796918520,
+    "result_url": "https://gateway.example/v1/videos/task_example123/content",
+    "metadata": {
+      "url": "https://provider.example/signed-result.mp4"
+    }
+  }
+}
+```
+
+失败响应会带有公开错误分类，例如：
+
+```json
+{
+  "code": "success",
+  "data": {
+    "task_id": "task_example123",
+    "model": "agent-mv-1.0",
+    "status": "FAILURE",
+    "progress": "30%",
+    "error": {
+      "code": "video_generation_failed",
+      "message": "Video generation failed. Please retry or contact support with the task ID."
+    },
+    "fail_reason": "Video generation failed. Please retry or contact support with the task ID."
+  }
+}
+```
+
+`result_url` 是网关代理的取片地址。可对它发起 GET 请求下载视频，或请求 `GET /v1/videos/{task_id}/content`。`metadata.url` 是上游结果地址，可能含有时效性签名，集成方优先使用 `result_url`。任务未成功时不会返回结果地址。
+
+使用 OpenAI Video 兼容入口 `POST /v1/videos` 时，创建和查询返回扁平视频对象，而不是上述 `code/data` 包装：
+
+```json
+{
+  "id": "task_example123",
+  "object": "video",
+  "model": "agent-mv-1.0",
+  "status": "queued",
+  "progress": 10,
+  "created_at": 1796918400
+}
+```
+
+该入口的状态会映射为 `queued`、`in_progress`、`completed` 或 `failed`。成功时响应的 `metadata.url` 为结果地址，`metadata.proxy_url` 为网关代理地址；失败时提供经过筛选的 `error` 对象。用 `GET /v1/videos/{id}` 轮询，并用 `GET /v1/videos/{id}/content` 获取代理视频。
+
+本节 JSON 中的域名和任务 ID 均为示意值。真实 MV 调用记录见下方「MV 实际调用记录」。
+
 视频复刻、通用成片都通过 Vidu 插件创建异步任务。源媒体只传 Vidu 可访问的 HTTP(S) URL。网关不会接收或转存这两个模型的 Base64 视频素材。
 
 ## 电商成片
@@ -109,6 +197,31 @@ curl "$BASE_URL/v1/videos/$TASK_ID" -H "Authorization: Bearer $API_KEY"
 ```
 
 使用 Responses API 时，向 `POST /v1/responses` 提交相同的模型参数，并加入 `"background": true`，再用 `GET /v1/responses/{response_id}` 查询。完成后，视频地址位于 `output` 消息的 `output_text` 内容中，以 `<video src="…">` 的形式返回。
+
+Responses 查询遵循 Responses API 的响应对象格式。下面展示成功结果的关键结构，`response_id` 和视频地址均为示意值：
+
+```json
+{
+  "id": "resp_example123",
+  "object": "response",
+  "status": "completed",
+  "output": [
+    {
+      "type": "message",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "<video src=\"https://gateway.example/v1/videos/task_example123/content\"></video>",
+          "annotations": [],
+          "logprobs": []
+        }
+      ]
+    }
+  ]
+}
+```
 
 ## 官方定价
 
@@ -219,6 +332,36 @@ Vidu 官方价格页截图列出了标准和高品质的积分/秒费率。按�
 | MV 2.0，1080p | 平台既有基准为演绎 25，其他模式 28 | 按所选模式预扣 60 个计价秒。2026-12-10 核对的公开价格页仅列出 720p；1080p 沿用本站原有定价基准。 |
 
 例如每积分售价 ¥0.05、倍率为 1 时，MV 1.0 的 720p 高品质关闭对口型按 60 × 24 = 1,440 积分预扣 ¥72。完成回报 1,920 积分时，最终收取 ¥96，补扣 ¥24。
+
+### MV 实际调用记录
+
+2026-12-11 在本地网关用同一段 15 秒 MP3 完成了 MV 1.0 和 MV 2.0 的真实上游请求，并通过网关代理检查成片响应。以下是本次实际观察到的字段和值，URL 与任务 ID 已替换为示意值。它们记录一次实测结果，不构成所有任务的固定返回值。
+
+MV 1.0 本次使用 540p、标准品质、关闭对口型。创建时响应包含任务 `id`、`status: "unknown"` 和 `progress: 0`。轮询期间依次观察到 `queued` / 10%、`in_progress` / 30%，最终为 `completed` / 100%。成功查询响应包含 `created_at`、`completed_at`、`id`、`metadata.url`、`metadata.proxy_url`、`model`、`object`、`progress` 和 `status`。不同轮询时刻的时间戳、进度及元数据以实际响应为准。
+
+成功响应结构示例：
+
+```json
+{
+  "id": "task_example123",
+  "object": "video",
+  "model": "agent-mv-1.0",
+  "status": "completed",
+  "progress": 100,
+  "created_at": 1796918400,
+  "completed_at": 1796918520,
+  "metadata": {
+    "url": "https://provider.example/signed-result.mp4",
+    "proxy_url": "https://gateway.example/v1/videos/task_example123/content"
+  }
+}
+```
+
+MV 1.0 实报 114 credits，按该档位折算为 19 个计价秒。MV 2.0 本次使用 720p 演绎模式，实报 399 credits，同样折算为 19 个计价秒。按站点每积分 ¥0.05、倍率为 1 计算，MV 1.0 预扣 ¥18、结算 ¥5.70、退回 ¥12.30；MV 2.0 预扣 ¥63、结算 ¥19.95、退回 ¥43.05。两条任务的代理取片地址均返回 `200 video/mp4`。
+
+普通任务查询响应不包含 Vidu 的 `credits`。积分、`credits_actual` 和计价秒数记录在管理员账单审计字段 `admin_info.vidu_usage_facts` 中，用户可见的查询响应与日志不应被描述为提供上游积分。查询成功但没有有效积分时，预扣会保留并进入待核账；失败任务退款。另一次 MV 1.0 尝试因上游音频下载失败而失败，网关已退回预扣，该失败请求不作为成功样例，也不能据此判断上游是否计费。
+
+后续真实调用中如观察到新的状态、字段或错误结构，应将已脱敏的请求档位和实际响应补记到本节，并注明日期及 API 入口。签名 URL、API Key 和账户信息不得写入示例。
 
 ## 一键生成解说剧
 
@@ -346,7 +489,7 @@ Vidu 官方价格页截图列出了标准和高品质的积分/秒费率。按�
 |---|---:|---|---|
 | `model` | 是 | `agent-general-film-1.0` | OmniRouters 模型名。 |
 | `images` | 是 | 1–7 个 HTTP(S) URL | 参考图片，可传单个 URL 字符串或 URL 数组。 |
-| `duration` | 是 | 整数 1–180 | 请求生成时长，单位秒。 |
+| `duration` | 是 | 整数 10–180 | 请求生成时长，单位秒。低于 10 秒会被网关拒绝。 |
 | `aspect_ratio` | 否 | `1:1`、`16:9`、`9:16`、`4:3`、`3:4`，默认 `16:9` | 输出画面比例。 |
 | `prompt` | 否 | 最多 3,000 个 Unicode 字符 | 对成片内容的补充描述。 |
 | `payload` | 否 | 最多 1,048,576 个 Unicode 字符的字符串 | Vidu 通用成片接口的可选附加参数，按原值传给上游。 |
@@ -367,13 +510,43 @@ Vidu 官方价格页截图列出了标准和高品质的积分/秒费率。按�
 }
 ```
 
-当前用量估算按生成视频 40 credits/秒、成功合成成片额外 1 credit/次计算。管理员为该模型配置统一每积分售价。任务查询使用 `GET /ent/v2/one-click/general_one_click/{task_id}`。完成用量根据成功生成任务的实际时长及成功合成次数计算实际 credits，并按冻结的每积分售价结算。
+网关仅调用一键生成接口创建任务，再调用任务查询接口轮询结果，没有接入片段编辑或独立的重新合成接口，因此预扣只按请求时长 × 40 credits/秒估算，不另收 1 credit 合成费。管理员为该模型配置统一每积分售价。任务查询使用 `GET /ent/v2/one-click/general_one_click/{task_id}`。成功后优先按上游回报的实际 `credits` 和任务提交时冻结的每积分售价结算。
+
+### 实际请求与返回记录
+
+2026-12-11 使用一张公开图片提交最小字段请求。第一次将 `duration` 设为 1 秒，Vidu 返回 HTTP 400，说明有效时长范围为 10–180 秒，没有创建任务。改为 10 秒后任务创建成功。创建响应包含 `created_at`、`id`、`model`、`status` 和 `task_id`。轮询依次观察到网关状态 `NOT_START` / 0%、`IN_PROGRESS` / 30%、`SUCCESS` / 100%。成功查询返回网关 `result_url` 与上游 `metadata.url`。对网关成片地址发起 HEAD 请求得到 `200 video/mp4`，`Content-Length` 为 4,913,497。签名 URL 和任务 ID 在此省略。
+
+上游成功任务数据包含 `state: "success"`、`err_code: ""`、`credits: 290` 和 `job_records`。记录中有 3 秒、3 秒、4 秒的成功视频片段以及 1 条成功合成记录。这是 Vidu 一键生成任务内部返回的记录，不代表网关另行调用了片段编辑或独立重新合成接口。该响应没有出现在面向 API 用户的任务查询体中，查询接口返回的是网关任务状态和代理成片地址。
+
+这次实测发现计费差异。该任务提交时旧实现按 40 credits/秒再加 1 credit 合成费预扣 401 credits，并在无法读取实际用量时按 401 credits 结算 ¥20.05。我们没有调用单独的编辑或重新合成接口，因此这 1 credit 不应纳入预扣，当前预扣估算已改为 10 × 40 = 400 credits，即 ¥20.00。Vidu 成功任务数据实际回报 290 credits，按每积分 ¥0.05 为 ¥14.50。原任务实收 401 credits 与上游回报相差 111 credits，其中 1 credit 来自不适用的合成费假设，另 110 credits 是 400-credit 秒价估算与该次实报之间的差异，原因尚未由这条样本确定。后续成功任务优先采用上游回包中的有效整数 `credits` 并换算为兼容按秒表达式的计价秒数；缺少或无效积分时标记待核账并保留预扣，明确返回 0 时按零结算。本次历史账单尚未调整。
+
+1 秒请求被拒的错误确认了上游最小时长为 10 秒，网关校验现已同步为 10–180 秒。
+
+### 其他 Vidu 模型真实调用记录
+
+2026-12-11 使用本地网关和同一 Vidu 渠道完成以下五个此前未测模型的低成本调用。任务 ID 和签名 URL 不写入文档。每项均通过创建响应拿到任务 ID，再轮询到成功终态。
+
+| 模型 | 本次最低成本参数 | 创建与轮询结果 | 最终回报用量 | 成片检查 |
+|---|---|---|---:|---|
+| `agent-drama-ad-1.0` | 720p 快速，4 秒，短提示词 | 创建 HTTP 200；`NOT_START` → `IN_PROGRESS` → `SUCCESS`，进度最高 100% | 68 credits，按 720p 快速费率折为 3.238 秒 | 网关内容地址返回 `200 video/mp4` |
+| `agent-short-play-1.0` | 720p 标准，2 秒，1200 字剧本，一个角色素材 | 创建 HTTP 200；`NOT_START` → `IN_PROGRESS` → `SUCCESS`，进度最高 100% | 56 credits，按 28 credits/秒折为 2 秒 | 成功查询有结果 URL；延迟检查时网关代理返回 403，上游签名 URL 已不可用，未能确认视频字节可下载 |
+| `agent-ecommerce-ad-1.0` | 1080p，8 秒，一张公开参考图 | 创建 HTTP 200；`NOT_START` → `IN_PROGRESS` → `SUCCESS`，进度从 30% 到 99% 后完成 | 232 credits，按 40 credits/秒折为 5.8 秒 | 网关内容地址返回 `200 video/mp4` |
+| `agent-video-replicate-1.0` | 540p 快速，公开 CC0 视频及一张参考图 | `/v1/videos` 创建 HTTP 200，返回扁平视频对象；`queued` / 10% → `in_progress` / 30% → `completed` / 100% | 35 credits，按 12 credits/秒折为 2.917 秒 | 网关内容地址返回 `200 video/mp4` |
+| `agent-explain-comic-1.0` | 720p 标准，一个汉字剧本，一个角色素材 | 创建 HTTP 200；`NOT_START` → `IN_PROGRESS` → `SUCCESS`，进度最高 100% | 360 credits，按 20 credits/秒折为 18 秒 | 网关内容地址返回 `200 video/mp4` |
+
+上表是各条任务的网关观察结果。除复刻模型的 `/v1/videos` 扁平格式外，任务创建返回 `code: "success"` 和 `data` 对象，包含 `task_id`、`model`、`status` 等字段。查询成功后，任务状态为 `SUCCESS`，提供网关 `result_url` 和 `metadata.url`。积分保存在管理员账单审计字段 `admin_info.vidu_usage_facts`，普通查询响应不暴露 credits。
+
+剧本类接口的通用任务入口仍要求顶层 `prompt`，模型参数放在 `metadata`。短剧上游拒绝了空 `assets`，所以成功请求包含一个最小角色素材。短剧文档明确的 `Bearer` 鉴权方式与原插件实现不一致，本次实测前已修正插件，让短剧创建和查询都使用 `Bearer`，解说剧继续使用 `Token`。
+
+电商成片的 8 秒最低时长按 320 credits 预扣，实际回报 232 credits。剧集广告的 4 秒 720p 快速档按 84 credits 预扣，实际回报 68 credits。复刻任务按固定 60 秒以 720 credits 预扣，实际回报 35 credits。短剧 2 秒按 56 credits 预扣，实际回报也是 56 credits。解说剧的单字脚本按字符估算只预扣 20 credits，但完成后实际生成 18 秒并回报 360 credits。因此短文本预扣可能显著低于最终费用，结算仍依据成功回包的实际 credits。
+
+解说剧曾尝试以 1200 字请求，网关因本地测试账户余额不足而在提交前返回 403，没有发往 Vidu。官方接口文档将 1200 字描述为拆分处理阈值，不是最低字数；随后改为一个汉字完成最低成本的成功调用。本节记录该次成功任务及本地预扣估算，不将拆分阈值解释为最小输入长度。
 
 ## 参数转换与结算边界
 
 - 两个模型均通过 `POST /v1/video/generations` 或 `POST /v1/responses` 创建。`/v1/responses` 请求中的模型专属字段放在请求体顶层。
 - 旧版视频复刻请求可继续携带 `video_seconds`。网关忽略该字段，仍按 60 秒预扣，向 Vidu 提交的请求只包含复刻所需参数。
-- 通用成片提交时按请求时长和 1 次合成估算预扣。任务完成后按 Vidu 成功任务记录中的分镜生成时长与合成任务结算。
+- 通用成片提交时按请求时长 × 40 credits/秒估算预扣，不另计编辑或独立重新合成费。任务完成后按 Vidu 回包的实际 `credits` 结算，折算的 `billable_seconds` 兼容既有按秒定价表达式。成功但缺少有效积分时保留预扣并标记待核账。
 - 成片资源 URL 有时效性。通用成片返回的签名 URL 有效期不足 3 分钟，网关通过任务 artifact 地址代理访问上游视频，但不会将视频另存到对象存储。需要长期保留时，应在链接有效期内下载。
 - 若上游完成查询未提供可用的实际计费数据，插件保留提交时的预扣用量，避免把无法核实的上游结果当作零费用。
 
