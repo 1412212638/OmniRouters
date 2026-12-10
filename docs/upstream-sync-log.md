@@ -6762,4 +6762,4 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 - Removed the two advertising models' hardcoded localized display names. All eight video task models now use the catalog's existing developer/supplier prefix followed by the configured model ID, such as `omnirouters/agent-mv-1.0`.
 - Added a regression case covering the eight model IDs with the configured `omnirouters` supplier. No API identifiers, routing, pricing, model descriptions, or provider metadata changed.
 - Validation: the targeted pricing test file passed all 20 tests, including the eight-model supplier-prefix regression. Frontend typecheck and `git diff --check` passed. The helper file's targeted Oxlint/format checks report pre-existing style issues outside the changed lines. No production configuration or provider request was changed.
-- Result: pending commit and push to origin/main under the operator's current instruction.
+- Result: source commit `f8a280968` pushed to `origin/main` under the operator's direct instruction. Existing untracked deployment documents were left untouched.
