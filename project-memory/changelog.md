@@ -1,5 +1,16 @@
 # 记忆变更记录
 
+## 2026-12-10
+
+- 增加电商成片与剧集广告的渠道鉴权、秒价档位及最终积分核账规则，见[维护决策](decisions/maintenance.md#vidu-广告成片)。
+
+- 记录 Vidu 解说剧与短剧的一次性模型接入、共享凭据、轮询和鉴权文档差异，见[维护决策](decisions/maintenance.md#vidu-一次性解说剧与短剧)。
+- 整理 Vidu MV、解说剧和短剧的参数、默认值、限制、请求示例与公开 API 入口，见[参数说明](../docs/vidu-model-parameters.md)。
+- 补录 Vidu 官方页面展示的解说剧与短剧按秒价格，并注明当前插件缺少按实际成片时长结算的字段，见[参数说明](../docs/vidu-model-parameters.md#官方定价)。
+- 将两个剧本模型改为按实际 Vidu 积分折算计价秒数结算，后台及模型广场按站点货币/秒配置与展示，并记录预扣估算规则，见[维护决策](decisions/maintenance.md#vidu-一次性解说剧与短剧)。
+- 客户使用日志隐藏 Vidu 原始积分和实报标记，管理员日志保留核账明细，见[维护决策](decisions/maintenance.md#vidu-一次性解说剧与短剧)。
+- 记录 Vidu 视频复刻和通用成片新增模型的一次性任务、URL 输入、实际用量结算和签名结果 URL 时效，见[维护决策](decisions/maintenance.md#vidu-视频复刻与通用成片)。
+
 ## 2026-12-09
 
 - 记录默认前端统一自定义下拉菜单及装饰色使用偏好，见[维护决策](decisions/maintenance.md#前端下拉与装饰色)。

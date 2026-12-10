@@ -116,8 +116,10 @@ export function replaceModelInPath(path: string, modelName: string): string {
  * Prefix a model name with its configured developer for public catalog views.
  * Channel suppliers remain separate metadata and do not affect this label.
  */
-export function getDisplayedModelName(model: PricingModel): string {
+export function getDisplayedModelName(model: PricingModel, t?: (key: string) => string): string {
   const modelName = model.model_name || ''
+  if (modelName === 'agent-ecommerce-ad-1.0') return t?.('E-commerce Ad Film') ?? 'E-commerce Ad Film'
+  if (modelName === 'agent-drama-ad-1.0') return t?.('Drama Ads') ?? 'Drama Ads'
   const identityName = (model.developer_name || model.vendor_name)?.trim()
   if (!identityName) return modelName
 

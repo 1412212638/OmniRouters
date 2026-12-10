@@ -248,3 +248,25 @@ Sources: [dashboard session handling](../../controller/auth_session.go), [scoped
 2026-12-09 核实。Waffo 的收银台有效期与付款终态是两个独立事实。主节点分批用下单人、店铺和商户订单号核验生产环境的一次性订单及付款，历史订单没有会话 ID 时也参与。成功付款必须匹配金额和币种，且没有退款或相互矛盾的记录。取消订单须同时排除成功和在途付款。带本地会话 ID 的新订单还处理已验签、明确没有生成订单的会话过期通知。只有由此确认过期的订单可以接收迟到的有效付款通知，复用个人或组织钱包原有的幂等事务。生产钱包查单不采用测试环境付款。收银台超时但证据不足时显示「付款待核验」并重查。
 
 来源为[官方商户查询](https://docs.waffo.ai/api-reference/endpoints/graphql/orders-and-payments)、[客户身份作用域](https://docs.waffo.ai/api-reference/endpoints/auth/customer-endpoints)、[回调](https://docs.waffo.ai/guides/webhooks)、[查单](../../service/waffo_pancake_reconciliation.go)和[调度](../../controller/waffo_pancake_reconciliation.go)。历史订单缺少店铺快照时只能使用当前配置的店铺，查询不到无法推定未付款。真实商户权限和历史数据需部署后验证。
+
+## Vidu MV 成功任务按积分对账
+
+2026-12-10 核实，旧实现将调用方的 `audio_seconds` 用于预扣，完成钩子只返回 `credits`，使用秒价表达式的任务会沿用初始时长。现以 60 秒音频估算预扣，按最终积分折算回原表达式的 `audio_seconds` 结算。MV 1.0 的标准/高品质以及对口型消耗按 [Vidu 价格页](https://platform.vidu.cn/pricing) 与 [MV 文档](https://platform.vidu.cn/docs/api-reference/solutions/entertainment/one-click-ai-mv) 核对。MV 2.0 的 1080p 基准沿用本站原模拟定价 25/28 积分每秒，公开价格表本次仅查到 720p 的 21/24。已有秒价表达式继续生效，积分核账信息供管理员查看。仅本地模拟验证，尚未核对真实付费订单。来源见[插件](../../plugins/tasks/vidu/plugin.js)、[现有价格示例](../../web/default/mock/server.mjs)及[详细计算示例](../../docs/vidu-model-parameters.md#mv-按秒结算与后台配置)。
+
+## Vidu 一次性解说剧与短剧
+
+2026-12-10 按 Vidu 官方接口文档扩展既有 Vidu 插件，新增 `agent-explain-comic-1.0` 与 `agent-short-play-1.0`。两者复用同一渠道 API Key，提交后由网关按任务 ID 轮询并代理最终视频。短剧只实现一次性创建、查询和成片交付，不包含分镜重生成或重新合成。请求支持清晰度、比例和质量，短剧额外提供请求时长，剧本字符上限 20,000,000；上游提交 JSON 限制为 20 MiB。短剧文档表格与 cURL 示例的 Authorization 前缀不同，本实现沿用现有 Vidu 插件及示例中的 `Token` 写法；线上鉴权仍待真实渠道请求确认。2026-12-10 按用户确认加入基于实际积分的每秒结算。来源：[解说剧 API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/one-click-narrated-drama)、[短剧 API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/short-play)、[插件实现](../../plugins/tasks/vidu/plugin.js)及[回归测试](../../plugins/vidu_narrative_test.go)。
+
+2026-12-10 按运营方确认的分辨率定价映射，两个剧本模型改为记录 `billable_seconds` 并按实际完成 `credits` 结算。分辨率 720p/1080p 对应解说剧 20/25 credits/秒、短剧 28/58 credits/秒。后台输入和模型广场展示站点货币/秒价格，定价表达式按分辨率分档；客户使用日志仅显示计价秒数等必要事实，Vidu 积分和实报标记保留在管理员审计明细。提交时按短剧请求时长预扣，自动时长及解说剧按约 400 字/分钟估算，成功后实际积分覆盖估算秒数并走任务差额结算。请求中的质量字段被约束为与分辨率匹配。该规则不作用于原 Vidu 模型。400 字/分钟仅作为预扣估算，尤其用于解说剧时并非独立核实的官方承诺；最终结算以有效实际积分为准。来源：[Vidu 官方短剧 API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/short-play)、[用户提供的定价截图](../../docs/vidu-model-parameters.md#官方定价)、[插件](../../plugins/tasks/vidu/plugin.js)、[任务日志可见性](../../service/task_billing.go)、[后台定价编辑器](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.tsx)。
+
+2026-12-10 增补 [Vidu 模型参数说明](../../docs/vidu-model-parameters.md)，记录 `agent-mv-1.0`、`agent-mv-2.0`、`agent-explain-comic-1.0` 和 `agent-short-play-1.0` 的公开请求字段、网关校验与默认值、请求示例、计价专用的 `audio_seconds`、`/v1/video/generations` 与 `/v1/responses` 入口差异，以及任务查询路径。文档参数以当前插件实现复核，未做真实 Vidu 上游请求。
+
+2026-12-10 根据用户提供的 Vidu 价格页截图记录积分费率和编辑项目。当前实现的具体积分换算、货币/秒定价、预扣估算及差额结算见本节前述补充。独立编辑接口仍未接入。来源：[Vidu 价格页](https://platform.vidu.cn/pricing)、[插件实现](../../plugins/tasks/vidu/plugin.js)及[参数文档](../../docs/vidu-model-parameters.md)。
+
+## Vidu 广告成片
+
+2026-12-10 核对。电商成片按 1080p 定价，剧集广告按 720p 标准、720p 快速、1080p 标准定价。采用用户确认的 40、34、21、85 积分/秒，按提交时的积分率、客户价格表达式和倍率结算最终查询的积分。成功回报缺少有效用量则保留预扣并在任务私有插件状态标记待核账。剧集广告使用同一渠道 Key，创建使用 Bearer、查询使用 Token。Go 运行时、模拟用量与广场详情已验证，真实付费任务及线上配置仍待验收。来源为[参数文档与官方接口链接](../../docs/vidu-model-parameters.md#电商成片与剧集广告)、[插件](../../plugins/tasks/vidu/plugin.js)和[测试](../../plugins/vidu_ad_test.go)。
+
+## Vidu 视频复刻与通用成片
+
+2026-12-10 在既有 Vidu 插件中增加 `agent-video-replicate-1.0` 和 `agent-general-film-1.0`。复刻请求直接传 Vidu 可访问的 HTTP(S) 视频 URL，网关不接收 Base64 源视频；按秒定价时固定按 60 秒预扣，旧调用方传入的 `video_seconds` 被忽略。成功后按有效的上游 credits 多退少补，缺少有效积分则保留预扣，任务失败退回预扣。复刻预估积分率按 540p/720p/1080p 为 12/16/20 credits/秒。通用成片按实际成功生成时长和一次成功合成计算，费率为 40 credits/秒加 1 credit/次合成，并将合成积分折算为站点定价所用的计价秒数。两个模型复用 Vidu 渠道凭据、任务轮询和 artifact 交付。通用成片签名视频 URL 有效期不足 3 分钟，当前网关代理交付但不持久化视频副本。参数、URL-only 输入、货币/秒配置和预扣/结算口径见[参数说明](../../docs/vidu-model-parameters.md)。来源：[Vidu 复刻 API](https://platform.vidu.cn/docs/api-reference/solutions/general/one-click-trending-replicate)、[Vidu 价格页](https://platform.vidu.cn/pricing)、[插件](../../plugins/tasks/vidu/plugin.js)和[插件回归测试](../../plugins/vidu_narrative_test.go)。该实现截至 2026-12-10 未对真实 Vidu 渠道发起付费任务，官方返回体的实际字段差异及生产端签名 URL 可用性仍需部署后验证。

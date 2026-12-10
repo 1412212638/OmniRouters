@@ -6649,3 +6649,81 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 - Local preview fix in `web/default/mock/server.mjs`. Added authenticated reads for key details scoped to the active workspace and for Auto routing groups. Detail views use the masked key representation and retain saved form fields.
 - The default key drawer shows searchable available models with group, model and effective multipliers. Its solid scrolling table header and removal of the price column affect display only. Production key management and billing logic are unchanged.
 - Verified Node syntax, successful detail, Auto group and pricing responses through the local frontend proxy, and the edit drawer for Studio · Default showing 30 models. Local mock data only. Uncommitted and unpushed.
+## 2026-12-10 - Add Vidu one-click AI-MV models and catalog pricing preview
+
+- Local feature work: registered the public aliases `agent-mv-1.0` and `agent-mv-2.0` in the Vidu task plugin, added their one-click creation request paths and model-specific pricing usage profiles. The default catalog mock now contains both models with per-second tiers derived from the supplied ¥0.03125 per credit, including resolution, lip-sync, and premium-mode differences. The model detail view expands all eight premium mode/resolution combinations through the existing task pricing UI. The mock currency conversion is configured to preserve the requested 1 USD = 1 CNY display.
+- Preserved: existing Vidu model routes and pricing schemas, shared task pricing editor and catalog display behavior, and the user's unrelated `public-header.tsx` change and untracked deployment documents.
+- Validation: plugin/mock JavaScript syntax checks, focused plugin smoke checks for both AI-MV routes and task-ID parsing, 27 pricing library tests, frontend typecheck, and the default frontend production build passed. Local mock API and frontend servers are running, and the premium model detail page was checked in the browser. No paid request to Vidu or production deployment was performed. The official completion-credit behavior has not been exercised against a live task.
+- Follow-up display correction: task pricing conditions now place resolution fields before feature options, preserving the relative order of all other conditions. Added a regression test for the Chinese AI-MV display format (`输出分辨率: 1080p · 对口型: 是`), covering both model detail pricing tables through the shared renderer.
+- Result: no local commit; not pushed.
+
+## 2026-12-10 - Add one-shot Vidu narrated-drama models
+
+- Local feature work in the existing Vidu task plugin. Registered `agent-explain-comic-1.0` and `agent-short-play-1.0` with request validation, Vidu task submission, per-task polling, final-video artifact proxying, and completion-credit capture. Both use the existing Vidu channel credential and `Token` authorization header. The short-play docs' cURL example uses `Token`, while its header table says `Bearer`.
+- Added model-specific usage facts for script character count, resolution, aspect ratio, quality, and optional short-play duration. Script character count is bounded at 20,000,000 before it can enter billing facts, and the serialized provider request is capped at 20 MiB. The public operation ends with one final video. No shot rerender or recomposition endpoints were added.
+- Preserved existing Vidu model aliases, AI-MV request conversion and pricing profiles, and all unrelated working-tree changes.
+- Validation: Node syntax check and direct plugin-hook smoke checks passed for both submit URLs, shared credentials, metadata-based requests, task-ID handling, per-task polling, final-video extraction and limit rejection. Added Go plugin regression tests, but could not run them because this workspace has no Go executable. No paid request to Vidu or production deployment was performed.
+- Sources: [Vidu narrated-drama API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/one-click-narrated-drama), [Vidu short-play API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/short-play), [Vidu task plugin](../plugins/tasks/vidu/plugin.js), and [plugin regression tests](../plugins/vidu_narrative_test.go).
+- Result: local source only; no commit or push.
+
+## 2026-12-10 - Document Vidu model request parameters
+
+- Added `docs/vidu-model-parameters.md` for `agent-mv-1.0`, `agent-mv-2.0`, `agent-explain-comic-1.0`, and `agent-short-play-1.0`. It records public request fields, gateway defaults and validation bounds, field semantics, representative JSON bodies, Responses API input handling, task polling paths, and the distinction between the user's OmniRouters API Key and the Vidu channel credential.
+- Preserved all plugin/runtime behavior and existing route contracts. Added no code or configuration changes.
+- Validation: compared documented fields and limits with `plugins/tasks/vidu/plugin.js`, route registration in `router/video-router.go` and `router/task-plugin-protocol-router.go`, and the Responses request decoder. Checked Markdown structure and JSON example syntax. No live Vidu request or Go test was needed for this documentation-only change. Official Vidu references are included in the document.
+- Result: local documentation only; no commit or push.
+
+## 2026-12-10 - Add Vidu solution pricing to parameter guide
+
+- Updated `docs/vidu-model-parameters.md` with the user-provided Vidu pricing-page evidence. Recorded per-output-second rates for standard and high quality, and the listed storyboard-editing and final-video-recomposition charges. Clarified that the current gateway plugin does not expose those separate edit operations and its current billing facts do not contain actual output seconds. Short-play `duration` is the requested duration, with zero meaning automatic planning. The plugin captures upstream `credits`, but the model-specific billing schema does not currently expose it as a selectable pricing fact.
+- Preserved plugin code and billing behavior. No pricing configuration or runtime code was changed.
+- Validation: compared the added price table with the user's screenshot and the official pricing page reference; cross-checked the settlement limitation against `plugins/tasks/vidu/plugin.js`. Documentation-only change. No live generation or billing test was run.
+- Result: local documentation only; no commit or push.
+
+## 2026-12-10 - Settle Vidu narrative models from actual credits
+
+- Local feature work: `agent-explain-comic-1.0` and `agent-short-play-1.0` now reserve against estimated billable seconds and settle against the actual Vidu `credits` returned on task completion. The frozen task resolution selects the conversion rate: explain comic uses 20/25 credits per second for 720p/1080p, and short play uses 28/58. Completion usage preserves credits, a marker distinguishing Vidu-reported actual credits from the reservation estimate, and calculated billable seconds in the task billing snapshot/log. The accepted quality value is bound to resolution so upstream quality matches the configured rate.
+- Admin pricing uses the existing task usage pricing editor with two resolution rows and site-currency price per second. Existing model plaza/detail price rendering therefore keeps the same customer-facing currency and per-second unit. Only the two narrative model profiles changed; existing Vidu models retain their default usage schema and billing behavior.
+- Pre-consume uses requested duration for fixed-duration short plays. Automatic short plays and explain comic use a capped 400-character/minute estimate, then reconcile to actual credits after successful completion. If valid credits are absent, the reserved estimate is retained under the existing expression-settlement behavior.
+- Updated the Vidu parameter guide, project maintenance memory and regression tests. Preserved unrelated working-tree changes and existing video/MV plugin behavior.
+- Validation: Node syntax check and direct plugin-hook checks passed for all four model/resolution credit rates, reservation estimation and quality/resolution validation. The generated pricing expression was evaluated at both resolution tiers; the task plugin metadata and pricing editor test files passed (9 and 4 tests). Frontend typecheck and targeted Oxlint passed. `go test ./plugins -run TestViduNarrative -count=1` could not run because Go is not installed. No live paid Vidu request or production deployment was performed.
+- Sources: [Vidu short-play API](https://platform.vidu.cn/docs/api-reference/solutions/narrated-drama/short-play), user-provided Vidu price-page screenshot and [implementation](../plugins/tasks/vidu/plugin.js).
+- Result: local source only; no commit or push.
+
+## 2026-12-10 - Keep Vidu credits out of customer usage logs
+
+- Customer-visible Vidu narrative usage facts and log content now omit upstream `credits` and the `credits_actual` marker. The full facts remain under `admin_info.vidu_usage_facts` for administrator reconciliation. This is limited to `agent-explain-comic-1.0` and `agent-short-play-1.0`.
+- Preserved the customer-visible billable seconds, resolution and other useful request facts. Other task models retain their existing log fields and behavior.
+- Validation: added service regression tests for submit-time and persisted task log projections; default frontend typecheck, task pricing tests, Vidu plugin syntax check and `git diff --check` passed. Go tests could not run because Go and gofmt are unavailable in this environment. No live Vidu request was made.
+- Result: local source only; no commit or push.
+
+## 2026-12-10 - Add Vidu video replicate and general-film models
+
+- Local feature work in the existing Vidu task plugin. Registered `agent-video-replicate-1.0` and `agent-general-film-1.0` with request validation, upstream submission, task polling, final artifact URL extraction and completion-usage reconciliation. Video and image inputs accept Vidu-accessible HTTP(S) URLs. The source video is passed as a URL and is never Base64-uploaded or copied by the gateway. The replication `video_seconds` field is a bounded reservation hint and is omitted from the upstream request.
+- Replication completion uses upstream-reported credits converted to billable seconds at the selected resolution. General film completion sums successful generated-video job durations and adds one successful composition at 1 credit. Its 40 credits/second generation price and 1-credit composition charge are represented through the existing customer-currency-per-second pricing schema.
+- Updated `docs/vidu-model-parameters.md` with model fields, validation, JSON examples, public request/query paths, billing setup, reservation behavior and the general-film signed-URL lifetime limitation. Updated project memory with implementation details and outstanding live-provider validation.
+- Preserved existing Vidu model aliases, AI-MV and narrative task behavior, and unrelated working-tree changes. No code from other worktree changes was staged or reverted.
+- Validation: Node syntax check, direct Node runtime smoke checks for both request routes, URL-only rejection, task polling paths, completion-credit conversion, generated-duration aggregation and final URL extraction passed. Added Go plugin regression tests, but could not run them because Go is unavailable in this workspace. `git diff --check` passed. No paid Vidu task, commit or push was performed.
+- Sources: [Vidu replicate API](https://platform.vidu.cn/docs/api-reference/solutions/general/one-click-trending-replicate), [Vidu pricing](https://platform.vidu.cn/pricing), [plugin](../plugins/tasks/vidu/plugin.js), [regression tests](../plugins/vidu_narrative_test.go), and [parameter guide](../docs/vidu-model-parameters.md).
+- Result: local source only; no commit or push.
+
+## 2026-12-10 - Reserve 60 seconds for Vidu video replication
+
+- Changed the Vidu plugin and parameter guide so replication requests only require a model and source URL. The plugin reserves 60 billable seconds at the selected resolution and ignores the legacy duration hint. Completion still reconciles valid upstream credits using the original resolution. General film keeps its duration-based reservation.
+- Updated the Go regression cases and project memory. Local Node checks passed for both public protocol decoders, all three resolutions, legacy requests and completion usage below, at and above the reservation, plus missing usage. Git whitespace checks passed. Go was unavailable and no live paid task was run.
+- Result: local source only, no commit or push.
+
+## 2026-12-10 - Reconcile Vidu MV seconds-based billing
+
+- Local billing correction in `plugins/tasks/vidu/plugin.js`. Both MV versions reserve for 60 seconds of source audio, ignore client-supplied duration and settle the existing seconds expression from valid terminal credits. MV 1.0 high-quality reservations include the upstream quality premium. The existing resolution, lip-sync and mode sale tiers remain usable. The credit conversion basis is snapshotted and new model audit facts follow the existing admin-only projection in `service/task_billing.go`.
+- Updated the parameter guide and maintenance decision. Official pricing verified for MV 1.0 and MV 2.0 at 720p. MV 2.0 at 1080p uses the existing project pricing convention, pending provider confirmation. No historical invoices or production settings changed.
+- Validation: 108 local Node submit/completion combinations across both protocol decoders, tiers and legacy inputs, including missing, invalid and zero credits. Added Go regression tests through the existing expression evaluator. Go is unavailable here, so those tests were not run. No paid provider call. Git whitespace check passed.
+- Result: local source only, no commit or push.
+
+## 2026-12-10 - Add Vidu e-commerce and drama advertising
+
+- Local feature requested by the operator. Added two URL-input ad models, Video and Responses decoders, per-task polling, final video delivery and four reference sale tiers. Drama creation uses Bearer and polling uses Token. Both models reconcile final credits at the reserved credit rate with the frozen sale expression and multiplier. A successful zero-credit response refunds the reservation. Missing or invalid final usage retains the reservation with a private reconciliation marker and a correlated warning.
+- Updated the default catalog, localized model and tier names, second-price precision, mock preview and parameter guide. Preserved API model IDs for copy and routing, operator pricing overrides, other Vidu submission routes and the existing terminal failure refund path. Reference amounts assume the operator's 1:1 currency convention.
+- Fixed prerequisites verified by Go factory registration, including bounded unitless numeric audit fields, a complete general-film usage example and stale Vidu test signatures. Updated a stale Responses conversion call in the billing test package.
+- Validation used cached Go 1.26.10 for Vidu, task expression and refund tests, 28 frontend pricing tests, frontend typecheck, and browser checks of all four prices on the two Chinese catalog detail pages. DeepSeek built-in billing test passed. A broader GPT-6 administrator-options test panicked in GetOptions with an uninitialized test database. Live Vidu authentication and final credits remain unverified.
+- Release scope: this entry and the preceding Vidu work are included in the main-branch release commit titled `feat: publish Vidu solution models and credit-based ad billing`. The operator authorized pushing this commit to origin/main. Deployment and paid upstream acceptance are separate.

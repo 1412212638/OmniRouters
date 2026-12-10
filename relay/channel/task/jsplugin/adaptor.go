@@ -709,6 +709,9 @@ func (a *TaskAdaptor) ParseResponse(c *gin.Context, resp *http.Response, info *r
 		Properties: model.Properties{OriginModelName: info.OriginModelName, UpstreamModelName: info.UpstreamModelName}}
 	task.PrivateData.UpstreamTaskID = parsed.TaskID
 	task.PrivateData.PluginState = pluginState
+	if a.plugin.Meta.Key == "vidu" && info.TieredBillingSnapshot != nil {
+		task.PrivateData.BillingContext = &model.TaskBillingContext{TieredSnapshot: info.TieredBillingSnapshot}
+	}
 	ctx, err := a.queryContext(task, info.ApiKey, info.ChannelBaseUrl, info.ChannelSetting.Proxy)
 	if err != nil {
 		logger.LogWarn(c, fmt.Sprintf("task plugin %s completion context failed; retaining reserved quota: %v", a.plugin.Meta.Key, err))
@@ -1247,6 +1250,11 @@ func (a *TaskAdaptor) queryContext(task *model.Task, key, baseURL, proxy string)
 		ctx["action"] = constant.NormalizeTaskAction(task.Action)
 		ctx["model"] = originModel
 		ctx["upstreamModel"] = upstreamModel
+		if a.plugin.Meta.Key == "vidu" {
+			if billingContext := task.PrivateData.BillingContext; billingContext != nil && billingContext.TieredSnapshot != nil {
+				ctx["billingUsageFacts"] = jsonValue(billingContext.TieredSnapshot.UsageFacts)
+			}
+		}
 		if len(task.Data) > 0 {
 			var data any
 			if err := common.Unmarshal(task.Data, &data); err != nil {

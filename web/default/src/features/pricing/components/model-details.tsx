@@ -236,7 +236,7 @@ function ModelHeader(props: { model: PricingModel }) {
       <div className='flex flex-wrap items-center gap-2.5'>
         {modelIcon}
         <h1 className='font-mono text-xl font-bold tracking-tight sm:text-2xl'>
-          {getDisplayedModelName(model)}
+          {getDisplayedModelName(model, t)}
         </h1>
         <CopyButton
           value={model.model_name || ''}

@@ -389,6 +389,36 @@ func TestTaskBillingOtherIncludesTieredSnapshotAndKeepsUsageFactsNested(t *testi
 	assert.NotContains(t, other, "seconds")
 }
 
+func TestTaskBillingOtherKeepsViduCreditsAdminOnly(t *testing.T) {
+	task := makeTask(1, 1, 100, 0, BillingSourceWallet, 0)
+	task.Properties.OriginModelName = "agent-short-play-1.0"
+	task.PrivateData.BillingContext.TieredSnapshot = &billingexpr.BillingSnapshot{
+		ExprString:    `tier("720p", u("billable_seconds") * 0.1)`,
+		EstimatedTier: "720p",
+		UsageFacts: map[string]any{
+			"billable_seconds": 12,
+			"resolution":      "720p",
+			"credits":         336,
+			"credits_actual":  true,
+		},
+	}
+
+	other := taskBillingOtherMap(t, taskBillingOther(task))
+	publicFacts, ok := other["usage_facts"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, float64(12), publicFacts["billable_seconds"])
+	assert.Equal(t, "720p", publicFacts["resolution"])
+	assert.NotContains(t, publicFacts, "credits")
+	assert.NotContains(t, publicFacts, "credits_actual")
+
+	adminInfo, ok := other["admin_info"].(map[string]any)
+	require.True(t, ok)
+	adminFacts, ok := adminInfo["vidu_usage_facts"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, float64(336), adminFacts["credits"])
+	assert.Equal(t, true, adminFacts["credits_actual"])
+}
+
 func TestTaskBillingOtherOmitsEmptyUsageFacts(t *testing.T) {
 	task := makeTask(1, 1, 100, 0, BillingSourceWallet, 0)
 	expression := `tier("base", 1)`
@@ -464,6 +494,54 @@ func TestLogTaskConsumptionIncludesTieredSnapshotUsageFacts(t *testing.T) {
 	assert.Contains(t, log.Content, "计算参数：")
 	assert.Contains(t, log.Content, "resolution: 720P")
 	assert.Contains(t, log.Content, "seconds: 5")
+}
+
+func TestLogTaskConsumptionKeepsViduCreditsAdminOnly(t *testing.T) {
+	truncate(t)
+	const userID, channelID = 42, 42
+	seedUser(t, userID, 10_000)
+	seedChannel(t, channelID)
+
+	task := makeTask(userID, channelID, 100, 0, BillingSourceWallet, 0)
+	task.Properties.OriginModelName = "agent-explain-comic-1.0"
+	info := &relaycommon.RelayInfo{
+		UserId:          userID,
+		OriginModelName: "agent-explain-comic-1.0",
+		UsingGroup:      "default",
+		ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
+		TaskRelayInfo:   &relaycommon.TaskRelayInfo{Action: "GENERATE"},
+		PriceData: types.PriceData{
+			ModelPrice:     0.02,
+			Quota:          100,
+			GroupRatioInfo: types.GroupRatioInfo{GroupRatio: 1},
+		},
+		TieredBillingSnapshot: &billingexpr.BillingSnapshot{
+			ExprString:    `tier("720p", u("billable_seconds") * 0.1)`,
+			EstimatedTier: "720p",
+			UsageFacts: map[string]any{
+				"billable_seconds": 12,
+				"resolution":      "720p",
+				"credits":         300,
+				"credits_actual":  true,
+			},
+		},
+	}
+
+	log := callLogTaskConsumption(t, info, task)
+	var other map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+	publicFacts, ok := other["usage_facts"].(map[string]any)
+	require.True(t, ok)
+	assert.NotContains(t, publicFacts, "credits")
+	assert.NotContains(t, publicFacts, "credits_actual")
+	assert.NotContains(t, log.Content, "credits")
+	assert.Contains(t, log.Content, "billable_seconds: 12")
+	adminInfo, ok := other["admin_info"].(map[string]any)
+	require.True(t, ok)
+	adminFacts, ok := adminInfo["vidu_usage_facts"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, float64(300), adminFacts["credits"])
+	assert.Equal(t, true, adminFacts["credits_actual"])
 }
 
 func TestLogTaskConsumptionWithoutSnapshotKeepsRatioMode(t *testing.T) {

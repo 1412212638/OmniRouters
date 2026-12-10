@@ -682,6 +682,15 @@ func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor
 		if task.Status == model.TaskStatusFailure {
 			return false
 		}
+		usageModel := task.Properties.UpstreamModelName
+		if usageModel == "" {
+			usageModel = task.Properties.OriginModelName
+		}
+		if pending, _ := taskResult.UsageFacts["reconciliation_pending"].(bool); pending &&
+			(usageModel == "agent-ecommerce-ad-1.0" || usageModel == "agent-drama-ad-1.0") {
+			logger.LogWarn(ctx, fmt.Sprintf("任务 %s 缺少有效结算用量，保留预扣额度，待核账", task.TaskID))
+			return true
+		}
 		result, usageFacts, err := EvaluateTaskCompletionUsage(bc.TieredSnapshot, taskResult.UsageFacts)
 		if err != nil {
 			logger.LogWarn(ctx, fmt.Sprintf("任务 %s 表达式结算失败，保留预扣额度: %v", task.TaskID, err))

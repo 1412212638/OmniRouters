@@ -21,6 +21,7 @@ import {
   type TaskMatrixConfig,
 } from '@/features/pricing/lib/task-expr'
 import {
+  taskEnumLabel,
   taskPriceLabel,
   taskUsageUnitLabel,
 } from '@/features/pricing/lib/task-price-display'
@@ -145,6 +146,15 @@ function TaskMatrixPricingEditor({
           )}
         </AlertDescription>
       </Alert>
+      {schema.billable_seconds && schema.credits && schema.resolution && (
+        <Alert className='mt-3'>
+          <AlertDescription className='text-xs leading-5'>
+            {t(
+              'Vidu narrative models settle from actual credits, converted to billable seconds by resolution. Credit rates are 20/25 per second for explain comic at 720p/1080p, and 28/58 for short play. Enter your customer-facing currency price per second below.'
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
       {numberFields.some(([field, definition]) =>
         isTaskCharacterField(field, definition)
       ) && (
@@ -206,7 +216,9 @@ function TaskMatrixPricingEditor({
                 className='border-b last:border-b-0'
               >
                 <td className='px-3 py-2 font-medium'>
-                  {taskMatrixRowLabel(row.combination)}
+                  {Object.entries(row.combination)
+                    .map(([field, value]) => taskEnumLabel(schema[field], value, i18n.language))
+                    .join(' · ') || taskMatrixRowLabel(row.combination)}
                 </td>
                 <td className='px-3 py-2'>
                   <DraftNumberInput

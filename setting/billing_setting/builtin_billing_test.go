@@ -168,8 +168,10 @@ func TestDeepSeekBuiltinBilling(t *testing.T) {
 
 	// 1000 cache-miss + 2000 cache-hit input tokens and 500 output tokens.
 	chat := &dto.Usage{PromptTokens: 3000, CompletionTokens: 500, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 2000}}
-	responses := &dto.Usage{}
-	service.ApplyResponsesUsage(responses, &dto.Usage{InputTokens: 3000, OutputTokens: 500, InputTokensDetails: &dto.InputTokenDetails{CachedTokens: 2000}})
+	_, responses, err := service.ResponsesResponseToChatCompletionsResponse(&dto.OpenAIResponsesResponse{
+		Usage: &dto.Usage{InputTokens: 3000, OutputTokens: 500, InputTokensDetails: &dto.InputTokenDetails{CachedTokens: 2000}},
+	}, "response-test")
+	require.NoError(t, err)
 	anthropic := &dto.Usage{PromptTokens: 1000, CompletionTokens: 500, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 2000}, UsageSemantic: "anthropic"}
 	quota := func(expression string, usage *dto.Usage) billingexpr.TieredResult {
 		params := service.BuildTieredTokenParams(usage, usage.UsageSemantic == "anthropic", billingexpr.UsedVars(expression))

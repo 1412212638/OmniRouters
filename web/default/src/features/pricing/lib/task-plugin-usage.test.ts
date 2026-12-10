@@ -11,7 +11,10 @@ import {
   tryParseTaskMatrixConfig,
 } from './task-expr'
 import { getTaskPluginUsageSchema } from './task-plugin-usage'
-import { taskUsageUnitLabel } from './task-price-display'
+import {
+  taskPricingConditions,
+  taskUsageUnitLabel,
+} from './task-price-display'
 
 const plugin: Pick<TaskPluginOption, 'usageSchema' | 'usageProfiles'> = {
   usageSchema: {
@@ -36,6 +39,32 @@ const plugin: Pick<TaskPluginOption, 'usageSchema' | 'usageProfiles'> = {
 }
 
 describe('task plugin model pricing metadata', () => {
+  test('task pricing conditions show resolution before feature options', () => {
+    const schema = {
+      lip_sync: {
+        type: 'boolean' as const,
+        description: { en: 'Lip sync', zh: '对口型' },
+      },
+      resolution: {
+        enum: ['1080p'],
+        description: { en: 'Output resolution', zh: '输出分辨率' },
+      },
+    }
+
+    assert.equal(
+      taskPricingConditions(
+        [
+          { field: 'lip_sync', value: 'true' },
+          { field: 'resolution', value: '1080p' },
+        ],
+        schema,
+        'zh',
+        (key) => (key === 'Yes' ? '是' : key)
+      ),
+      '输出分辨率: 1080p · 对口型: 是'
+    )
+  })
+
   test('localized count units are used for model pricing display', () => {
     const definition = {
       unit: 'count',

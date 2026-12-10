@@ -70,6 +70,12 @@ export function getTaskPricingDisplayTiers(
     return readConditionalTaskPricing(billingExpr, schema) ?? []
   }
   const fallback = tiers.at(-1)
+  if (schema && tiers.length === 1 && fallback && !fallback.conditions.length && !fallback.conditionText) {
+    const conditions = getTaskEnumFields(schema)
+      .filter(([, field]) => field.enum?.length === 1)
+      .map(([field, definition]) => ({ field, value: definition.enum![0] }))
+    if (conditions.length) return [{ ...fallback, conditions }]
+  }
   if (!schema || tiers.length < 2 || !fallback) return tiers
   const previous = tiers.slice(0, -1)
   const fields = [

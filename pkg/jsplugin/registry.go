@@ -1629,6 +1629,10 @@ func validateUsageFieldSchema(name string, field UsageFieldSchema) error {
 	if field.Type != "number" {
 		return fmt.Errorf("plugin meta usageSchema field %q type must be number or boolean", name)
 	}
+	// Bounded numeric audit facts are validated but have no sale unit.
+	if field.Unit == "" && field.Max != nil {
+		return nil
+	}
 	if field.Unit != "second" && field.Unit != "count" && field.Unit != "token" && field.Unit != "credit" {
 		return fmt.Errorf("plugin meta usageSchema field %q unit must be second, count, token, or credit", name)
 	}

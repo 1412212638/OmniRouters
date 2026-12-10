@@ -24,6 +24,10 @@ import (
 // 实际扣费已由 BillingSession（PreConsumeBilling + SettleBilling）完成。
 func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model.Task) {
 	tokenName := c.GetString("token_name")
+	usageModel := info.OriginModelName
+	if info.HasChannelMeta() {
+		usageModel = viduAuditModel(usageModel, info.UpstreamModelName)
+	}
 	logContent := fmt.Sprintf("操作 %s", info.Action)
 	// 支持任务仅按次计费
 	if common.StringsContains(constant.TaskPricePatches, info.OriginModelName) {
@@ -38,7 +42,8 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 			}
 		}
 		if snap := info.TieredBillingSnapshot; snap != nil {
-			for key, value := range snap.UsageFacts {
+			usageFacts := publicTaskUsageFacts(usageModel, snap.UsageFacts)
+			for key, value := range usageFacts {
 				contents = append(contents, fmt.Sprintf("%s: %v", key, value))
 			}
 		}
@@ -66,7 +71,10 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 		other.SetPublic("expr_b64", base64.StdEncoding.EncodeToString([]byte(snap.ExprString)))
 		other.SetPublic("matched_tier", snap.EstimatedTier)
 		if len(snap.UsageFacts) > 0 {
-			other.SetPublic("usage_facts", snap.UsageFacts)
+			other.SetPublic("usage_facts", publicTaskUsageFacts(usageModel, snap.UsageFacts))
+			if hasViduCreditAudit(usageModel) {
+				other.SetAdmin("vidu_usage_facts", snap.UsageFacts)
+			}
 		}
 	}
 	appendTaskLogInfo(task, other)
@@ -180,7 +188,11 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 			other.SetPublic("expr_b64", base64.StdEncoding.EncodeToString([]byte(snap.ExprString)))
 			other.SetPublic("matched_tier", snap.EstimatedTier)
 			if len(snap.UsageFacts) > 0 {
-				other.SetPublic("usage_facts", snap.UsageFacts)
+				modelName := viduAuditModel(task.Properties.OriginModelName, task.Properties.UpstreamModelName)
+				other.SetPublic("usage_facts", publicTaskUsageFacts(modelName, snap.UsageFacts))
+				if hasViduCreditAudit(modelName) {
+					other.SetAdmin("vidu_usage_facts", snap.UsageFacts)
+				}
 			}
 		}
 	}
@@ -191,6 +203,33 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 	}
 	appendTaskLogInfo(task, other)
 	return other
+}
+
+func viduAuditModel(origin, upstream string) string {
+	if hasViduCreditAudit(upstream) {
+		return upstream
+	}
+	return origin
+}
+
+func hasViduCreditAudit(modelName string) bool {
+	switch modelName {
+	case "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0":
+		return true
+	}
+	return false
+}
+
+func publicTaskUsageFacts(modelName string, facts map[string]any) map[string]any {
+	if !hasViduCreditAudit(modelName) || len(facts) == 0 {
+		return facts
+	}
+	publicFacts := maps.Clone(facts)
+	delete(publicFacts, "credits")
+	delete(publicFacts, "credits_actual")
+	delete(publicFacts, "mv_base_credits_per_second")
+	delete(publicFacts, "credits_per_second")
+	return publicFacts
 }
 
 func appendTaskLogInfo(task *model.Task, other *model.LogOther) {

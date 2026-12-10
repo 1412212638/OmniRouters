@@ -110,6 +110,15 @@ export function taskPricingConditions(
   t: (key: string) => string
 ): string {
   return conditions
+    .map((condition, index) => ({ ...condition, index }))
+    .sort((left, right) => {
+      const leftIsResolution = /resolution|分辨率/i.test(left.field)
+      const rightIsResolution = /resolution|分辨率/i.test(right.field)
+      if (leftIsResolution !== rightIsResolution) {
+        return leftIsResolution ? -1 : 1
+      }
+      return left.index - right.index
+    })
     .map(({ field, value }) => {
       const definition = schema?.[field]
       const label = taskPriceLabel(definition?.description, field, language)

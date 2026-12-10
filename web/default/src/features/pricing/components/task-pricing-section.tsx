@@ -30,12 +30,13 @@ type TaskPricingSectionProps = {
 
 function formatTaskPrice(
   value: number,
-  props: Pick<TaskPricingSectionProps, 'priceRate' | 'usdExchangeRate'>
+  props: Pick<TaskPricingSectionProps, 'priceRate' | 'usdExchangeRate'>,
+  unit?: string
 ) {
   const usd = value
   const display = (usd * props.priceRate) / props.usdExchangeRate
   return formatBillingCurrencyFromUSD(display, {
-    digitsLarge: 4,
+    digitsLarge: unit === 'second' ? 6 : 4,
     digitsSmall: 6,
     abbreviate: false,
   })
@@ -220,7 +221,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
                 return (
                   <span className={discountedPriceClassName}>
                     {value > 0
-                      ? `${formatTaskPrice(displayValue * ratio, props)} / ${priceUnit}`
+                      ? `${formatTaskPrice(displayValue * ratio, props, definition.unit)} / ${priceUnit}`
                       : '-'}
                   </span>
                 )

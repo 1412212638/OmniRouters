@@ -1,5 +1,7 @@
 {
   "translation": {
+    "E-commerce Ad Film": "電商成片",
+    "Drama Ads": "劇集廣告",
     "Invoice": "Invoice",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "錢包儲值請在正式環境 Webhook 中訂閱 order.completed 和 checkout.expired。",
     "Payment under verification": "付款待核驗",

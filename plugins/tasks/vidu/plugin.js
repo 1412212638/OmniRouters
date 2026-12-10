@@ -4,13 +4,13 @@ export const meta = {
   name: "Vidu",
   icon: "Vidu.Color",
   description: {
-    en: "Shengshu Vidu video generation (text-to-video, image-to-video, first-and-last-frame, and reference-to-video)",
-    zh: "生数 Vidu 视频生成（文生视频、图生视频、首尾帧、参考生视频）",
+    en: "Shengshu Vidu video generation, AI music videos, narrated dramas, short plays, and one-click video solutions",
+    zh: "生数 Vidu 视频生成、AI MV、解说剧、短剧和一键视频方案",
   },
-  version: "1.0.1",
+  version: "1.1.0",
   author: { name: "QuantumNous" },
   channelTypes: [52],
-  models: ["viduq2", "viduq1", "vidu2.0", "vidu1.5"],
+  models: ["viduq2", "viduq1", "vidu2.0", "vidu1.5", "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0"],
   fetchMode: "per_task",
   usageSchema: {
     credits: {
@@ -37,10 +37,149 @@ export const meta = {
     { label: "2.0 4s 720p", facts: { credits: 0, duration: 4, resolution: "720p" } },
     { label: "2.0 8s 720p", facts: { credits: 0, duration: 8, resolution: "720p" } },
   ],
+  usageProfiles: [
+    {
+      models: ["agent-mv-1.0"],
+      schema: {
+        audio_seconds: { type: "number", unit: "second", max: 900, description: { en: "Billable MV seconds at the standard tier", zh: "按标准档折算的 MV 计价秒数" } },
+        resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
+        lip_sync: { type: "boolean", description: { en: "Lip sync", zh: "对口型" } },
+      },
+      examples: [
+        { label: "540p · 60s", facts: { audio_seconds: 60, resolution: "540p", lip_sync: false } },
+        { label: "720p · 60s · lip sync", facts: { audio_seconds: 60, resolution: "720p", lip_sync: true } },
+      ],
+    },
+    {
+      models: ["agent-mv-2.0"],
+      schema: {
+        audio_seconds: { type: "number", unit: "second", max: 300, description: { en: "Billable MV seconds", zh: "MV 计价秒数" } },
+        resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
+        mode: {
+          enum: ["perform", "sing", "sing_perform", "dance"],
+          enumLabels: {
+            perform: { en: "Performance", zh: "演绎" },
+            sing: { en: "Singing", zh: "演唱" },
+            sing_perform: { en: "Sing + performance", zh: "演唱 + 演绎" },
+            dance: { en: "Dance", zh: "舞蹈" },
+          },
+          description: { en: "Generation mode", zh: "生成模式" },
+        },
+      },
+      examples: [
+        { label: "Performance · 720p · 60s", facts: { audio_seconds: 60, resolution: "720p", mode: "perform" } },
+        { label: "Singing · 1080p · 60s", facts: { audio_seconds: 60, resolution: "1080p", mode: "sing" } },
+      ],
+    },
+    {
+      models: ["agent-explain-comic-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
+        credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
+        credits_actual: { type: "boolean", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
+        resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
+      },
+      examples: [
+        { label: "720p · standard", facts: { billable_seconds: 60, credits: 1200, credits_actual: false, script_characters: 1200, resolution: "720p" } },
+        { label: "1080p · high", facts: { billable_seconds: 60, credits: 1500, credits_actual: false, script_characters: 1200, resolution: "1080p" } },
+      ],
+    },
+    {
+      models: ["agent-short-play-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", max: 3600, description: { en: "Billable video time", zh: "视频计价时长" } },
+        credits: { type: "number", max: 208800, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
+        credits_actual: { type: "boolean", description: { en: "Whether credits came from Vidu completion usage", zh: "积分是否来自 Vidu 完成用量" } },
+        script_characters: { type: "number", max: 20000000, description: { en: "Script characters", zh: "剧本字符数" } },
+        duration: { type: "number", max: 30, description: { en: "Requested duration, 0 means automatic", zh: "请求时长，0 表示自动规划" } },
+        resolution: { enum: ["720p", "1080p"], description: { en: "Output resolution", zh: "输出清晰度" } },
+      },
+      examples: [
+        { label: "720p · standard", facts: { billable_seconds: 60, credits: 1680, credits_actual: false, script_characters: 1200, duration: 0, resolution: "720p" } },
+        { label: "1080p · high", facts: { billable_seconds: 60, credits: 3480, credits_actual: false, script_characters: 1200, duration: 0, resolution: "1080p" } },
+      ],
+    },
+    {
+      models: ["agent-video-replicate-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
+        credits: { type: "number", max: 3600, description: { en: "Estimated or actual Vidu credits, administrator-only audit detail", zh: "预估或实际 Vidu 积分，仅管理员核账" } },
+        credits_actual: { type: "boolean", description: { en: "Whether credits came from final Vidu task usage", zh: "积分是否来自 Vidu 最终任务用量" } },
+        resolution: { enum: ["540p", "720p", "1080p"], description: { en: "Output resolution", zh: "输出分辨率" } },
+        quality: { enum: ["fast", "standard", "plus", "medium", "high"], description: { en: "Generation quality", zh: "生成质量" } },
+      },
+      examples: [
+        { label: "540p · 10s", facts: { billable_seconds: 10, credits: 120, credits_actual: false, resolution: "540p", quality: "standard" } },
+        { label: "720p · 10s", facts: { billable_seconds: 10, credits: 160, credits_actual: false, resolution: "720p", quality: "standard" } },
+        { label: "1080p · 10s", facts: { billable_seconds: 10, credits: 200, credits_actual: false, resolution: "1080p", quality: "standard" } },
+      ],
+    },
+    {
+      models: ["agent-general-film-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", max: 180.025, description: { en: "Generated video duration plus composition credit converted to seconds", zh: "生成视频时长及折算后的成片合成积分" } },
+        video_seconds: { type: "number", unit: "second", max: 180, description: { en: "Generated video duration", zh: "生成视频时长" } },
+        compose_count: { type: "number", unit: "count", max: 1, unitLabel: { en: "task", zh: "次" }, description: { en: "Successful final composition count", zh: "成功的成片合成次数" } },
+        credits: { type: "number", max: 7201, description: { en: "Estimated or actual Vidu credits, retained for audit", zh: "预估或实际 Vidu 积分，仅用于核账" } },
+        credits_actual: { type: "boolean", description: { en: "Whether usage is based on final task records", zh: "用量是否来自最终任务记录" } },
+      },
+      examples: [
+        { label: "15s · 1 composition", facts: { billable_seconds: 15.025, video_seconds: 15, compose_count: 1, credits: 601, credits_actual: false } },
+      ],
+    },
+    {
+      models: ["agent-ecommerce-ad-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", description: { en: "Billable seconds", zh: "计费秒数" } },
+        resolution: { enum: ["1080p"], description: { en: "Resolution", zh: "分辨率" } },
+      },
+      examples: [{ label: "1080p", facts: { resolution: "1080p", billable_seconds: 15 } }],
+    },
+    {
+      models: ["agent-drama-ad-1.0"],
+      schema: {
+        billable_seconds: { type: "number", unit: "second", description: { en: "Billable seconds", zh: "计费秒数" } },
+        ad_tier: {
+          enum: ["720p_standard", "720p_fast", "1080p_standard"],
+          description: { en: "Resolution and mode", zh: "分辨率和模式" },
+          enumLabels: {
+            "720p_standard": { en: "720p · Standard", zh: "720p · 标准" },
+            "720p_fast": { en: "720p · Fast", zh: "720p · 快速" },
+            "1080p_standard": { en: "1080p · Standard", zh: "1080p · 标准" },
+          },
+        },
+      },
+      examples: ["720p_standard", "720p_fast", "1080p_standard"].map(tier => ({
+        label: tier, facts: { ad_tier: tier, billable_seconds: 15 },
+      })),
+    },
+  ],
   protocols: [{ name: "openai_responses", supports: ["stream", "sync", "background"] }, "openai_video"],
 };
 
 const RESOLUTIONS = ["360p", "540p", "720p", "1080p"];
+const MAX_VIDU_TASK_BODY_BYTES = 20 * 1024 * 1024;
+const NARRATIVE_CREDITS_PER_SECOND = {
+  "agent-explain-comic-1.0": { "720p": 20, "1080p": 25 },
+  "agent-short-play-1.0": { "720p": 28, "1080p": 58 },
+};
+const VIDEO_REPLICATE_CREDITS_PER_SECOND = { "540p": 12, "720p": 16, "1080p": 20 };
+const VIDEO_REPLICATE_RESERVATION_SECONDS = 60;
+const MV_RESERVATION_SECONDS = 60;
+const MV_STANDARD_RATE = { "540p": 6, "720p": 8, "1080p": 10 };
+const MV_HIGH_RATE = { "540p": 6, "720p": 24, "1080p": 29 };
+// The 1080p premium conversion uses the platform's existing MV pricing tiers.
+const MV_PREMIUM_RATE = { "720p": { perform: 21, other: 24 }, "1080p": { perform: 25, other: 28 } };
+const GENERAL_FILM_CREDITS_PER_SECOND = 40;
+const GENERAL_FILM_COMPOSE_CREDITS = 1;
+const MAX_NARRATIVE_BILLABLE_SECONDS = 3600;
+const MAX_ONE_CLICK_VIDEO_SECONDS = 180;
+const REPLICATE_QUALITY_BY_RESOLUTION = {
+  "540p": ["fast", "standard"],
+  "720p": ["fast", "standard", "plus", "medium", "high"],
+  "1080p": ["fast", "standard", "plus", "high"],
+};
 
 function trimmed(value) {
   return String(value || "").trim();
@@ -210,8 +349,474 @@ function pathFor(action) {
   return "/text2video";
 }
 
+function isAgentMv(model) {
+  return model === "agent-mv-1.0" || model === "agent-mv-2.0";
+}
+
+function isNarrativeDrama(model) {
+  return model === "agent-explain-comic-1.0" || model === "agent-short-play-1.0";
+}
+
+function isViduOneClick(model) {
+  return model === "agent-video-replicate-1.0" || model === "agent-general-film-1.0";
+}
+
+function isVideoReplicate(model) {
+  return model === "agent-video-replicate-1.0";
+}
+
+function isAdvertising(model) {
+  return model === "agent-ecommerce-ad-1.0" || model === "agent-drama-ad-1.0";
+}
+
+function advertisingURLs(value, field, max) {
+  const urls = typeof value === "string" && field === "images" ? [value] : value;
+  if (!Array.isArray(urls) || !urls.length || urls.length > max) throw new Error("invalid " + field + " count");
+  return urls.map(url => {
+    if (typeof url !== "string" || /[\s\\]/.test(url)) throw new Error(field + " requires HTTP(S) URLs");
+    return validatePublicURL(url, field);
+  });
+}
+
+function advertisingRequest(ctx, req, model) {
+  const drama = model === "agent-drama-ad-1.0";
+  const duration = req.duration ?? req.seconds ?? (drama ? undefined : 15);
+  if (!Number.isInteger(duration) || (drama
+    ? !((duration >= 4 && duration <= 15) || [20, 25, 30].includes(duration))
+    : duration < 8 || duration > 60)) throw new Error("unsupported ad duration");
+  if (req.seconds !== undefined && req.seconds !== duration) throw new Error("seconds and duration must agree");
+  const body = { duration, aspect_ratio: req.aspect_ratio ?? "16:9" };
+  if (!(drama && body.aspect_ratio === "auto") && !(drama
+    ? typeof body.aspect_ratio === "string" && /^[1-9]\d*:[1-9]\d*$/.test(body.aspect_ratio)
+    : ["16:9", "9:16", "1:1"].includes(body.aspect_ratio))) throw new Error("invalid aspect_ratio");
+  if (req.prompt !== undefined || drama) {
+    if (typeof req.prompt !== "string" || (drama && !req.prompt.trim()) || [...req.prompt].length > 2000) throw new Error("invalid prompt");
+    body.prompt = req.prompt;
+  }
+  if (!drama || req.images !== undefined) body.images = advertisingURLs(req.images, "images", drama ? Infinity : 7);
+  for (const field of (drama ? ["watermark", "bgm"] : ["creative"])) {
+    if (req[field] === undefined) continue;
+    if (typeof req[field] !== "boolean") throw new Error(field + " must be a boolean");
+    body[field] = req[field];
+  }
+  if (req.callback_url !== undefined) body.callback_url = validatePublicURL(req.callback_url, "callback_url");
+  const facts = { billable_seconds: duration, credits_actual: false };
+  if (drama) {
+    const mode = req.mode ?? "standard";
+    const resolution = req.resolution ?? "720p";
+    if (!["standard", "fast"].includes(mode) || !["720p", "1080p"].includes(resolution) || (resolution === "1080p" && mode === "fast")) throw new Error("unsupported resolution and mode");
+    body.template = mode === "fast" ? "short_drama_ads_fast" : "new_drama_ads";
+    if (req.template !== undefined && req.template !== body.template) throw new Error("template must match mode");
+    body.resolution = resolution;
+    if (req.video_urls !== undefined) body.video_urls = advertisingURLs(req.video_urls, "video_urls", 1);
+    if (req.wm_url !== undefined) body.wm_url = validatePublicURL(req.wm_url, "wm_url");
+    if (req.wm_position !== undefined) {
+      if (![1, 2, 3, 4].includes(req.wm_position)) throw new Error("invalid wm_position");
+      body.wm_position = req.wm_position;
+    }
+    facts.ad_tier = resolution + "_" + mode;
+    facts.credits_per_second = resolution === "1080p" ? 85 : mode === "fast" ? 21 : 34;
+  } else {
+    if (req.resolution !== undefined && req.resolution !== "1080p") throw new Error("ecommerce ads use 1080p");
+    body.language = req.language ?? "zh";
+    if (!["zh", "en"].includes(body.language)) throw new Error("invalid language");
+    facts.resolution = "1080p";
+    facts.credits_per_second = 40;
+  }
+  validateViduTaskBodySize(body);
+  return {
+    url: ctx.baseUrl + (drama ? "/ent/v2/template" : "/ent/v2/ad-one-click"), method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: (drama ? "Bearer " : "Token ") + ctx.apiKey },
+    body, action: drama ? "drama_ad" : "ecommerce_ad", usageFacts: facts,
+  };
+}
+
+function validatePublicURL(value, field) {
+  const raw = trimmed(value);
+  const match = raw.match(/^https?:\/\/([^/?#]+)(?:[/?#][^\s]*)?$/i);
+  if (!match || !match[1] || match[1].includes("@")) {
+    throw new Error(field + " must be an http or https URL");
+  }
+  return raw;
+}
+
+function urlList(value, field, min, max) {
+  if (typeof value === "string") {
+    if (min > 1) throw new Error(field + " must contain " + min + " to " + max + " URLs");
+    return validatePublicURL(value, field);
+  }
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
+    throw new Error(field + " must contain " + min + " to " + max + " URLs");
+  }
+  return value.map(function (item) { return validatePublicURL(item, field); });
+}
+
+function videoReplicateRequest(ctx, req) {
+  const videoURL = validatePublicURL(req.video_url, "video_url");
+  const resolution = trimmed(req.resolution || "1080p").toLowerCase();
+  const quality = trimmed(req.quality || "standard").toLowerCase();
+  const aspectRatio = trimmed(req.aspect_ratio || "16:9");
+  if (!Object.prototype.hasOwnProperty.call(REPLICATE_QUALITY_BY_RESOLUTION, resolution)) throw new Error("resolution must be 540p, 720p, or 1080p");
+  if (!REPLICATE_QUALITY_BY_RESOLUTION[resolution].includes(quality)) throw new Error("quality is not supported for the selected resolution");
+  if (!["1:1", "16:9", "9:16", "4:3", "3:4"].includes(aspectRatio)) throw new Error("aspect_ratio is not supported");
+  const prompt = trimmed(req.prompt);
+  if ([...prompt].length > 2000) throw new Error("prompt must be at most 2000 characters");
+  const images = req.images === undefined || req.images === null ? undefined : urlList(req.images, "images", 1, 7);
+  const body = {
+    video_url: videoURL,
+    resolution: resolution,
+    quality: quality,
+    aspect_ratio: aspectRatio,
+    remove_audio: req.remove_audio === true,
+  };
+  if (images) body.images = images;
+  if (prompt) body.prompt = prompt;
+  if (trimmed(req.callback_url)) body.callback_url = validatePublicURL(req.callback_url, "callback_url");
+  validateViduTaskBodySize(body);
+  const creditsPerSecond = VIDEO_REPLICATE_CREDITS_PER_SECOND[resolution];
+  return {
+    url: ctx.baseUrl + "/ent/v2/trending-replicate",
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    body: body,
+    action: "trending_replicate",
+    usageFacts: {
+      billable_seconds: VIDEO_REPLICATE_RESERVATION_SECONDS,
+      credits: VIDEO_REPLICATE_RESERVATION_SECONDS * creditsPerSecond,
+      credits_actual: false,
+      resolution: resolution,
+      quality: quality,
+    },
+  };
+}
+
+function generalFilmRequest(ctx, req) {
+  const images = urlList(req.images, "images", 1, 7);
+  const duration = Number(req.duration);
+  if (!Number.isInteger(duration) || duration < 1 || duration > MAX_ONE_CLICK_VIDEO_SECONDS) {
+    throw new Error("duration must be an integer from 1 to 180");
+  }
+  const prompt = trimmed(req.prompt);
+  if ([...prompt].length > 3000) throw new Error("prompt must be at most 3000 characters");
+  const aspectRatio = trimmed(req.aspect_ratio || "16:9");
+  if (!["1:1", "16:9", "9:16", "4:3", "3:4"].includes(aspectRatio)) throw new Error("aspect_ratio is not supported");
+  const body = { images: images, duration: duration, aspect_ratio: aspectRatio };
+  if (prompt) body.prompt = prompt;
+  if (trimmed(req.callback_url)) body.callback_url = validatePublicURL(req.callback_url, "callback_url");
+  if (req.payload !== undefined && req.payload !== null) {
+    if (typeof req.payload !== "string" || [...req.payload].length > 1048576) throw new Error("payload must be a string of at most 1048576 characters");
+    body.payload = req.payload;
+  }
+  validateViduTaskBodySize(body);
+  const composeCount = 1;
+  const billableSeconds = duration + composeCount * GENERAL_FILM_COMPOSE_CREDITS / GENERAL_FILM_CREDITS_PER_SECOND;
+  return {
+    url: ctx.baseUrl + "/ent/v2/one-click/general_one_click",
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    body: body,
+    action: "general_film",
+    usageFacts: {
+      billable_seconds: billableSeconds,
+      video_seconds: duration,
+      compose_count: composeCount,
+      credits: duration * GENERAL_FILM_CREDITS_PER_SECOND + composeCount * GENERAL_FILM_COMPOSE_CREDITS,
+      credits_actual: false,
+      aspect_ratio: aspectRatio,
+    },
+  };
+}
+
+function oneClickRequest(ctx, req, model) {
+  return isVideoReplicate(model) ? videoReplicateRequest(ctx, req) : generalFilmRequest(ctx, req);
+}
+
+function taskRecords(body) {
+  const root = body && body.data && typeof body.data === "object" ? body.data : body || {};
+  const records = Array.isArray(root.job_records) ? root.job_records : [];
+  const jobs = [];
+  for (const record of records) {
+    if (Array.isArray(record.jobs)) jobs.push.apply(jobs, record.jobs);
+    else jobs.push(record);
+  }
+  return jobs;
+}
+
+function successfulJob(job) {
+  const state = String(job && (job.state || job.status || job.job_state) || "").toLowerCase();
+  return state === "success" || state === "succeeded" || state === "completed";
+}
+
+function firstSuccessfulCompositionURL(body) {
+  const jobs = taskRecords(body);
+  for (const job of jobs) {
+    const type = String(job && (job.job_type || job.type || job.action) || "").toLowerCase();
+    if (!successfulJob(job) || !type.includes("compose")) continue;
+    const result = job.result && typeof job.result === "object" ? job.result : {};
+    const output = job.output && typeof job.output === "object" ? job.output : {};
+    const url = trimmed(job.signed_url || job.video_url || job.url || result.signed_url || result.url || output.signed_url || output.url);
+    if (url) return url;
+  }
+  return "";
+}
+
+function successfulGeneratedSeconds(body) {
+  const jobs = taskRecords(body);
+  let found = false;
+  let seconds = 0;
+  for (const job of jobs) {
+    const type = String(job && (job.job_type || job.type || job.action) || "").toLowerCase();
+    if (!successfulJob(job) || !(type.includes("generate") || type.includes("video"))) continue;
+    const input = job.mv_generate_video_input && typeof job.mv_generate_video_input === "object" ? job.mv_generate_video_input : {};
+    const jobInput = job.input && typeof job.input === "object" ? job.input : {};
+    const duration = Number(input.duration ?? jobInput.duration ?? job.duration);
+    if (!Number.isFinite(duration) || duration <= 0) continue;
+    found = true;
+    seconds += duration;
+  }
+  return found ? seconds : null;
+}
+
+function successfulCompositionCount(body) {
+  let count = 0;
+  for (const job of taskRecords(body)) {
+    const type = String(job && (job.job_type || job.type || job.action) || "").toLowerCase();
+    if (successfulJob(job) && type.includes("compose")) count += 1;
+  }
+  return count;
+}
+
+function narrativeDramaInput(req) {
+  const metadata = req.metadata && typeof req.metadata === "object" && !Array.isArray(req.metadata) ? req.metadata : {};
+  const read = function (key, fallback) {
+    if (key === "duration" && req[key] === 0 && metadata[key] !== undefined && metadata[key] !== null) return metadata[key];
+    if (req[key] !== undefined && req[key] !== null) return req[key];
+    if (metadata[key] !== undefined && metadata[key] !== null) return metadata[key];
+    return fallback;
+  };
+  return {
+    script_name: read("script_name", ""),
+    script_content: read("script_content", ""),
+    assets: read("assets", []),
+    resolution: read("resolution", req.size || "720p"),
+    aspect_ratio: read("aspect_ratio", "9:16"),
+    style: read("style", ""),
+    quality: read("quality", ""),
+    duration: read("duration", 0),
+    upload_image_url: read("upload_image_url", ""),
+    placement: read("placement", "upload"),
+    language: read("language", "zh"),
+    tts_speed: read("tts_speed", 1.1),
+    enable_lipsync: read("enable_lipsync", true),
+    comic_bgm: read("comic_bgm", ""),
+    add_subtitle: read("add_subtitle", false),
+    subtitle_type: read("subtitle_type", ""),
+    callback_url: read("callback_url", ""),
+  };
+}
+
+function utf8ByteLength(value) {
+  let bytes = 0;
+  for (const character of value) {
+    const codePoint = character.codePointAt(0);
+    if (codePoint <= 0x7f) bytes += 1;
+    else if (codePoint <= 0x7ff) bytes += 2;
+    else if (codePoint <= 0xffff) bytes += 3;
+    else bytes += 4;
+  }
+  return bytes;
+}
+
+function validateViduTaskBodySize(body) {
+  const serialized = JSON.stringify(body).replace(/[<>&\u2028\u2029]/g, function (character) {
+    const codePoint = character.codePointAt(0).toString(16).padStart(4, "0");
+    return "\\u" + codePoint;
+  });
+  if (utf8ByteLength(serialized) > MAX_VIDU_TASK_BODY_BYTES) {
+    throw new Error("request body must not exceed 20 MiB");
+  }
+}
+
+function narrativeDramaRequest(ctx, req, model) {
+  const shortPlay = model === "agent-short-play-1.0";
+  const input = narrativeDramaInput(req);
+  const scriptName = trimmed(input.script_name);
+  const scriptContent = typeof input.script_content === "string" ? input.script_content : "";
+  const scriptCharacters = [...scriptContent].length;
+  const resolution = trimmed(input.resolution).toLowerCase();
+  const aspectRatio = trimmed(input.aspect_ratio);
+  const requestedQuality = trimmed(input.quality).toLowerCase();
+  if (!scriptName || [...scriptName].length > 20) throw new Error("script_name is required and must be at most 20 characters");
+  if (!trimmed(scriptContent) || scriptCharacters > 20000000) throw new Error("script_content is required and must be at most 20000000 characters");
+  if (!Array.isArray(input.assets) || input.assets.length > 14) throw new Error("assets must contain at most 14 items");
+  for (const asset of input.assets) {
+    if (!asset || typeof asset !== "object" || Array.isArray(asset)) throw new Error("each asset must be an object");
+    if (!trimmed(asset.id) || !["character", "scene", "tool"].includes(trimmed(asset.type))) throw new Error("each asset requires an id and a supported type");
+    if (!trimmed(asset.name) || [...trimmed(asset.name)].length > 30) throw new Error("each asset name must be at most 30 characters");
+  }
+  if (!["720p", "1080p"].includes(resolution)) throw new Error("resolution must be 720p or 1080p");
+  if (!["16:9", "9:16", "4:3", "3:4"].includes(aspectRatio)) throw new Error("aspect_ratio must be 16:9, 9:16, 4:3, or 3:4");
+  const quality = resolution === "1080p" ? "high" : "standard";
+  if (requestedQuality && requestedQuality !== quality) {
+    throw new Error("quality must match resolution: 720p uses standard and 1080p uses high");
+  }
+  if ([...String(input.style || "")].length > 30) throw new Error("style must be at most 30 characters");
+
+  const body = {
+    script_name: scriptName,
+    script_content: scriptContent,
+    assets: input.assets,
+    resolution: resolution,
+    aspect_ratio: aspectRatio,
+    style: trimmed(input.style) || "真人写实",
+    quality: quality,
+  };
+  let duration = 0;
+  if (shortPlay) {
+    duration = Number(input.duration);
+    if (!Number.isInteger(duration) || (duration !== 0 && (duration < 2 || duration > 30))) {
+      throw new Error("duration must be 0 for automatic planning or an integer from 2 to 30");
+    }
+    const placement = trimmed(input.placement || "upload");
+    if (!["upload", "panorama", "step"].includes(placement)) throw new Error("placement must be upload, panorama, or step");
+    body.duration = duration;
+    body.placement = placement;
+    if (trimmed(input.upload_image_url)) body.upload_image_url = input.upload_image_url;
+  } else {
+    const language = trimmed(input.language || "zh");
+    const ttsSpeed = Number(input.tts_speed);
+    if (!["zh", "en"].includes(language)) throw new Error("language must be zh or en");
+    if (!Number.isFinite(ttsSpeed) || ttsSpeed < 1 || ttsSpeed > 1.5) throw new Error("tts_speed must be between 1 and 1.5");
+    body.language = language;
+    body.tts_speed = ttsSpeed;
+    body.enable_lipsync = input.enable_lipsync === true;
+    body.add_subtitle = input.add_subtitle === true;
+    if (trimmed(input.comic_bgm)) body.comic_bgm = input.comic_bgm;
+    if (trimmed(input.subtitle_type)) body.subtitle_type = input.subtitle_type;
+  }
+  if (trimmed(input.callback_url)) body.callback_url = input.callback_url;
+  validateViduTaskBodySize(body);
+
+  const estimatedSeconds = estimateNarrativeDurationSeconds(scriptCharacters, duration);
+  const creditsPerSecond = narrativeCreditsPerSecond(model, resolution);
+  return {
+    url: ctx.baseUrl + (shortPlay ? "/ent/v1/short-play/tasks" : "/ent/v1/explain-comic/tasks"),
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    body: body,
+    action: shortPlay ? "short_play" : "explain_comic",
+    usageFacts: {
+      billable_seconds: estimatedSeconds,
+      credits: estimatedSeconds * creditsPerSecond,
+      credits_actual: false,
+      script_characters: scriptCharacters,
+      resolution: resolution,
+      aspect_ratio: aspectRatio,
+      ...(shortPlay ? { duration: duration } : {}),
+    },
+  };
+}
+
+function isNarrativeShortPlay(model) {
+  return model === "agent-short-play-1.0";
+}
+
+function narrativeCreditsPerSecond(model, resolution) {
+  return NARRATIVE_CREDITS_PER_SECOND[model]?.[resolution] || 0;
+}
+
+function estimateNarrativeDurationSeconds(scriptCharacters, requestedDuration) {
+  if (requestedDuration > 0) return Math.min(requestedDuration, MAX_NARRATIVE_BILLABLE_SECONDS);
+  // Vidu's short-play guidance estimates roughly 400 script characters per minute.
+  // This estimate is only used for the initial reservation. Completion billing
+  // replaces it with actual credits converted using the model/resolution rate.
+  return Math.min(
+    Math.max(1, Math.ceil((scriptCharacters * 60) / 400)),
+    MAX_NARRATIVE_BILLABLE_SECONDS
+  );
+}
+
+function mvPricingRate(model, facts, highQuality) {
+  if (model === "agent-mv-2.0") {
+    const tier = MV_PREMIUM_RATE[facts.resolution];
+    if (!tier || !["perform", "sing", "sing_perform", "dance"].includes(facts.mode)) return null;
+    return facts.mode === "perform" ? tier.perform : tier.other;
+  }
+  const base = (highQuality ? MV_HIGH_RATE : MV_STANDARD_RATE)[facts.resolution];
+  if (typeof base !== "number" || typeof facts.lip_sync !== "boolean") return null;
+  return base + (facts.lip_sync ? 4 : 0);
+}
+
+function agentMvRequest(ctx, req, model) {
+  const premium = model === "agent-mv-2.0";
+  const resolution = trimmed(req.resolution || "720p").toLowerCase();
+  const mode = trimmed(req.mode || "perform");
+  const quality = trimmed(req.quality ?? "standard").toLowerCase();
+  if (!premium && !["standard", "high"].includes(quality)) throw new Error("quality must be standard or high");
+  if (!premium && req.lip_sync !== undefined && typeof req.lip_sync !== "boolean") throw new Error("lip_sync must be a boolean");
+  if (premium && !["720p", "1080p"].includes(resolution)) throw new Error("agent-mv-2.0 resolution must be 720p or 1080p");
+  if (!premium && !["540p", "720p", "1080p"].includes(resolution)) throw new Error("agent-mv-1.0 resolution must be 540p, 720p, or 1080p");
+  if (!premium && req.lip_sync === true && resolution === "540p") throw new Error("lip sync is not supported at 540p");
+  if (premium && !["perform", "sing", "sing_perform", "dance"].includes(mode)) throw new Error("invalid premium MV mode");
+  const images = Array.isArray(req.images) ? req.images.map(filePlaceholder) : [];
+  const lipRefs = Array.isArray(req.lip_ref_urls) ? req.lip_ref_urls.map(filePlaceholder) : [];
+  if (!trimmed(req.audio_url)) throw new Error("audio_url is required");
+  if (images.length > (premium ? 6 : 7)) throw new Error("too many reference images");
+  if (premium && ["sing", "sing_perform"].includes(mode) && (lipRefs.length < 1 || lipRefs.length > 2)) {
+    throw new Error("sing and sing_perform require one or two lip_ref_urls");
+  }
+  if (premium && ["perform", "dance"].includes(mode) && lipRefs.length > 0) {
+    throw new Error("lip_ref_urls are not allowed for perform or dance mode");
+  }
+  if (premium && ["perform", "dance"].includes(mode) && images.length === 0) {
+    throw new Error("perform and dance modes require reference images");
+  }
+  if (!premium && images.length === 0) throw new Error("agent-mv-1.0 requires at least one image");
+  if (premium && images.length > 6) throw new Error("agent-mv-2.0 supports up to six images");
+
+  const body = Object.assign({}, req, {
+    audio_url: req.audio_url,
+    resolution: resolution,
+    images: images,
+  });
+  delete body.model;
+  delete body.audio_seconds;
+  if (premium) {
+    body.premium_mv_mode = mode;
+    if (lipRefs.length) body.lip_ref_urls = lipRefs;
+    else delete body.lip_ref_urls;
+    delete body.mode;
+    delete body.lip_sync;
+  } else {
+    body.lip_sync = req.lip_sync === true;
+    body.quality = quality;
+    delete body.mode;
+    delete body.lip_ref_urls;
+  }
+  const facts = premium ? { resolution, mode } : { resolution, lip_sync: body.lip_sync };
+  const baseRate = mvPricingRate(model, facts, false);
+  const reservationRate = mvPricingRate(model, facts, !premium && quality === "high");
+  // Older pricing expressions already charge audio_seconds at the standard tier's sale price.
+  facts.audio_seconds = MV_RESERVATION_SECONDS * reservationRate / baseRate;
+  facts.mv_base_credits_per_second = baseRate;
+  facts.credits_actual = false;
+  return {
+    url: ctx.baseUrl + (premium ? "/ent/v2/one-click/premium_mv" : "/ent/v2/one-click/mv"),
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    body: body,
+    action: premium ? "premium_mv" : "one_click_mv",
+    usageFacts: facts,
+  };
+}
+
 export function buildSubmitRequest(ctx) {
   const req = ctx.requestBody;
+  const requestedModel = ctx.upstreamModel || req.model;
+  if (isAdvertising(requestedModel)) return advertisingRequest(ctx, req, requestedModel);
+  if (isAgentMv(requestedModel)) return agentMvRequest(ctx, req, requestedModel);
+  if (isNarrativeDrama(requestedModel)) return narrativeDramaRequest(ctx, req, requestedModel);
+  if (isViduOneClick(requestedModel)) return oneClickRequest(ctx, req, requestedModel);
   const action = actionFor(req);
   const metadata = req.metadata || {};
   let model = ctx.upstreamModel || "viduq1";
@@ -242,19 +847,52 @@ export function buildSubmitRequest(ctx) {
 }
 
 export function parseSubmitResponse(ctx, resp) {
-  if (!resp.body || resp.body.state === "failed") throw new Error("task failed");
-  if (!resp.body.task_id) throw new Error("missing task_id");
-  return { taskId: resp.body.task_id, taskData: resp.body };
+  if (!resp.body) throw new Error("task failed");
+  const payload = resp.body.data && typeof resp.body.data === "object" ? resp.body.data : resp.body;
+  if (String(payload.state || "").toLowerCase() === "failed") throw new Error("task failed");
+  const taskId = payload.task_id || payload.id;
+  if (!taskId) throw new Error("missing task_id");
+  return { taskId: taskId, taskData: resp.body };
 }
 
 export function extractUsage(ctx) {
   if (ctx.usagePurpose === "billing_ratios") return null;
   const req = ctx.requestBody || {};
   const model = ctx.upstreamModel || req.model;
+  if (isAdvertising(model)) return advertisingRequest(ctx, req, model).usageFacts;
+  if (isAgentMv(model)) {
+    const built = agentMvRequest({ baseUrl: "", apiKey: "" }, req, model);
+    return built.usageFacts;
+  }
+  if (isNarrativeDrama(model)) return narrativeDramaRequest({ baseUrl: "", apiKey: "" }, req, model).usageFacts;
+  if (isViduOneClick(model)) return oneClickRequest({ baseUrl: "", apiKey: "" }, req, model).usageFacts;
   return { duration: outboundDuration(req, model), resolution: outboundResolution(req, model) };
 }
 
 export function buildQueryRequest(ctx) {
+  const model = ctx.upstreamModel || ctx.model;
+  if (isVideoReplicate(model) || isAdvertising(model)) {
+    return {
+      url: ctx.baseUrl + "/ent/v2/tasks/" + encodeURIComponent(ctx.taskId) + "/creations",
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    };
+  }
+  if (model === "agent-general-film-1.0") {
+    return {
+      url: ctx.baseUrl + "/ent/v2/one-click/general_one_click/" + encodeURIComponent(ctx.taskId),
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    };
+  }
+  if (isNarrativeDrama(model)) {
+    const taskPath = isNarrativeShortPlay(model) ? "/ent/v1/short-play/tasks/" + encodeURIComponent(ctx.taskId) : "/ent/v2/tasks/" + encodeURIComponent(ctx.taskId) + "/creations";
+    return {
+      url: ctx.baseUrl + taskPath,
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    };
+  }
   return {
     url: ctx.baseUrl + "/ent/v2/tasks/" + ctx.taskId + "/creations",
     method: "GET",
@@ -263,11 +901,46 @@ export function buildQueryRequest(ctx) {
 }
 
 export function parseTaskResult(ctx, body) {
+  if (isNarrativeShortPlay(ctx.upstreamModel || ctx.model)) {
+    const task = body && body.task && typeof body.task === "object" ? body.task : {};
+    const meta = task.meta && typeof task.meta === "object" ? task.meta : {};
+    const derived = body && body.derived_data && typeof body.derived_data === "object" ? body.derived_data : {};
+    const state = String(meta.state || body.state || "").toLowerCase();
+    const statuses = { created: "SUBMITTED", queueing: "SUBMITTED", processing: "IN_PROGRESS", success: "SUCCESS", failed: "FAILURE" };
+    const result = { status: statuses[state] || "UNKNOWN", reason: state === "failed" ? meta.err_msg || meta.err_code || "task failed" : "" };
+    const url = trimmed(derived.signed_final_video_url || derived.signed_final_watermarked_video_url);
+    if (url) result.url = url;
+    return result;
+  }
+  if (isViduOneClick(ctx.upstreamModel || ctx.model)) {
+    const data = body && body.data && typeof body.data === "object" ? body.data : body;
+    const compositionURL = firstSuccessfulCompositionURL(data);
+    let state = String(data.state || data.status || "").toLowerCase();
+    if (!state && compositionURL) state = "success";
+    const statuses = {
+      created: "SUBMITTED", queueing: "SUBMITTED", queued: "SUBMITTED",
+      processing: "IN_PROGRESS", running: "IN_PROGRESS", success: "SUCCESS", succeeded: "SUCCESS", completed: "SUCCESS",
+      failed: "FAILURE", failure: "FAILURE", canceled: "FAILURE", cancelled: "FAILURE",
+    };
+    const result = { status: statuses[state] || "UNKNOWN", reason: state === "failed" || state === "failure" ? data.err_msg || data.err_code || data.error || "task failed" : "" };
+    const creations = Array.isArray(data.creations) ? data.creations : [];
+    const url = trimmed(data.signed_url || data.signed_video_url || data.video_url || data.url || (creations[0] && creations[0].url) || firstSuccessfulCompositionURL(data));
+    if (url) result.url = url;
+    return result;
+  }
   const statuses = { created: "SUBMITTED", queueing: "SUBMITTED", processing: "IN_PROGRESS", success: "SUCCESS", failed: "FAILURE" };
   const status = statuses[body.state];
   if (!status) return { status: "UNKNOWN", reason: "unknown task state: " + String(body.state || "") };
   const url = body.creations && body.creations.length ? body.creations[0].url || "" : "";
   const result = { status: status, reason: body.state === "failed" ? body.err_code || "" : "" };
+  if (isAdvertising(ctx.upstreamModel || ctx.model)) {
+    if (status === "IN_PROGRESS" && Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100) result.progress = body.progress + "%";
+    if (status === "FAILURE") result.reason = body.err_msg || result.reason || "task failed";
+    if (status === "SUCCESS") {
+      const usage = advertisingCompletionUsage(ctx, body);
+      result.state = { billing: usage || { reconciliation_pending: true } };
+    }
+  }
   if (url) result.url = url;
   return result;
 }
@@ -279,8 +952,16 @@ function artifactData(ctx) {
 }
 
 function artifactVideoURL(ctx) {
-  const creations = artifactData(ctx).creations;
-  return Array.isArray(creations) && creations.length ? String(creations[0].url || "").trim() : "";
+  const data = artifactData(ctx);
+  const dataObject = data.data && typeof data.data === "object" ? data.data : data;
+  const creations = Array.isArray(dataObject.creations) ? dataObject.creations : [];
+  const oneClickURL = trimmed(dataObject.signed_url || dataObject.signed_video_url || dataObject.video_url || dataObject.url || (creations[0] && creations[0].url) || firstSuccessfulCompositionURL(dataObject));
+  if (oneClickURL) return oneClickURL;
+  const derived = data.derived_data && typeof data.derived_data === "object" ? data.derived_data : {};
+  const shortPlayURL = trimmed(derived.signed_final_video_url || derived.signed_final_watermarked_video_url);
+  if (shortPlayURL) return shortPlayURL;
+  const legacyCreations = data.creations;
+  return Array.isArray(legacyCreations) && legacyCreations.length ? String(legacyCreations[0].url || "").trim() : "";
 }
 
 export function listArtifacts(task) {
@@ -294,11 +975,65 @@ export function buildContentRequest(ctx) {
   return { url: url, method: ctx.clientRequest.method, credentialless: true };
 }
 
-export function extractUsageOnComplete(_task, _taskResult, body) {
-  if (!body || !Object.prototype.hasOwnProperty.call(body, "credits") || body.credits === undefined || body.credits === null) return null;
-  const credits = Number(body.credits);
-  if (!Number.isFinite(credits)) return null;
-  return { credits: credits };
+function advertisingCompletionUsage(ctx, body) {
+  const rate = ctx.billingUsageFacts?.credits_per_second;
+  if (body.state !== "success" || !Number.isSafeInteger(body.credits) || body.credits < 0 || !Number.isFinite(rate) || rate <= 0) return null;
+  const seconds = body.credits / rate;
+  if (seconds > 3600) return null;
+  return { credits: body.credits, credits_actual: true, billable_seconds: seconds };
+}
+
+export function extractUsageOnComplete(ctx, taskResult, body) {
+  if (!body) return null;
+  const model = ctx && (ctx.upstreamModel || ctx.model);
+  if (isAdvertising(model)) {
+    if (body.state !== "success") return null;
+    return advertisingCompletionUsage(ctx, body) || { reconciliation_pending: true };
+  }
+  if (model === "agent-general-film-1.0") {
+    const generatedSeconds = successfulGeneratedSeconds(body);
+    const composeCount = successfulCompositionCount(body);
+    if (generatedSeconds === null || generatedSeconds > MAX_ONE_CLICK_VIDEO_SECONDS || composeCount !== 1) return null;
+    const billableSeconds = generatedSeconds + composeCount * GENERAL_FILM_COMPOSE_CREDITS / GENERAL_FILM_CREDITS_PER_SECOND;
+    return {
+      billable_seconds: billableSeconds,
+      video_seconds: generatedSeconds,
+      compose_count: composeCount,
+      credits: generatedSeconds * GENERAL_FILM_CREDITS_PER_SECOND + composeCount * GENERAL_FILM_COMPOSE_CREDITS,
+      credits_actual: true,
+    };
+  }
+  const root = body.data && typeof body.data === "object" ? body.data : body;
+  const derived = root.derived_data && typeof root.derived_data === "object" ? root.derived_data : {};
+  const creditsValue = root.credits ?? derived.deducted_credits;
+  if (isAgentMv(model)) {
+    if (typeof creditsValue !== "number" || !Number.isSafeInteger(creditsValue) || creditsValue < 0) return null;
+    const facts = ctx.billingUsageFacts || taskResult?.usage_facts || {};
+    // Tasks created before the rate was snapshotted still have their original tier selectors.
+    const baseRate = facts.mv_base_credits_per_second ?? mvPricingRate(model, facts, false);
+    const maxRate = mvPricingRate(model, facts, true);
+    if (!Number.isFinite(baseRate) || baseRate <= 0 || !maxRate || creditsValue > 300 * maxRate) return null;
+    return { audio_seconds: creditsValue / baseRate, credits: creditsValue, credits_actual: true };
+  }
+  if (creditsValue === undefined || creditsValue === null) return null;
+  const credits = Number(creditsValue);
+  if (!Number.isFinite(credits) || credits < 0) return null;
+  if (isVideoReplicate(model)) {
+    const originalFacts = ctx.billingUsageFacts || taskResult?.usage_facts || {};
+    const creditsPerSecond = VIDEO_REPLICATE_CREDITS_PER_SECOND[String(originalFacts.resolution || "").toLowerCase()];
+    if (!creditsPerSecond) return null;
+    const billableSeconds = credits / creditsPerSecond;
+    if (!Number.isFinite(billableSeconds) || billableSeconds > MAX_ONE_CLICK_VIDEO_SECONDS) return null;
+    return { credits: credits, credits_actual: true, billable_seconds: billableSeconds };
+  }
+  if (!NARRATIVE_CREDITS_PER_SECOND[model]) return { credits: credits };
+  const originalFacts = ctx.billingUsageFacts || taskResult?.usage_facts || {};
+  const resolution = String(originalFacts.resolution || "").toLowerCase();
+  const creditsPerSecond = narrativeCreditsPerSecond(model, resolution);
+  if (!creditsPerSecond) return null;
+  const billableSeconds = credits / creditsPerSecond;
+  if (!Number.isFinite(billableSeconds) || billableSeconds > MAX_NARRATIVE_BILLABLE_SECONDS) return null;
+  return { credits: credits, credits_actual: true, billable_seconds: billableSeconds };
 }
 
 export const protocols = {
@@ -310,9 +1045,36 @@ export const protocols = {
       const model = trimmed(req.model);
       if (!model) throw new Error("model is required");
       if (req.input !== undefined && typeof req.input !== "string" && !Array.isArray(req.input)) throw new Error("input must be a string or array");
-      if (req.images !== undefined && !Array.isArray(req.images)) throw new Error("images must be an array");
+      if (isAdvertising(ctx.upstreamModel || model)) {
+        const input = responsesInput(req);
+        const requestBody = Object.assign({}, req);
+        if (req.prompt === undefined && input.prompt) requestBody.prompt = input.prompt;
+        if (req.images === undefined && input.images.length) requestBody.images = input.images;
+        const built = advertisingRequest(ctx, requestBody, ctx.upstreamModel || model);
+        return { kind: "submit", model, action: built.action, requestBody };
+      }
+      if (req.images !== undefined && !Array.isArray(req.images) && !(isViduOneClick(model) && typeof req.images === "string")) throw new Error("images must be an array");
       if (req.metadata !== undefined && (!req.metadata || typeof req.metadata !== "object" || Array.isArray(req.metadata)))
         throw new Error("metadata must be an object");
+      if (isAgentMv(model)) {
+        const requestBody = Object.assign({}, req, { model: model });
+        delete requestBody.audio_seconds;
+        const responseInput = responsesInput(req);
+        if (!requestBody.prompt && responseInput.prompt) requestBody.prompt = responseInput.prompt;
+        if (!Array.isArray(requestBody.images) && responseInput.images.length) requestBody.images = responseInput.images;
+        agentMvRequest({ baseUrl: "", apiKey: "" }, requestBody, model);
+        return { kind: "submit", model: model, action: model === "agent-mv-2.0" ? "premium_mv" : "one_click_mv", requestBody: requestBody };
+      }
+      if (isViduOneClick(model)) {
+        const requestBody = Object.assign({}, req, { model: model });
+        oneClickRequest({ baseUrl: "", apiKey: "" }, requestBody, model);
+        return { kind: "submit", model: model, action: model === "agent-video-replicate-1.0" ? "trending_replicate" : "general_film", requestBody: requestBody };
+      }
+      if (isNarrativeDrama(model)) {
+        const requestBody = Object.assign({}, req, { model: model });
+        narrativeDramaRequest({ baseUrl: "", apiKey: "" }, requestBody, model);
+        return { kind: "submit", model: model, action: model === "agent-short-play-1.0" ? "short_play" : "explain_comic", requestBody: requestBody };
+      }
       const input = responsesInput(req);
       const prompt = input.prompt || trimmed(req.prompt);
       const images = [];
@@ -418,6 +1180,47 @@ protocols.openai_video = {
       else if (req.duration !== undefined) req.seconds = Number(req.duration);
     }
     const model = ctx.upstreamModel || ctx.model || req.model;
+    if (isAdvertising(model)) {
+      if (ctx.body.kind === "multipart") {
+        if (hasInputReferenceFile) throw new Error("ads accept URL references only");
+        for (const field of ["duration", "wm_position", "images", "video_urls", "creative", "watermark", "bgm"]) {
+          if (req[field] === undefined || (field === "images" && !req.images.startsWith("["))) continue;
+          req[field] = JSON.parse(req[field]);
+        }
+      }
+      const built = advertisingRequest(ctx, req, model);
+      return { kind: "submit", model: ctx.model || model, action: built.action, requestBody: req };
+    }
+    if (isNarrativeDrama(model)) {
+      req.model = ctx.model || model;
+      narrativeDramaRequest({ baseUrl: "", apiKey: "" }, req, model);
+      return { kind: "submit", model: req.model, action: model === "agent-short-play-1.0" ? "short_play" : "explain_comic", requestBody: req };
+    }
+    if (isAgentMv(model)) {
+      delete req.audio_seconds;
+      if (ctx.body.kind === "multipart" && (req.lip_sync === "true" || req.lip_sync === "false")) {
+        req.lip_sync = req.lip_sync === "true";
+      }
+      if (hasInputReferenceFile) req.images = [{ __fileRef: "request_file:input_reference", encoding: "dataUrl", maxBytes: 15728640 }];
+      req.model = ctx.model || model;
+      agentMvRequest({ baseUrl: "", apiKey: "" }, req, model);
+      return {
+        kind: "submit",
+        model: req.model,
+        action: model === "agent-mv-2.0" ? "premium_mv" : "one_click_mv",
+        requestBody: req,
+      };
+    }
+    if (isViduOneClick(model)) {
+      req.model = ctx.model || model;
+      oneClickRequest({ baseUrl: "", apiKey: "" }, req, model);
+      return {
+        kind: "submit",
+        model: req.model,
+        action: model === "agent-video-replicate-1.0" ? "trending_replicate" : "general_film",
+        requestBody: req,
+      };
+    }
     const seconds = req.seconds === undefined ? req.duration : req.seconds;
     if (seconds !== undefined) req.duration = Number(seconds);
     else req.duration = defaultDuration(model);

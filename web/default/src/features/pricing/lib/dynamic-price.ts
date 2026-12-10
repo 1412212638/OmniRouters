@@ -179,7 +179,7 @@ export function formatTaskUnitPrice(
       priceRate,
       usdExchangeRate
     ),
-    { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
+    { digitsLarge: unit === 'second' ? 6 : 4, digitsSmall: 6, abbreviate: false }
   )
 }
 

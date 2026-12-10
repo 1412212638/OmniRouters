@@ -17,10 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import http from 'node:http'
+import { meta as vidu } from '../../../plugins/tasks/vidu/plugin.js'
 
 const port = Number(process.env.MOCK_API_PORT || 3000)
 
 const vendors = [
+  { id: 10, name: 'Vidu', icon: 'Vidu.Color', description: 'Video generation' },
   {
     id: 1,
     name: 'OpenAI',
@@ -874,7 +876,99 @@ const models = [
       },
     ],
   },
+  {
+    id: 15,
+    model_name: 'agent-mv-1.0',
+    description:
+      'One-click music video generation with optional lip sync and resolution-based pricing.',
+    vendor_id: 5,
+    quota_type: 1,
+    model_ratio: 0,
+    completion_ratio: 0,
+    model_price: 0.1875,
+    enable_groups: ['default', 'premium'],
+    tags: 'video,music-video,creative',
+    supported_endpoint_types: ['openai-video'],
+    billing_mode: 'tiered_expr',
+    billing_expr:
+      'u("resolution") == "540p" ? tier("540p", u("audio_seconds") * 0.1875) : u("resolution") == "720p" && u("lip_sync") == false ? tier("720p", u("audio_seconds") * 0.25) : u("resolution") == "720p" && u("lip_sync") == true ? tier("720p_lip_sync", u("audio_seconds") * 0.375) : u("resolution") == "1080p" && u("lip_sync") == false ? tier("1080p", u("audio_seconds") * 0.3125) : tier("1080p_lip_sync", u("audio_seconds") * 0.4375)',
+    billing_usage_schema: {
+      audio_seconds: {
+        type: 'number',
+        unit: 'second',
+        description: { en: 'Audio duration', zh: '音频时长' },
+      },
+      resolution: {
+        enum: ['540p', '720p', '1080p'],
+        description: { en: 'Output resolution', zh: '输出分辨率' },
+      },
+      lip_sync: {
+        type: 'boolean',
+        description: { en: 'Lip sync', zh: '对口型' },
+      },
+    },
+    billing_usage_examples: [
+      { label: '540p · 60s', facts: { audio_seconds: 60, resolution: '540p', lip_sync: false } },
+      { label: '720p · 60s · lip sync', facts: { audio_seconds: 60, resolution: '720p', lip_sync: true } },
+    ],
+  },
+  {
+    id: 16,
+    model_name: 'agent-mv-2.0',
+    description:
+      'Premium music video generation with performance, singing, and dance modes.',
+    vendor_id: 5,
+    quota_type: 1,
+    model_ratio: 0,
+    completion_ratio: 0,
+    model_price: 0.65625,
+    enable_groups: ['default', 'premium'],
+    tags: 'video,music-video,creative,premium',
+    supported_endpoint_types: ['openai-video'],
+    billing_mode: 'tiered_expr',
+    billing_expr:
+      'u("mode") == "perform" && u("resolution") == "720p" ? tier("perform_720p", u("audio_seconds") * 0.65625) : u("mode") == "perform" && u("resolution") == "1080p" ? tier("perform_1080p", u("audio_seconds") * 0.78125) : u("mode") == "sing" && u("resolution") == "720p" ? tier("sing_720p", u("audio_seconds") * 0.75) : u("mode") == "sing" && u("resolution") == "1080p" ? tier("sing_1080p", u("audio_seconds") * 0.875) : u("mode") == "sing_perform" && u("resolution") == "720p" ? tier("sing_perform_720p", u("audio_seconds") * 0.75) : u("mode") == "sing_perform" && u("resolution") == "1080p" ? tier("sing_perform_1080p", u("audio_seconds") * 0.875) : u("mode") == "dance" && u("resolution") == "720p" ? tier("dance_720p", u("audio_seconds") * 0.75) : tier("dance_1080p", u("audio_seconds") * 0.875)',
+    billing_usage_schema: {
+      audio_seconds: {
+        type: 'number',
+        unit: 'second',
+        description: { en: 'Audio duration', zh: '音频时长' },
+      },
+      resolution: {
+        enum: ['720p', '1080p'],
+        description: { en: 'Output resolution', zh: '输出分辨率' },
+      },
+      mode: {
+        enum: ['perform', 'sing', 'sing_perform', 'dance'],
+        enumLabels: {
+          perform: { en: 'Performance', zh: '演绎' },
+          sing: { en: 'Singing', zh: '演唱' },
+          sing_perform: { en: 'Sing + performance', zh: '演唱 + 演绎' },
+          dance: { en: 'Dance', zh: '舞蹈' },
+        },
+        description: { en: 'Generation mode', zh: '生成模式' },
+      },
+    },
+    billing_usage_examples: [
+      { label: 'Performance · 720p · 60s', facts: { audio_seconds: 60, resolution: '720p', mode: 'perform' } },
+      { label: 'Singing · 1080p · 60s', facts: { audio_seconds: 60, resolution: '1080p', mode: 'sing' } },
+    ],
+  },
 ]
+
+for (const [index, [name, price, expression]] of [
+  ['agent-ecommerce-ad-1.0', 1.25, 'tier("1080p", u("billable_seconds") * 1.25)'],
+  ['agent-drama-ad-1.0', 0.65625, 'u("ad_tier") == "720p_standard" ? tier("720p_standard", u("billable_seconds") * 1.0625) : u("ad_tier") == "720p_fast" ? tier("720p_fast", u("billable_seconds") * 0.65625) : tier("1080p_standard", u("billable_seconds") * 2.65625)'],
+].entries()) {
+  const profile = vidu.usageProfiles.find(profile => profile.models.includes(name))
+  models.push({
+    id: 17 + index, model_name: name, vendor_id: 10, quota_type: 1,
+    model_ratio: 0, completion_ratio: 0, model_price: price, enable_groups: ['default', 'premium'],
+    tags: 'video,advertising', supported_endpoint_types: ['openai-video', 'openai-response'],
+    billing_mode: 'tiered_expr', billing_expr: expression,
+    billing_usage_schema: profile.schema, billing_usage_examples: profile.examples,
+  })
+}
 
 const mockVariants = Array.from({ length: 24 }, (_, index) => {
   const source = models[index % models.length]
@@ -961,13 +1055,13 @@ function statusResponse() {
       demo_site_enabled: true,
       display_token_stat_enabled: true,
       display_in_currency: true,
-      quota_display_type: 'currency',
+      quota_display_type: 'CNY',
       default_use_auto_group: true,
       quota_per_unit: 500000,
-      price: 7,
-      usd_exchange_rate: 7.25,
+      price: 1,
+      usd_exchange_rate: 1,
       custom_currency_symbol: '¥',
-      custom_currency_exchange_rate: 7.25,
+      custom_currency_exchange_rate: 1,
       HeaderNavModules: JSON.stringify({
         home: true,
         console: true,
