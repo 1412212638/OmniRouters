@@ -6756,3 +6756,10 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 - Kept Vidu implementation branding out of the public plugin metadata and preserved all billing, model IDs, routes, and existing task behavior. The regression test now verifies that the configured `omnirouters` supplier remains in the public projection while plugin branding is sanitized.
 - Validation: `bun run typecheck`, the 10-test `task-plugin-usage.test.ts` suite, targeted Oxlint for the pricing entry and pricing metadata tests, `gofmt`, and `git diff --check` passed. The controller test could not compile because unrelated existing controller tests reference undefined symbols in `channel_test_internal_test.go`, `model_list_test.go`, `model_pricing_conversion_endpoints_test.go`, and `relay_stream_test.go`. No live provider call or production configuration change.
 - Result: source commit `a64287bed` pushed to `origin/main` under the operator's prior direct-push authorization. Existing untracked deployment documents were left untouched.
+
+## 2026-12-11 - Use consistent supplier-prefixed names for video agents
+
+- Removed the two advertising models' hardcoded localized display names. All eight video task models now use the catalog's existing developer/supplier prefix followed by the configured model ID, such as `omnirouters/agent-mv-1.0`.
+- Added a regression case covering the eight model IDs with the configured `omnirouters` supplier. No API identifiers, routing, pricing, model descriptions, or provider metadata changed.
+- Validation: the targeted pricing test file passed all 20 tests, including the eight-model supplier-prefix regression. Frontend typecheck and `git diff --check` passed. The helper file's targeted Oxlint/format checks report pre-existing style issues outside the changed lines. No production configuration or provider request was changed.
+- Result: pending commit and push to origin/main under the operator's current instruction.

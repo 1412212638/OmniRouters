@@ -270,10 +270,10 @@ function formatSuccessRate(rate: number | undefined): string {
   return normalized === null ? '-' : `${normalized.toFixed(2)}%`
 }
 
-function getSearchText(model: PricingModel, t: (key: string) => string): string {
+function getSearchText(model: PricingModel): string {
   return [
     model.model_name,
-    getDisplayedModelName(model, t),
+    getDisplayedModelName(model),
     model.description,
     model.vendor_name,
     model.developer_name,
@@ -1252,7 +1252,7 @@ function CatalogModelCard(props: {
   const modelIconKey = props.model.icon || props.model.developer_icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 30) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
-  const modelTitle = getDisplayedModelName(props.model, t)
+  const modelTitle = getDisplayedModelName(props.model)
   const priceRows = usePriceRows({
     model: props.model,
     tokenUnit: TOKEN_UNIT,
@@ -1970,7 +1970,7 @@ function CatalogModelTableRow(props: {
   const modelIconKey = props.model.icon || props.model.developer_icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 24) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
-  const modelTitle = getDisplayedModelName(props.model, t)
+  const modelTitle = getDisplayedModelName(props.model)
   const vendors = props.model.available_vendors?.length
     ? props.model.available_vendors
     : []
@@ -2516,7 +2516,7 @@ function CatalogPricing() {
   const filteredModels = useMemo(() => {
     return models
       .filter((model) => {
-        if (searchQuery && !getSearchText(model, t).includes(searchQuery)) {
+        if (searchQuery && !getSearchText(model).includes(searchQuery)) {
           return false
         }
         if (!hasModality(model, 'input_modalities', inputFilter)) {
@@ -2565,8 +2565,8 @@ function CatalogPricing() {
         let result = 0
 
         if (sortBy === 'name-asc') {
-          result = getDisplayedModelName(left, t).localeCompare(
-            getDisplayedModelName(right, t)
+          result = getDisplayedModelName(left).localeCompare(
+            getDisplayedModelName(right)
           )
         } else if (
           sortBy === 'price-asc' ||

@@ -618,6 +618,29 @@ describe('task image price entries', () => {
 })
 
 describe('displayed model names', () => {
+  test('uses the configured supplier prefix for all eight video agents', () => {
+    const modelNames = [
+      'agent-mv-1.0',
+      'agent-mv-2.0',
+      'agent-explain-comic-1.0',
+      'agent-short-play-1.0',
+      'agent-video-replicate-1.0',
+      'agent-general-film-1.0',
+      'agent-ecommerce-ad-1.0',
+      'agent-drama-ad-1.0',
+    ]
+
+    for (const modelName of modelNames) {
+      assert.equal(
+        getDisplayedModelName({
+          model_name: modelName,
+          vendor_name: 'omnirouters',
+        } as Parameters<typeof getDisplayedModelName>[0]),
+        `omnirouters/${modelName}`
+      )
+    }
+  })
+
   test('uses the developer instead of the channel supplier as the prefix', () => {
     assert.equal(
       getDisplayedModelName({
