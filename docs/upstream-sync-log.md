@@ -6657,6 +6657,14 @@ This file records the upstream `QuantumNous/new-api` commit that has been review
 - Follow-up display correction: task pricing conditions now place resolution fields before feature options, preserving the relative order of all other conditions. Added a regression test for the Chinese AI-MV display format (`输出分辨率: 1080p · 对口型: 是`), covering both model detail pricing tables through the shared renderer.
 - Result: no local commit; not pushed.
 
+## 2026-12-10 - Unify public header presentation
+
+- Local UI correction: public pages now share the model-square header's full-width solid background, compact height, logo spacing, navigation typography and responsive breakpoint. Fixed versus sticky positioning remains controlled by the existing page prop. Removed the scroll-triggered floating-pill transition so the public header does not change shape between pages or while scrolling. The authenticated app header now shares the same solid background and bottom divider while retaining its workspace controls.
+- Preserved: all page content layout, navigation behavior, and the existing dark-mode logo adjustment in `public-header.tsx`.
+- Also included the completed local catalog preview adjustment that makes the mock Claude 4 Opus model available to the default and premium groups.
+- Validation: `bun run build:check` and targeted Oxlint for both header components passed during development. The local preview was checked on the model plaza and `agent-mv-2.0` detail page. Release checks include default frontend typecheck, the two header lint checks and mock server syntax.
+- Release commit titled `fix: unify default frontend headers`, prepared for the operator-requested push to origin/main. Production rollout is managed separately.
+
 ## 2026-12-10 - Add one-shot Vidu narrated-drama models
 
 - Local feature work in the existing Vidu task plugin. Registered `agent-explain-comic-1.0` and `agent-short-play-1.0` with request validation, Vidu task submission, per-task polling, final-video artifact proxying, and completion-credit capture. Both use the existing Vidu channel credential and `Token` authorization header. The short-play docs' cURL example uses `Token`, while its header table says `Bearer`.

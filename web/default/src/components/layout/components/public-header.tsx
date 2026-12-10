@@ -3,10 +3,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
-import {
-  EMBEDDED_CONTENT_SCROLL_EVENT,
-  type EmbeddedContentScrollEventDetail,
-} from '@/components/external-content-events'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -65,8 +61,6 @@ export function PublicHeader(props: PublicHeaderProps) {
 
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [pageScrolled, setPageScrolled] = useState(false)
-  const [embeddedScrollY, setEmbeddedScrollY] = useState(0)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authPromptTarget, setAuthPromptTarget] =
     useState<AuthPromptTarget | null>(null)
@@ -89,36 +83,20 @@ export function PublicHeader(props: PublicHeaderProps) {
   const isAuthenticated = !!user
   const displaySiteName = customSiteName || systemName
   const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
-  const scrolled = !stickyHeader && (pageScrolled || embeddedScrollY > 20)
 
-  useEffect(() => {
-    const onScroll = () => setPageScrolled(window.scrollY > 20)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
-    setEmbeddedScrollY(0)
-  }, [pathname])
-
-  useEffect(() => {
-    const handleEmbeddedScroll = (event: Event) => {
-      const detail = (event as CustomEvent<EmbeddedContentScrollEventDetail>)
-        .detail
-      const nextScrollY = Number(detail?.scrollY ?? 0)
-      if (Number.isFinite(nextScrollY)) {
-        setEmbeddedScrollY(Math.max(0, nextScrollY))
-      }
-    }
-
-    window.addEventListener(EMBEDDED_CONTENT_SCROLL_EVENT, handleEmbeddedScroll)
-    return () =>
-      window.removeEventListener(
-        EMBEDDED_CONTENT_SCROLL_EVENT,
-        handleEmbeddedScroll
-      )
-  }, [])
+  const renderAuthControl = () => {
+    if (loading) return <Skeleton className='h-8 w-20 rounded-lg' />
+    if (isAuthenticated) return <ProfileDropdown />
+    return (
+      <Button
+        size='sm'
+        className='h-8 rounded-lg px-3.5 text-xs font-medium'
+        render={<Link to='/sign-in' />}
+      >
+        {t('Sign in')}
+      </Button>
+    )
+  }
 
   useEffect(() => {
     document.body.style.overflow = mobileOpen ? 'hidden' : ''
@@ -192,76 +170,45 @@ export function PublicHeader(props: PublicHeaderProps) {
     <>
       <header
         className={cn(
-          'pointer-events-none top-0 z-50',
+          'pointer-events-none top-0 z-50 bg-background',
           stickyHeader
             ? 'sticky h-[var(--app-header-height,3rem)] bg-background'
-            : 'fixed inset-x-0'
+            : 'fixed inset-x-0 h-[var(--app-header-height,3rem)]'
         )}
       >
         <div
-          className={cn(
-            'pointer-events-auto',
-            stickyHeader
-              ? 'h-full w-full px-2 sm:px-3'
-              : cn(
-                  'mx-auto transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                  scrolled
-                    ? 'max-w-[52rem] px-3 pt-3'
-                    : 'max-w-7xl px-4 pt-0 md:px-6'
-                )
-          )}
+          className='pointer-events-auto h-full w-full px-2 sm:px-3'
         >
           <nav
-            className={cn(
-              'flex items-center justify-between',
-              stickyHeader
-                ? 'h-full gap-1.5 sm:gap-2'
-                : cn(
-                    'transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
-                    scrolled
-                      ? 'bg-background/60 ring-border/50 h-12 rounded-2xl pr-1.5 pl-4 shadow-[0_2px_16px_-6px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.02)] ring-[0.5px] backdrop-blur-2xl dark:shadow-[0_2px_16px_-6px_rgba(0,0,0,0.4)]'
-                      : 'h-16 px-2'
-                  )
-            )}
+            className='flex h-full items-center justify-between gap-1.5 sm:gap-2'
           >
             {/* Logo */}
             {showBrand ? (
               <Link
                 to={homeUrl}
-                className={cn(
-                  'group flex shrink-0 items-center',
-                  stickyHeader
-                    ? 'h-7 gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors hover:bg-accent'
-                    : 'gap-2.5'
-                )}
+                className='group flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium transition-colors hover:bg-accent'
               >
-                <div
-                  className={cn(
-                    'flex shrink-0 items-center justify-center',
-                    stickyHeader
-                      ? 'size-5'
-                      : 'size-7 transition-all duration-300 group-hover:scale-105'
-                  )}
-                >
+                <div className='flex size-5 shrink-0 items-center justify-center'>
                   {loading ? (
                     <Skeleton className='size-full rounded-lg' />
-                  ) : customLogo ? (
-                    customLogo
                   ) : (
-                    <HeaderLogo
-                      src={systemLogo}
-                      loading={loading}
-                      logoLoaded={logoLoaded}
-                      className='size-full rounded-lg object-contain'
-                    />
+                    customLogo ?? (
+                      <HeaderLogo
+                        src={systemLogo}
+                        loading={loading}
+                        logoLoaded={logoLoaded}
+                        className={cn(
+                          'size-full rounded-lg object-contain',
+                          /^OmniRouters$/i.test(systemName.trim()) &&
+                            'dark:[filter:contrast(.52)_brightness(1.55)_saturate(1.45)]'
+                        )}
+                      />
+                    )
                   )}
                 </div>
                 <span
                   className={cn(
-                    'text-sm',
-                    stickyHeader
-                      ? 'max-w-[8rem] truncate font-medium sm:max-w-[12rem]'
-                      : 'font-semibold tracking-tight'
+                    'text-sm max-w-[8rem] truncate font-medium sm:max-w-[12rem]'
                   )}
                 >
                   {loading ? (
@@ -277,18 +224,15 @@ export function PublicHeader(props: PublicHeaderProps) {
 
             {/* Desktop nav */}
             <div
-              className={cn(
-                'ms-auto hidden items-center gap-1 sm:gap-2',
-                stickyHeader ? 'lg:flex' : 'sm:flex'
-              )}
+              className='ms-auto hidden items-center gap-1 sm:gap-2 lg:flex'
             >
               {showNavigation &&
-                links.map((link, i) => {
+                links.map((link) => {
                   const isActive = pathname === link.href
                   if (link.external) {
                     return (
                       <a
-                        key={i}
+                        key={link.href}
                         href={link.href}
                         target='_blank'
                         rel='noopener noreferrer'
@@ -297,7 +241,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                         onClick={(event) => handleNavLinkClick(event, link)}
                         className={cn(
                           'text-muted-foreground hover:text-foreground rounded-lg py-1.5 font-medium transition-colors duration-200',
-                          stickyHeader ? 'px-2 text-sm' : 'px-3 text-[13px]',
+                          'px-2 text-sm',
                           link.disabled && 'pointer-events-none opacity-50'
                         )}
                       >
@@ -307,13 +251,13 @@ export function PublicHeader(props: PublicHeaderProps) {
                   }
                   return (
                     <Link
-                      key={i}
+                      key={link.href}
                       to={link.href}
                       disabled={link.disabled}
                       onClick={(event) => handleNavLinkClick(event, link)}
                       className={cn(
                         'rounded-lg py-1.5 font-medium transition-colors duration-200',
-                        stickyHeader ? 'px-2 text-sm' : 'px-3 text-[13px]',
+                        'px-2 text-sm',
                         isActive
                           ? 'text-foreground'
                           : 'text-muted-foreground hover:text-foreground',
@@ -351,19 +295,7 @@ export function PublicHeader(props: PublicHeaderProps) {
               {showAuthButtons && (
                 <>
                   <div className='bg-border/40 mx-1 h-4 w-px' />
-                  {loading ? (
-                    <Skeleton className='h-8 w-20 rounded-lg' />
-                  ) : isAuthenticated ? (
-                    <ProfileDropdown />
-                  ) : (
-                    <Button
-                      size='sm'
-                      className='h-8 rounded-lg px-3.5 text-xs font-medium'
-                      render={<Link to='/sign-in' />}
-                    >
-                      {t('Sign in')}
-                    </Button>
-                  )}
+                  {renderAuthControl()}
                 </>
               )}
             </div>
@@ -371,8 +303,7 @@ export function PublicHeader(props: PublicHeaderProps) {
             {/* Mobile: compact actions + hamburger */}
             <div
               className={cn(
-                'ms-auto flex items-center',
-                stickyHeader ? 'gap-1 sm:gap-2 lg:hidden' : 'gap-2 sm:hidden'
+                'ms-auto flex items-center gap-1 sm:gap-2 lg:hidden'
               )}
             >
               {showLanguageSwitcher && <LanguageSwitcher />}
@@ -414,12 +345,10 @@ export function PublicHeader(props: PublicHeaderProps) {
             </div>
           </nav>
         </div>
-        {stickyHeader && (
-          <div
-            aria-hidden='true'
-            className='bg-border/60 pointer-events-none absolute inset-x-0 bottom-0 h-px'
-          />
-        )}
+        <div
+          aria-hidden='true'
+          className='bg-border/60 pointer-events-none absolute inset-x-0 bottom-0 h-px'
+        />
       </header>
 
       {/* Mobile full-screen overlay */}
@@ -427,9 +356,7 @@ export function PublicHeader(props: PublicHeaderProps) {
         <div
           className={cn(
             'bg-background/98 fixed inset-0 z-40 backdrop-blur-2xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
-            stickyHeader
-              ? 'lg:pointer-events-none lg:hidden'
-              : 'sm:pointer-events-none sm:hidden',
+            'lg:pointer-events-none lg:hidden',
             mobileOpen
               ? 'pointer-events-auto opacity-100'
               : 'pointer-events-none opacity-0'
@@ -453,7 +380,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 if (link.external) {
                   return (
                     <a
-                      key={i}
+                      key={link.href}
                       href={link.href}
                       target='_blank'
                       rel='noopener noreferrer'
@@ -469,7 +396,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 }
                 return (
                   <Link
-                    key={i}
+                    key={link.href}
                     to={link.href}
                     disabled={link.disabled}
                     onClick={(event) => handleNavLinkClick(event, link, true)}

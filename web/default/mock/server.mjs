@@ -619,7 +619,7 @@ const models = [
     completion_ratio: 75,
     cache_ratio: 1.5,
     create_cache_ratio: 18.75,
-    enable_groups: ['premium'],
+    enable_groups: ['default', 'premium'],
     tags: 'reasoning,coding,long-context',
     supported_endpoint_types: ['anthropic'],
     tool_prices: [
