@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-14 - Restore signed-in chat presets and synchronize Studio navigation
+
+- Local fix for missing Chat Apps and conflicting header and sidebar tools. Authenticated dashboard and enabled cookie sessions receive the configured chat templates and gateway address. Anonymous responses keep the public navigation switches. The existing administrative status check still guards privileged fields.
+- The default UI uses account-specific status queries and refreshes after preset or gateway edits. Preset links wait for the current response. The chat route uses the shared external frame with form, storage, popup and download support. Ordinary users follow site settings even with old preferences. Editable admin preferences, the independent header switch, existing routes and generation permissions are preserved.
+- Verified the Go controller build and focused status/role tests, seven Studio navigation tests, TypeScript, scoped lint and formatting, and a production frontend build. The controller suite is blocked by unrelated test compilation errors. The two failing UI tests (organization model rates and ticket internal notes) also failed on the unmodified 4befda7da baseline. Live rollout and third-party embedded sign-in remain unverified.
+- Delivery: source commit on `codex/studio-navigation-presets`, pending remote verification.
+
 ## 2026-12-11 - Complete the Vidu composition audit pricing example
 
 - Local build fix from GHCR workflow run #827. The general-film pricing example omitted `compose_recorded` from `facts`, so plugin registration rejected the example as missing a schema key. Added `compose_recorded: false` to the pre-consumption 15-second example. Completed tasks still record `true` when the upstream response contains a successful composition record.

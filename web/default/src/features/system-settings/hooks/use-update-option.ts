@@ -15,6 +15,8 @@ const STATUS_RELATED_KEYS = new Set([
   'AuthHeroMediaURL',
   'HeaderNavModules',
   'SidebarModulesAdmin',
+  'Chats',
+  'ServerAddress',
   'OrganizationEnabled',
   'Notice',
   'LogConsumeEnabled',

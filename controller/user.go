@@ -641,8 +641,8 @@ func calculateUserPermissions(userRole int) map[string]interface{} {
 			},
 		}
 	} else {
-		// 普通用户只能设置个人功能，不包含管理员区域
-		permissions["sidebar_settings"] = true
+		// 普通用户的侧边栏统一使用站点配置。
+		permissions["sidebar_settings"] = false
 		permissions["sidebar_modules"] = map[string]interface{}{
 			"admin": false, // 普通用户不能访问管理员区域
 		}
