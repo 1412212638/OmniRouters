@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import type { SystemStatus } from '@/features/auth/types'
 import { getStatus } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { mapStatusDataToConfig } from './use-system-config'
@@ -19,9 +20,12 @@ function getInitialStatus(): SystemStatus | undefined {
   return undefined
 }
 
-export const systemStatusQueryOptions = () =>
+// Signed-in status includes chat presets that the public response omits.
+export const systemStatusQueryOptions = (
+  userId = useAuthStore.getState().auth.user?.id
+) =>
   queryOptions({
-    queryKey: ['status'],
+    queryKey: ['status', userId ?? null],
     queryFn: async () => {
       const status = await getStatus()
       try {
@@ -57,11 +61,15 @@ export const systemStatusQueryOptions = () =>
   })
 
 export function useStatus() {
-  const { data, isLoading, error } = useQuery(systemStatusQueryOptions())
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const { data, isLoading, isPlaceholderData, error } = useQuery(
+    systemStatusQueryOptions(userId)
+  )
 
   return {
     status: data ?? null,
     loading: isLoading,
+    isPlaceholderData,
     error,
   }
 }

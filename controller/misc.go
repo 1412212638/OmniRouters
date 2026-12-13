@@ -221,8 +221,14 @@ func GetStatus(c *gin.Context) {
 	}
 
 	if !hasPrivilegedStatusAccess(c) {
-		data = publicStatusData(data)
+		visible := publicStatusData(data)
+		if hasChatPresetAccess(c) {
+			visible["chats"] = data["chats"]
+			visible["server_address"] = data["server_address"]
+		}
+		data = visible
 	}
+	c.Header("Cache-Control", "private, no-store")
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -230,6 +236,24 @@ func GetStatus(c *gin.Context) {
 		"data":    data,
 	})
 	return
+}
+
+// TryUserAuth sets the role after full dashboard authentication. On the
+// cookie-only path it copies just the ID, so also check the signed session.
+func hasChatPresetAccess(c *gin.Context) bool {
+	if c.GetInt("id") <= 0 {
+		return false
+	}
+	if role := c.GetInt("role"); role != 0 {
+		status, ok := c.Get("status")
+		return role >= common.RoleCommonUser && (!ok || status == common.UserStatusEnabled)
+	}
+	if _, ok := c.Get(sessions.DefaultKey); !ok {
+		return false
+	}
+	session := sessions.Default(c)
+	role, _ := session.Get("role").(int)
+	return role >= common.RoleCommonUser && session.Get("status") == common.UserStatusEnabled
 }
 
 func hasPrivilegedStatusAccess(c *gin.Context) bool {

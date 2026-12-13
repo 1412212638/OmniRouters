@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import type { NavGroup, NavItem } from '@/components/layout/types'
 import type { SystemStatus } from '@/features/auth/types'
 import { useStatus } from '@/hooks/use-status'
+import { ROLE } from '@/lib/roles'
 import { type AuthUser, useAuthStore } from '@/stores/auth-store'
 
 type SidebarSectionConfig = {
@@ -143,17 +144,17 @@ function parseSidebarConfig(
   }
 }
 
-/**
- * Parse user-level sidebar_modules. Returns null when the value is empty,
- * invalid, or otherwise unusable — the caller treats null as "do not narrow",
- * so legacy users with an empty sidebar_modules field keep the full admin view.
- */
-function parseUserSidebarConfig(
-  value: string | null | undefined
-): SidebarModulesUserConfig {
-  if (!value || value.trim() === '') {
+// Only administrators with a visible settings panel can narrow site defaults.
+// Older sessions may still carry sidebar_settings=true for ordinary users.
+function userSidebarConfig(user: AuthUser | null): SidebarModulesUserConfig {
+  if (
+    user?.role !== ROLE.ADMIN ||
+    user.permissions?.sidebar_settings === false
+  ) {
     return null
   }
+  const value = user.sidebar_modules
+  if (!value?.trim()) return null
   try {
     const parsed = JSON.parse(value) as SidebarModulesAdminConfig
     if (!parsed || typeof parsed !== 'object') return null
@@ -260,22 +261,7 @@ function filterNavItems(
     .filter((item) => isNavItemVisible(item, adminConfig, userConfig))
 }
 
-/**
- * Filter sidebar navigation groups by admin × user sidebar_modules config.
- *
- * Two layers, AND-combined:
- *   1. Admin (status.SidebarModulesAdmin) — authoritative, falls back to
- *      DEFAULT_SIDEBAR_MODULES when empty/invalid. Disabling here hides the
- *      item for everyone regardless of user preference.
- *   2. User (auth.user.sidebar_modules) — narrower overlay, null sentinel
- *      means "don't narrow". A section/module is only hidden if the user
- *      explicitly set it to false; undefined fields default to visible so
- *      legacy users with empty sidebar_modules keep the full admin view.
- *      The overlay is also skipped entirely when the backend tells us the
- *      user cannot configure sidebar_settings (e.g. root accounts), so a
- *      stale historical value cannot lock them out of entries they have no
- *      UI to restore.
- */
+/** Apply site visibility first, then any editable administrator preferences. */
 export function useSidebarConfig(navGroups: NavGroup[]): NavGroup[] {
   const { status } = useStatus()
   const { auth } = useAuthStore()
@@ -288,17 +274,7 @@ export function useSidebarConfig(navGroups: NavGroup[]): NavGroup[] {
     [status?.SidebarModulesAdmin]
   )
 
-  const userConfig = useMemo(() => {
-    // If the backend marks the user as unable to configure the sidebar
-    // (e.g. root accounts), skip the user overlay entirely — a stale
-    // historical sidebar_modules value from a previous role would otherwise
-    // hide admin entries for someone who has no in-product UI to restore
-    // them.
-    if (auth?.user?.permissions?.sidebar_settings === false) {
-      return null
-    }
-    return parseUserSidebarConfig(auth?.user?.sidebar_modules)
-  }, [auth?.user?.permissions?.sidebar_settings, auth?.user?.sidebar_modules])
+  const userConfig = useMemo(() => userSidebarConfig(auth.user), [auth.user])
 
   const filteredNavGroups = useMemo(
     () =>
@@ -334,10 +310,5 @@ export function isSidebarRouteVisible(
   const adminConfig = parseSidebarConfig(
     status?.SidebarModulesAdmin as string | null | undefined
   )
-  const userConfig =
-    user?.permissions?.sidebar_settings === false
-      ? null
-      : parseUserSidebarConfig(user?.sidebar_modules)
-
-  return isModuleEnabled(url, adminConfig, userConfig)
+  return isModuleEnabled(url, adminConfig, userSidebarConfig(user))
 }

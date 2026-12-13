@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { isSidebarRouteVisible } from '@/hooks/use-sidebar-config'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -73,23 +74,20 @@ export function useTopNavLinks(): TopNavLink[] {
     })
   }
 
-  // Chat playground
-  const playground = modules?.playground
-  if (playground && typeof playground === 'object' && playground.enabled) {
-    links.push({
-      title: t('Studio'),
-      href: '/playground',
-      dropdownItems: [
-        {
-          title: t('Chat'),
-          href: '/playground',
-        },
-        {
-          title: t('Image'),
-          href: '/image-playground',
-        },
-      ],
-    })
+  // The header switch controls the dropdown, the sidebar controls each tool.
+  if (modules.playground.enabled) {
+    const dropdownItems = [
+      { title: t('Chat'), href: '/playground' },
+      { title: t('Image'), href: '/image-playground' },
+    ].filter((item) => isSidebarRouteVisible(item.href, status, auth.user))
+
+    if (dropdownItems.length > 0) {
+      links.push({
+        title: t('Studio'),
+        href: dropdownItems[0].href,
+        dropdownItems,
+      })
+    }
   }
 
   // Rankings

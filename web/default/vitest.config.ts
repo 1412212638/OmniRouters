@@ -13,6 +13,7 @@ export default defineConfig({
       'src/features/tickets/__tests__/*.test.tsx',
       'src/features/channels/__tests__/*.test.tsx',
       'src/features/auth/__tests__/phone-auth.test.tsx',
+      'src/hooks/__tests__/studio-navigation.test.tsx',
     ],
     setupFiles: ['./src/test/setup.ts'],
   },

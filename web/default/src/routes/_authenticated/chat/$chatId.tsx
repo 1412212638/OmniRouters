@@ -3,6 +3,7 @@ import { Loader2, MessageCircleWarning } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ExternalContentFrame } from '@/components/external-content-frame'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useActiveChatKey } from '@/features/chat/hooks/use-active-chat-key'
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/_authenticated/chat/$chatId')({
 function ChatRouteComponent() {
   const { t } = useTranslation()
   const { chatId } = Route.useParams()
-  const { chatPresets, serverAddress } = useChatPresets()
+  const { chatPresets, serverAddress, loading } = useChatPresets()
   const preset = useMemo(() => {
     const index = Number(chatId)
     if (!Number.isInteger(index)) return undefined
@@ -54,6 +55,17 @@ function ChatRouteComponent() {
       serverAddress,
     })
   }, [activeKey, isWebLink, preset, requiresActiveKey, serverAddress])
+
+  if (loading || (requiresActiveKey && isPending)) {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-4'>
+        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+        <p className='text-muted-foreground text-sm'>
+          {t('Preparing your chat link…')}
+        </p>
+      </div>
+    )
+  }
 
   if (!preset) {
     return (
@@ -94,17 +106,6 @@ function ChatRouteComponent() {
     )
   }
 
-  if (requiresActiveKey && isPending) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-4'>
-        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
-        <p className='text-muted-foreground text-sm'>
-          {t('Preparing your chat link…')}
-        </p>
-      </div>
-    )
-  }
-
   if (requiresActiveKey && (isError || !activeKey || !iframeSrc)) {
     const message =
       error instanceof Error
@@ -136,10 +137,11 @@ function ChatRouteComponent() {
   }
 
   return (
-    <iframe
+    <ExternalContentFrame
       src={iframeSrc}
       key={iframeSrc}
       className='h-full w-full border-0'
+      sandbox='allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation-by-user-activation allow-downloads allow-modals'
       allow='camera; microphone'
       title={`Chat preset: ${preset.name}`}
     />
