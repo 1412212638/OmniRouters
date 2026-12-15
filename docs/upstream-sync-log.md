@@ -5,7 +5,7 @@
 - Local fix for duplicate customer errors during gateway retries. Synchronous relay, legacy task submission and plugin submission snapshot each loggable channel failure. Dispatching another attempt stores the preceding error as internal type 8. If selection runs out, the last captured error remains visible.
 - Personal, organization and API key queries filter internal attempts before counting and paging. Customer RPM excludes them. Platform logs include all attempts under the existing error type and preserve organization field redaction. Existing historical logs, routing, channel disabling, billing and refunds retain their behavior.
 - Verified SQLite log tests including retries, workspace scoping, pagination and statistics, focused relay error and channel tests, controller build, gofmt and diff checks. The same eight model suite failures reproduced against the unmodified baseline. Existing controller test compilation errors limit suite coverage. Production, other databases and real upstream calls remain unverified.
-- Delivery pending on `codex/relay-retry-log-visibility`.
+- Source commit `27a7e810e` pushed to `origin/codex/relay-retry-log-visibility`. Main merge and live rollout pending.
 
 ## 2026-12-14 - Restore signed-in chat presets and synchronize Studio navigation
 
