@@ -179,7 +179,7 @@ func GetPlatformOrganizationSection(c *gin.Context) {
 		listOrganizationActivity(c, id)
 	case "logs":
 		p := common.GetPageQuery(c)
-		logs, total, err := model.GetOrganizationLogs(id, 0, 0, 0, 0, "", "", p.GetStartIdx(), p.GetPageSize())
+		logs, total, err := model.GetPlatformOrganizationLogs(id, p.GetStartIdx(), p.GetPageSize())
 		if err != nil {
 			common.ApiError(c, err)
 			return

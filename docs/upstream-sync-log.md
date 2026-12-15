@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Show customers the final relay outcome after retries
+
+- Local fix for duplicate customer errors during gateway retries. Synchronous relay, legacy task submission and plugin submission snapshot each loggable channel failure. Dispatching another attempt stores the preceding error as internal type 8. If selection runs out, the last captured error remains visible.
+- Personal, organization and API key queries filter internal attempts before counting and paging. Customer RPM excludes them. Platform logs include all attempts under the existing error type and preserve organization field redaction. Existing historical logs, routing, channel disabling, billing and refunds retain their behavior.
+- Verified SQLite log tests including retries, workspace scoping, pagination and statistics, focused relay error and channel tests, controller build, gofmt and diff checks. The same eight model suite failures reproduced against the unmodified baseline. Existing controller test compilation errors limit suite coverage. Production, other databases and real upstream calls remain unverified.
+- Delivery pending on `codex/relay-retry-log-visibility`.
+
 ## 2026-12-14 - Restore signed-in chat presets and synchronize Studio navigation
 
 - Local fix for missing Chat Apps and conflicting header and sidebar tools. Authenticated dashboard and enabled cookie sessions receive the configured chat templates and gateway address. Anonymous responses keep the public navigation switches. The existing administrative status check still guards privileged fields.

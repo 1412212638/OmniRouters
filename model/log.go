@@ -85,15 +85,37 @@ type Log struct {
 
 // don't use iota, avoid change log type value
 const (
-	LogTypeUnknown = 0
-	LogTypeTopup   = 1
-	LogTypeConsume = 2
-	LogTypeManage  = 3
-	LogTypeSystem  = 4
-	LogTypeError   = 5
-	LogTypeRefund  = 6
-	LogTypeLogin   = 7
+	LogTypeUnknown    = 0
+	LogTypeTopup      = 1
+	LogTypeConsume    = 2
+	LogTypeManage     = 3
+	LogTypeSystem     = 4
+	LogTypeError      = 5
+	LogTypeRefund     = 6
+	LogTypeLogin      = 7
+	logTypeRetryError = 8 // Internal storage only. Admin APIs return LogTypeError.
 )
+
+func customerLogs(tx *gorm.DB) *gorm.DB {
+	return tx.Where("logs.type <> ?", logTypeRetryError)
+}
+
+func filterLogType(tx *gorm.DB, logType int) *gorm.DB {
+	switch logType {
+	case LogTypeUnknown:
+		return tx
+	case LogTypeError:
+		return tx.Where("logs.type IN ?", []int{LogTypeError, logTypeRetryError})
+	default:
+		return tx.Where("logs.type = ?", logType)
+	}
+}
+
+func normalizeAdminLogType(log *Log) {
+	if log.Type == logTypeRetryError {
+		log.Type = LogTypeError
+	}
+}
 
 func ensureLogRequestId(log *Log) {
 	if log != nil && log.RequestId == "" {
@@ -145,7 +167,7 @@ func GetLogByTokenId(tokenId int) (logs []*Log, err error) {
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		order = clickHouseLogOrder("")
 	}
-	err = LOG_DB.Model(&Log{}).Where("token_id = ?", tokenId).Order(order).Limit(common.MaxRecentItems).Find(&logs).Error
+	err = customerLogs(LOG_DB.Model(&Log{})).Where("token_id = ?", tokenId).Order(order).Limit(common.MaxRecentItems).Find(&logs).Error
 	formatUserLogs(logs, 0)
 	return logs, err
 }
@@ -303,6 +325,37 @@ func RecordTopupLog(userId int, content string, callerIp string, paymentMethod s
 
 func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
 	isStream bool, group string, other *LogOther) {
+	var pending PendingErrorLog
+	pending.Capture(c, userId, channelId, modelName, tokenName, content, tokenId, useTimeSeconds, isStream, group, other)
+	pending.Finish(c)
+}
+
+// PendingErrorLog holds one attempt snapshot per request. A retry may run out
+// of channels before dispatch. Decide visibility on dispatch, then insert once
+// even on append-only log stores.
+type PendingErrorLog struct {
+	log *Log
+}
+
+func (p *PendingErrorLog) BeginAttempt(c *gin.Context) {
+	if p.log != nil {
+		p.log.Type = logTypeRetryError
+		p.Finish(c)
+	}
+}
+
+func (p *PendingErrorLog) Finish(c *gin.Context) {
+	if p.log == nil {
+		return
+	}
+	if err := createLog(p.log); err != nil {
+		logger.LogError(c, "failed to record log: "+err.Error())
+	}
+	p.log = nil
+}
+
+func (p *PendingErrorLog) Capture(c *gin.Context, userId int, channelId int, modelName string, tokenName string, content string, tokenId int, useTimeSeconds int,
+	isStream bool, group string, other *LogOther) {
 	logger.LogInfo(c, fmt.Sprintf("record error log: userId=%d, channelId=%d, modelName=%s, tokenName=%s, content=%s", userId, channelId, modelName, tokenName, common.LocalLogPreview(content)))
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
@@ -316,7 +369,7 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 			needRecordIp = true
 		}
 	}
-	log := &Log{
+	p.log = &Log{
 		UserId:           userId,
 		OrganizationId:   resolveLogOrganizationId(c, tokenId, 0),
 		Username:         username,
@@ -342,10 +395,6 @@ func RecordErrorLog(c *gin.Context, userId int, channelId int, modelName string,
 		RequestId:         requestId,
 		UpstreamRequestId: upstreamRequestId,
 		Other:             otherStr,
-	}
-	err := createLog(log)
-	if err != nil {
-		logger.LogError(c, "failed to record log: "+err.Error())
 	}
 }
 
@@ -563,12 +612,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 }
 
 func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, startIdx int, num int, channel int, group string, requestId string, upstreamRequestId string) (logs []*Log, total int64, err error) {
-	var tx *gorm.DB
-	if logType == LogTypeUnknown {
-		tx = LOG_DB
-	} else {
-		tx = LOG_DB.Where("logs.type = ?", logType)
-	}
+	tx := filterLogType(LOG_DB, logType)
 
 	if tx, err = applyExplicitLogTextFilter(tx, "logs.model_name", modelName); err != nil {
 		return nil, 0, err
@@ -615,6 +659,7 @@ func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName
 
 	channelIds := types.NewSet[int]()
 	for _, log := range logs {
+		normalizeAdminLogType(log)
 		if log.ChannelId != 0 {
 			channelIds.Add(log.ChannelId)
 		}
@@ -663,7 +708,7 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 	if len(organizationId) > 0 {
 		workspaceId = organizationId[0]
 	}
-	tx := LOG_DB.Where("logs.user_id = ?", userId)
+	tx := customerLogs(LOG_DB.Where("logs.user_id = ?", userId))
 	if workspaceId == 0 && (logType == LogTypeUnknown || logType == LogTypeTopup) {
 		tx = tx.Where("(logs.organization_id = 0 OR logs.type = ?)", LogTypeTopup)
 	} else {
@@ -725,8 +770,8 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	// 为rpm和tpm创建单独的查询
 	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm")
 	if len(organizationId) > 0 {
-		tx = tx.Where("organization_id = ?", organizationId[0])
-		rpmTpmQuery = rpmTpmQuery.Where("organization_id = ?", organizationId[0])
+		tx = customerLogs(tx).Where("organization_id = ?", organizationId[0])
+		rpmTpmQuery = customerLogs(rpmTpmQuery).Where("organization_id = ?", organizationId[0])
 	}
 
 	if tx, err = applyExplicitLogTextFilter(tx, "username", username); err != nil {
@@ -761,9 +806,9 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 	}
 
 	// type=0 is the frontend's "all types" sentinel.
-	if logType == LogTypeConsume {
-		tx = tx.Where("type = ?", LogTypeConsume)
-		rpmTpmQuery = rpmTpmQuery.Where("type = ?", LogTypeConsume)
+	if logType == LogTypeConsume || logType == LogTypeError {
+		tx = filterLogType(tx, logType)
+		rpmTpmQuery = filterLogType(rpmTpmQuery, logType)
 	}
 
 	// 只统计最近60秒的rpm和tpm
