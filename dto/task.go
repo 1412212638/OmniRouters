@@ -31,6 +31,13 @@ func (t *TaskResponse[T]) IsSuccess() bool {
 	return t.Code == TaskSuccessCode
 }
 
+// TaskPoll404 contains only the bounded, redacted diagnostic for administrators.
+type TaskPoll404 struct {
+	LastAt   int64  `json:"last_at"`
+	Count    int    `json:"count"`
+	Response string `json:"response"`
+}
+
 type TaskDto struct {
 	ID         int64           `json:"id"`
 	CreatedAt  int64           `json:"created_at"`
@@ -51,6 +58,7 @@ type TaskDto struct {
 	Progress   string          `json:"progress"`
 	Properties any             `json:"properties"`
 	Username   string          `json:"username,omitempty"`
+	Poll404    *TaskPoll404    `json:"poll_404,omitempty"`
 	Data       json.RawMessage `json:"data"`
 }
 

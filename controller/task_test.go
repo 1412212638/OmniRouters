@@ -6,9 +6,35 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay"
+	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
+
+func TestPoll404DiagnosticOnlyInAdminTaskLogs(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	defer sqlDB.Close()
+	require.NoError(t, db.AutoMigrate(&model.User{}))
+	previousDB, previousRedis := model.DB, common.RedisEnabled
+	model.DB, common.RedisEnabled = db, false
+	defer func() { model.DB, common.RedisEnabled = previousDB, previousRedis }()
+	task := &model.Task{UserId: 7, PrivateData: model.TaskPrivateData{
+		Poll404: &dto.TaskPoll404{Count: 2, Response: "admin diagnostic"},
+	}}
+	require.Equal(t, task.PrivateData.Poll404, tasksToDto([]*model.Task{task}, true)[0].Poll404)
+	for _, view := range []any{task, relay.TaskModel2Dto(task), tasksToDto([]*model.Task{task}, false)[0]} {
+		body, err := common.Marshal(view)
+		require.NoError(t, err)
+		require.NotContains(t, string(body), "poll_404")
+		require.NotContains(t, string(body), "admin diagnostic")
+	}
+}
 
 func TestTasksToDtoHidesMappedUpstreamModelFromUser(t *testing.T) {
 	const raw = `{"id":"task_upstream","model":"Bloom-minimax-h3-pro","usage":{"completion_tokens":42624},"error":{"message":"Bloom-minimax-h3-pro request failed"},"result":{"model_name":"Bloom-minimax-h3-pro","upstream_model_name":"Bloom-minimax-h3-pro","label":"Bloom-minimax-h3-pro"}}`

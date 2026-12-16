@@ -324,6 +324,11 @@ export interface TaskLog {
   result_url?: string
   fail_reason?: string
   status: string // NOT_START, SUBMITTED, IN_PROGRESS, SUCCESS, FAILURE, QUEUED, UNKNOWN
+  poll_404?: {
+    count: number
+    last_at: number
+    response: string
+  }
   admin_info?: {
     request_id?: string
     request_path?: string

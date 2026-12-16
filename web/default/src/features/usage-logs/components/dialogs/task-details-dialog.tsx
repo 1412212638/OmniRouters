@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { formatTimestampToDate } from '@/lib/format'
 
 import type { TaskLog } from '../../types'
 
@@ -80,6 +81,18 @@ export function TaskDetailsDialog({
               </div>
             )}
           </div>
+          {isAdmin && log.poll_404 && (
+            <div className='space-y-1'>
+              <Label>{t('Latest HTTP 404 polling response')}</Label>
+              <p className='text-muted-foreground text-xs'>
+                {formatTimestampToDate(log.poll_404.last_at)} · HTTP 404 ×{' '}
+                {log.poll_404.count}
+              </p>
+              <pre className='bg-muted/30 max-h-40 overflow-auto rounded-md border p-3 text-xs break-all whitespace-pre-wrap'>
+                {log.poll_404.response}
+              </pre>
+            </div>
+          )}
           {isAdmin && (root?.upstream_task_id || root?.task_plugin) && (
             <div className='space-y-1'>
               <Label>{t('Plugin and Provider')}</Label>

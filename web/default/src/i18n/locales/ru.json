@@ -3955,6 +3955,7 @@
     "Please wait before editing to avoid overwriting saved values.": "Дождитесь загрузки перед редактированием, чтобы не перезаписать сохраненные значения.",
     "Policy JSON": "JSON политики",
     "Polling": "Опрос",
+    "Latest HTTP 404 polling response": "Последний ответ HTTP 404 при опросе",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Режим опроса требует Redis и кэш памяти, в противном случае производительность будет значительно снижена",
     "Poor": "Плохо",
     "Port": "Порт",

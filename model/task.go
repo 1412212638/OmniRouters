@@ -9,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	taskdto "github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	commonRelay "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -135,6 +136,11 @@ type TaskPrivateData struct {
 	ResponsesBackground     bool                `json:"responses_background,omitempty"`
 	PluginState             json.RawMessage     `json:"plugin_state,omitempty"`
 	PollFailures            int                 `json:"poll_failures,omitempty"`
+
+	// Only misses after the grace period count toward failure. Keep the
+	// diagnostic across recovery for the administrator's task log.
+	Consecutive404 int                  `json:"consecutive_404,omitempty"`
+	Poll404        *taskdto.TaskPoll404 `json:"poll_404,omitempty"`
 }
 
 // TaskBillingContext 记录任务提交时的计费参数，以便轮询阶段可以重新计算额度。
@@ -208,7 +214,8 @@ func (p TaskPrivateData) Value() (driver.Value, error) {
 	if p.Key == "" && p.UpstreamTaskID == "" && p.ResultURL == "" &&
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.OrganizationId == 0 && p.OrganizationUsagePeriod == "" && p.NodeName == "" && p.BillingContext == nil &&
-		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 {
+		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
+		p.Consecutive404 == 0 && p.Poll404 == nil {
 		return nil, nil
 	}
 	b, err := common.Marshal(p)
@@ -510,15 +517,16 @@ func (Task *Task) Insert() error {
 }
 
 type taskSnapshot struct {
-	Status       TaskStatus
-	Progress     string
-	StartTime    int64
-	FinishTime   int64
-	FailReason   string
-	ResultURL    string
-	Data         json.RawMessage
-	PluginState  json.RawMessage
-	PollFailures int
+	Status         TaskStatus
+	Progress       string
+	StartTime      int64
+	FinishTime     int64
+	FailReason     string
+	ResultURL      string
+	Data           json.RawMessage
+	PluginState    json.RawMessage
+	PollFailures   int
+	Consecutive404 int
 }
 
 func (s taskSnapshot) Equal(other taskSnapshot) bool {
@@ -530,20 +538,22 @@ func (s taskSnapshot) Equal(other taskSnapshot) bool {
 		s.ResultURL == other.ResultURL &&
 		bytes.Equal(s.Data, other.Data) &&
 		bytes.Equal(s.PluginState, other.PluginState) &&
-		s.PollFailures == other.PollFailures
+		s.PollFailures == other.PollFailures &&
+		s.Consecutive404 == other.Consecutive404
 }
 
 func (t *Task) Snapshot() taskSnapshot {
 	return taskSnapshot{
-		Status:       t.Status,
-		Progress:     t.Progress,
-		StartTime:    t.StartTime,
-		FinishTime:   t.FinishTime,
-		FailReason:   t.FailReason,
-		ResultURL:    t.PrivateData.ResultURL,
-		Data:         t.Data,
-		PluginState:  t.PrivateData.PluginState,
-		PollFailures: t.PrivateData.PollFailures,
+		Status:         t.Status,
+		Progress:       t.Progress,
+		StartTime:      t.StartTime,
+		FinishTime:     t.FinishTime,
+		FailReason:     t.FailReason,
+		ResultURL:      t.PrivateData.ResultURL,
+		Data:           t.Data,
+		PluginState:    t.PrivateData.PluginState,
+		PollFailures:   t.PrivateData.PollFailures,
+		Consecutive404: t.PrivateData.Consecutive404,
 	}
 }
 

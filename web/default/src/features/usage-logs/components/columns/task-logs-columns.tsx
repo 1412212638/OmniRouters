@@ -311,22 +311,35 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
         )
 
         const isSuccess = status === TASK_STATUS.SUCCESS
+        const hasPreview = isSuccess && previewMedia.length > 0
+        const poll404 = isAdmin && log.poll_404
 
-        if (isSuccess && previewMedia.length > 0) {
+        if (hasPreview && !poll404) {
           return (
             <DashboardTaskMediaPreviewCell log={log} media={previewMedia} />
           )
         }
 
-        if (!failReason) {
+        if (!failReason || poll404) {
           return (
-            <>
+            <div className='flex flex-col items-start gap-1'>
+              {hasPreview && (
+                <DashboardTaskMediaPreviewCell log={log} media={previewMedia} />
+              )}
               <button
                 type='button'
-                className='text-foreground text-xs hover:underline'
+                className={cn(
+                  'max-w-[200px] truncate text-left text-xs hover:underline',
+                  failReason
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-foreground'
+                )}
                 onClick={() => setDialogOpen(true)}
               >
-                {t('View details')}
+                {failReason ||
+                  (poll404
+                    ? `${t('Polling')} · HTTP 404 × ${poll404.count}`
+                    : t('View details'))}
               </button>
               <TaskDetailsDialog
                 log={log}
@@ -334,7 +347,7 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
               />
-            </>
+            </div>
           )
         }
 

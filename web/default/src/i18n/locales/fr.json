@@ -3955,6 +3955,7 @@
     "Please wait before editing to avoid overwriting saved values.": "Veuillez patienter avant de modifier afin d'éviter d'écraser les valeurs enregistrées.",
     "Policy JSON": "JSON de stratégie",
     "Polling": "Sondage",
+    "Latest HTTP 404 polling response": "Dernière réponse HTTP 404 lors de l’interrogation",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Le mode d'interrogation nécessite Redis et un cache mémoire, sinon les performances seront considérablement dégradées",
     "Poor": "Mauvais",
     "Port": "Port",

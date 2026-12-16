@@ -3955,6 +3955,7 @@
     "Please wait before editing to avoid overwriting saved values.": "保存済みの値を上書きしないよう、編集前に読み込み完了をお待ちください。",
     "Policy JSON": "ポリシーJSON",
     "Polling": "ポーリング",
+    "Latest HTTP 404 polling response": "直近の HTTP 404 ポーリング応答",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "ポーリングモードにはRedisとメモリキャッシュが必要です。そうでない場合、パフォーマンスが大幅に低下します",
     "Poor": "悪い",
     "Port": "ポート",

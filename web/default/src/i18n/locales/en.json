@@ -3962,6 +3962,7 @@
     "Please wait before editing to avoid overwriting saved values.": "Please wait before editing to avoid overwriting saved values.",
     "Policy JSON": "Policy JSON",
     "Polling": "Polling",
+    "Latest HTTP 404 polling response": "Latest HTTP 404 polling response",
     "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded": "Polling mode requires Redis and memory cache, otherwise performance will be significantly degraded",
     "Poor": "Poor",
     "Port": "Port",

@@ -219,6 +219,10 @@ Token 明细的总量按不重叠的上游用量口径计算。Anthropic 的输�
 
 来源：[输出策略](../../relay/common/client_response_model.go)、[写出与诊断回归](../../relay/channel/openai/client_response_model_test.go)、[渠道设置](../../web/default/src/features/channels/lib/channel-form.ts)。
 
+## 异步任务轮询容错
+
+2026-12-16 核对。单任务与批量轮询按任务分别处理 HTTP 404。提交后前 60 秒按原周期查询原上游 ID，满 60 秒后连续 3 次 404 才判失败并走既有退款流程。其他响应或网络错误打断连续计数。HTTP 410 和上游明确失败仍直接进入终态。管理员可在任务日志中查看累计 404 次数、最近时间及脱敏摘要，任务恢复后仍可查看。使用本地模拟中转、Doubao 插件和 SQLite 验证了恢复路径，真实中转的 404 原因和持续时间待线上核验。见[轮询入口](../../service/task_polling.go)、[计数与脱敏](../../service/task_polling_404.go)、[退款与恢复回归](../../service/task_polling_404_test.go)、[任务日志权限](../../controller/task.go)。
+
 ## 异步任务退款回归范围
 
 2026-12-04 核对。[任务轮询](../../service/task_polling.go)在首次进入失败终态后按结算结果处理退款，过时的重复批量轮询由状态条件更新拦截。[退款实现](../../service/task_billing.go)在资金来源退还失败时保留额度，后续可以显式重试。轮询入口没有调用已失败退款的定期补偿扫描。SQLite 下已验证候选过滤、重复轮询只退款一次、资金恢复后显式重试，见[回归用例](../../service/task_polling_test.go)。生产环境是否存在待处理记录未核验。

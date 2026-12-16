@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-16 - Tolerate transient HTTP 404 responses during task polling
+
+- A third-party DoubaoVideo relay returned HTTP 404 shortly after accepting a task. Single and batch polling now keep querying the original task ID during the first 60 seconds. Three consecutive 404s after that window trigger the existing terminal failure and refund path. Other responses or transport errors break the streak.
+- Task private data retains the total count, last occurrence and a bounded, redacted response summary for the admin task log and default UI. Customer views, channel selection, submission, settlement, timeout handling and immediate failure for HTTP 410 or explicit provider failure retain their existing behavior.
+- Verified targeted Go polling, refund, model and task controller tests, controller build, default UI typecheck, production build, focused tests, lint and formatting. A local Doubao plugin simulation sent one create and four queries for the same ID through 404, 404, running and success. Two native Doubao duration tests also fail on baseline ca63ea87c due to numeric types. Live relay behavior and rollout remain unverified.
+- Delivery to main pending.
+
 ## 2026-12-15 - Show customers the final relay outcome after retries
 
 - Local fix for duplicate customer errors during gateway retries. Synchronous relay, legacy task submission and plugin submission snapshot each loggable channel failure. Dispatching another attempt stores the preceding error as internal type 8. If selection runs out, the last captured error remains visible.
