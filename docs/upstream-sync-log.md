@@ -5,7 +5,7 @@
 - Local customer request. Added the magi plugin, DMC native parts and Ark content routes, official path aliases, OpenAI video support and a customer parameter guide. Both channel modes use per-second task pricing, original submit credentials and gateway artifact paths. Channel URLs ending in /miga select DMC download authentication. Official signed downloads support on-demand URL refresh.
 - Added automatic migration for MagiSubmission, scoped replay protection, recovery of acknowledged generation IDs and suppression of duplicate creates on ambiguous upstream failures. Retained the shared billing, failure refunds and 404 handling, other plugins and existing Vidu functionality.
 - Verified the controller build, 22/22 plugin preflight fixtures, targeted plugin, polling, native route and artifact tests, and eight documentation JSON examples. SQLite and mock HTTP tests cover validation, explicit zero/false, both protocols, replay, interrupted submissions, downloads, refresh and refunds. Full router tests encounter TypeSafe, SEO and sitemap failures reproduced with a 51b43119d baseline overlay. Live upstream calls, other databases and production rollout remain unverified.
-- Source commit `1506610d2` on local `main`. Push deferred at the user's request.
+- Source commit `1506610d2` included in the user-authorized push to `origin/main`. Production rollout requires separate verification.
 
 ## 2026-12-16 - Tolerate transient HTTP 404 responses during task polling
 
