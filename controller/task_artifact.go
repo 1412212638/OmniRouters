@@ -143,6 +143,14 @@ func TaskArtifactContent(c *gin.Context) {
 		c.Status(http.StatusNotFound)
 		return
 	}
+	if task.Platform == "magi" {
+		if artifactKey != "video" {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		serveMagiContent(c, task)
+		return
+	}
 	if artifactKey == "video" && isHailuoFileTask(task) {
 		serveHailuoFileTaskContent(c, task)
 		return
@@ -227,6 +235,10 @@ func proxyTaskArtifact(c *gin.Context, rawURL string, descriptor *relaychannel.T
 		return
 	}
 	defer resp.Body.Close()
+	writeTaskArtifact(c, resp)
+}
+
+func writeTaskArtifact(c *gin.Context, resp *http.Response) {
 	for _, name := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
 		if value := resp.Header.Get(name); value != "" {
 			c.Header(name, value)

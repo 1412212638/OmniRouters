@@ -382,27 +382,43 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// 9. 发送请求
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
-		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError)
+		failure := service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError)
+		if platform == "magi" {
+			failure.NoRetry = true
+		}
+		return nil, failure
 	}
 	if resp == nil {
-		return nil, service.TaskErrorWrapperLocal(errors.New("upstream returned an empty response"), "fail_to_fetch_task", http.StatusBadGateway)
+		failure := service.TaskErrorWrapperLocal(errors.New("upstream returned an empty response"), "fail_to_fetch_task", http.StatusBadGateway)
+		if platform == "magi" {
+			failure.NoRetry = true
+		}
+		return nil, failure
 	}
 	defer resp.Body.Close()
 	// Task APIs may answer 201 Created or 202 Accepted on submission. All 2xx
 	// statuses are successful and reach ParseResponse with the exact status.
 	if resp.StatusCode/100 != 2 {
-		responseBody, _ := io.ReadAll(resp.Body)
-		return nil, service.TaskErrorWrapper(fmt.Errorf("%s", string(responseBody)), "fail_to_fetch_task", resp.StatusCode)
+		if platform != "magi" {
+			responseBody, _ := io.ReadAll(resp.Body)
+			return nil, service.TaskErrorWrapper(fmt.Errorf("%s", string(responseBody)), "fail_to_fetch_task", resp.StatusCode)
+		}
+		if taskErr := recoverMagiSubmission(resp); taskErr != nil {
+			return nil, taskErr
+		}
 	}
 
 	// 10. Parse only. The controller presents the response after the durable
 	// task barrier and billing settlement.
 	parsed, taskErr := adaptor.ParseResponse(c, resp, info)
-	if taskErr != nil {
-		return nil, taskErr
+	if taskErr == nil && parsed == nil {
+		taskErr = service.TaskErrorWrapperLocal(errors.New("task adaptor returned an empty response"), "plugin_submit_response_invalid", http.StatusBadGateway)
 	}
-	if parsed == nil {
-		return nil, service.TaskErrorWrapperLocal(errors.New("task adaptor returned an empty response"), "plugin_submit_response_invalid", http.StatusBadGateway)
+	if taskErr != nil {
+		if platform == "magi" {
+			taskErr.NoRetry = true
+		}
+		return nil, taskErr
 	}
 
 	// 11. 提交后计费调整：让适配器根据上游实际返回调整 OtherRatios
@@ -443,6 +459,26 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		Immediate:      parsed.Immediate,
 		PluginState:    parsed.PluginState,
 	}, nil
+}
+
+// Sand can acknowledge a generation in an error response. Pass the recovered
+// ID through the plugin parser and normal task persistence before replying.
+func recoverMagiSubmission(resp *http.Response) *dto.TaskError {
+	var failure struct {
+		Details struct {
+			GenerationID string `json:"generation_id"`
+		} `json:"details"`
+	}
+	err := common.DecodeJson(io.LimitReader(resp.Body, 1<<20), &failure)
+	if err == nil && failure.Details.GenerationID != "" {
+		body, _ := common.Marshal(map[string]string{"id": failure.Details.GenerationID})
+		resp.Body = io.NopCloser(bytes.NewReader(body))
+		return nil
+	}
+	status := resp.StatusCode
+	taskErr := service.TaskErrorWrapper(fmt.Errorf("video submission returned HTTP %d", status), "fail_to_fetch_task", status)
+	taskErr.NoRetry = status >= 500 || status == http.StatusRequestTimeout || status/100 == 3
+	return taskErr
 }
 
 // recalcQuotaFromRatios 根据 adjustedRatios 重新计算 quota。

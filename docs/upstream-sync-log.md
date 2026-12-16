@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-16 - Add MAGI-2 video tasks for Sand AI and DMC
+
+- Local customer request. Added the magi plugin, DMC native parts and Ark content routes, official path aliases, OpenAI video support and a customer parameter guide. Both channel modes use per-second task pricing, original submit credentials and gateway artifact paths. Channel URLs ending in /miga select DMC download authentication. Official signed downloads support on-demand URL refresh.
+- Added automatic migration for MagiSubmission, scoped replay protection, recovery of acknowledged generation IDs and suppression of duplicate creates on ambiguous upstream failures. Retained the shared billing, failure refunds and 404 handling, other plugins and existing Vidu functionality.
+- Verified the controller build, 22/22 plugin preflight fixtures, targeted plugin, polling, native route and artifact tests, and eight documentation JSON examples. SQLite and mock HTTP tests cover validation, explicit zero/false, both protocols, replay, interrupted submissions, downloads, refresh and refunds. Full router tests encounter TypeSafe, SEO and sitemap failures reproduced with a 51b43119d baseline overlay. Live upstream calls, other databases and production rollout remain unverified.
+- Delivery pending local commit on main. Push deferred at the user's request.
+
 ## 2026-12-16 - Tolerate transient HTTP 404 responses during task polling
 
 - A third-party DoubaoVideo relay returned HTTP 404 shortly after accepting a task. Single and batch polling now keep querying the original task ID during the first 60 seconds. Three consecutive 404s after that window trigger the existing terminal failure and refund path. Other responses or transport errors break the streak.

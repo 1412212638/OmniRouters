@@ -32,6 +32,24 @@ func SetTaskPluginProtocolRouter(router *gin.Engine) {
 	}
 	registerDoubaoNativeRoutes(router)
 	registerHailuoNativeRoutes(router)
+	registerMagiNativeRoutes(router)
+}
+
+func registerMagiNativeRoutes(router *gin.Engine) {
+	for _, path := range []string{"/v2/generations", "/compatible/ark/api/v3/contents/generations/tasks"} {
+		declared := "/miga" + path
+		for _, prefix := range []string{"/miga", ""} {
+			router.POST(prefix+path,
+				middleware.RouteTag("relay"), middleware.TokenAuth(), middleware.SystemPerformanceCheck(),
+				pinDeclaredTaskPluginRoute(http.MethodPost, declared), middleware.ModelRequestRateLimit(),
+				middleware.PrepareTaskPluginRoute(), middleware.Distribute(), controller.RelayTask,
+			)
+			router.GET(prefix+path+"/:task_id",
+				middleware.RouteTag("relay"), middleware.TokenAuth(), middleware.SystemPerformanceCheck(),
+				pinDeclaredTaskPluginRoute(http.MethodGet, declared+"/:task_id"), middleware.PrepareTaskPluginRoute(),
+			)
+		}
+	}
 }
 
 func registerHailuoNativeRoutes(router *gin.Engine) {

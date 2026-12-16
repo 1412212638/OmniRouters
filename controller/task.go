@@ -92,6 +92,11 @@ func tasksToDto(tasks []*model.Task, isAdmin bool) []*dto.TaskDto {
 			properties := task.Properties
 			properties.UpstreamModelName = ""
 			result[i].Properties = properties
+			if task.Platform == "magi" {
+				// Native task data contains private artifact paths or signed URLs.
+				result[i].Data = nil
+				continue
+			}
 			if task.Properties.UpstreamModelName != "" && task.Properties.UpstreamModelName != task.Properties.OriginModelName {
 				result[i].Data = sanitizeUserTaskData(task.Data, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
 				result[i].FailReason = strings.ReplaceAll(task.FailReason, task.Properties.UpstreamModelName, task.Properties.OriginModelName)

@@ -1,5 +1,13 @@
 # 维护决策与约束
 
+## MAGI-2 双渠道任务插件
+
+2026-12-16 本地核验。按用户决定，`magi-2` 共用 `magi` 任务插件。客户可按 DMC 文档使用 `/miga/v2/generations` 的 parts 或 `/miga/compatible/ark/api/v3/contents/generations/tasks` 的 content，并按原协议查询。另支持省略 /miga 的路径和统一 /v1/videos。后台选择任务插件 MAGI-2 Video，官方渠道填 `https://api.sandai.cn`，DMC 填服务根地址加 `/miga`。插件按该后缀判别，查询和下载沿用提交身份。DMC 取片回到服务根地址并携带鉴权，官方签名地址按需刷新。首版限 1080p、4–30 整数秒，以请求时长作为 seconds 用量，售价由后台定价决定。
+
+提交带 Idempotency-Key 时由 magi_submissions 表按用户和组织范围存储幂等键摘要、请求摘要及公开 ID。上游创建结果不明时保留记录，同键重放返回 409。官方错误返回 details.generation_id 时进入正常持久化和轮询。上游成功但暂缺链接时继续按既有轮询异常策略处理。仅验证了模拟渠道与 SQLite，实际服务、参考视频时长校验和线上配置待核对。
+
+来源：用户提供的 DMC《MAGI-2 API 说明》、Sand AI [创建](https://platform.sandai.cn/docs/create-generation/)、[查询](https://platform.sandai.cn/docs/get-generation/)、[Ark](https://platform.sandai.cn/docs/ark-generations/)、[限制](https://platform.sandai.cn/docs/limits/)、[插件](../../plugins/tasks/magi/plugin.js)、[网关处理](../../controller/magi.go)、[路由回归](../../router/magi_test.go)、[客户文档](../../docs/magi-model-parameters.md)。
+
 ## 工作室使用现有 API 密钥
 
 2026-12-09 按运营方决定，聊天和图片工作室从当前个人或组织工作区已创建的 API 密钥中选择，不另建工作室专用密钥。密钥列表只在浏览器端显示名称和分组，请求传密钥 ID；服务端按当前用户、工作区重新查询并校验状态、额度、分组和 IP 限制，再应用原密钥的计费上下文。密钥选择器位于输入框左下角工具栏首位，仅显示钥匙图标；浮层复用参数控件的 Popover 外观与定位，以分组信息显示密钥选项。无可用密钥时聊天和图片均显示禁用图标，图片输入框也禁用。模拟预览对个人和组织分别保留密钥数据，支持常见密钥管理操作，重启模拟 API 后恢复演示数据。类型检查、定向 lint 和本地交互验证已通过，Go 工具链在实现环境缺失，后端测试及真实计费请求待验证。

@@ -1252,6 +1252,12 @@ func renderTaskPluginQuery(
 	views := make([]map[string]any, 0, len(taskIDs))
 	for _, taskID := range taskIDs {
 		task := tasksByID[taskID]
+		if task != nil && pinned.Plugin.Meta.Key == "magi" {
+			arkTask := task.Action == "first_frame" || task.Action == "first_last_frame"
+			if arkTask != strings.Contains(pinned.Route.Path, "/compatible/ark/") {
+				task = nil
+			}
+		}
 		if task == nil {
 			logger.LogDebug(
 				c,

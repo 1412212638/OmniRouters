@@ -652,8 +652,21 @@ func RelayTask(c *gin.Context) {
 			respondTaskError(c, taskErr)
 			return
 		}
+		var claim *model.MagiSubmission
+		if c.GetString("task_plugin_key") == "magi" && len(c.Request.Header.Values("Idempotency-Key")) > 0 {
+			var handled bool
+			claim, handled = beginMagiSubmission(c, relayInfo)
+			if handled {
+				return
+			}
+		}
 		outcome, taskErr := executeTaskSubmission(c, relayInfo)
 		if taskErr != nil {
+			if claim != nil && !taskErr.NoRetry && taskErr.Code != "task_insert_failed" {
+				if err := claim.Release(); err != nil {
+					logger.LogError(c, "failed to release MAGI submission key")
+				}
+			}
 			if _, native := c.Get(pluginruntime.ContextKeyPinnedRoute); native {
 				perfmetrics.RecordRelayFailureSample(relayInfo, taskErr.StatusCode)
 			}
@@ -962,6 +975,9 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 
 // respondTaskError 统一输出 Task 错误响应（含 429 限流提示改写）
 func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
+	if c.GetString("task_plugin_key") == "magi" && middleware.RespondTaskPluginError(c, taskErr) {
+		return
+	}
 	if taskErr.StatusCode == http.StatusTooManyRequests {
 		taskErr.Message = "当前分组上游负载已饱和，请稍后再试"
 	}

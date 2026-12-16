@@ -64,6 +64,10 @@ func proxyVideoTaskContent(c *gin.Context, task *model.Task) {
 			fmt.Sprintf("Task is not completed yet, current status: %s", task.Status))
 		return
 	}
+	if task.Platform == "magi" {
+		serveMagiContent(c, task)
+		return
+	}
 	if isHailuoFileTask(task) {
 		serveHailuoFileTaskContent(c, task)
 		return
