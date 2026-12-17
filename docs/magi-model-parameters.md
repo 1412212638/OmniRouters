@@ -1,6 +1,6 @@
 # MAGI-2 视频生成接口
 
-模型 ID 为 `magi-2`。已有 DMC 客户端可保留路径、JSON 字段名和轮询逻辑，将服务根地址和 API Key 换成 OmniRouters 提供的值。网关按请求的成片秒数计量，具体单价与分组倍率见账户定价。
+模型 ID 为 `magi-2`。已有 DMC 客户端可保留路径、JSON 字段名和轮询逻辑，将服务根地址和 API Key 换成 OmniRouters 提供的值。指定时长按请求秒数计量，自动时长按下文规则结算，具体单价与分组倍率见账户定价。
 
 ## 选择入口
 
@@ -18,7 +18,7 @@ NATIVE='/miga/v2/generations'
 ARK='/miga/compatible/ark/api/v3/contents/generations/tasks'
 ```
 
-### 参数对照
+### 两种渠道共用的参数
 
 | 文生和多参 | 首帧和首尾帧 | 类型 | 必填 | 取值 |
 | --- | --- | --- | --- | --- |
@@ -91,6 +91,59 @@ curl -sS "$BASE_URL$ARK" \
 }
 JSON
 ```
+
+## Sand AI 官方渠道扩展
+
+分组开通官方渠道后，可以使用以下请求。创建、查询路径也可加上 `/miga` 前缀。网关按请求参数筛选可用渠道，路径前缀本身不会指定供应商。创建成功统一返回 HTTP 200 和网关任务 ID。
+
+| 协议 | POST 创建 | GET 查询 |
+| --- | --- | --- |
+| 原生 | `/v2/generations` | `/v2/generations/{id}` |
+| Ark | `/compatible/ark/api/v3/contents/generations/tasks` | `/compatible/ark/api/v3/contents/generations/tasks/{id}` |
+
+| 原生字段 | Ark 字段 | 说明 |
+| --- | --- | --- |
+| `duration` | `duration` | 整数 4–30 或 `-1`。按秒定价时，`-1` 先预扣 30 秒，成功后按原生 `output.duration` 或 Ark `duration` 返回的有效整数秒结算。返回值缺失或越界时保留预扣，失败退回预扣 |
+| `aspectRatio` | `ratio` | 两者均可用 `adaptive`。原生还可提交自定义宽高比，两边各为 1–5 位正整数，无前导零，实际支持范围依模型配置而定 |
+| `enhancePrompt` | `enhance_prompt` | 可选布尔值，控制提示词增强，省略时使用模型默认值 |
+| `watermark` | `watermark` | 可选布尔值，`true` 添加显式水印 |
+| `safetyIdentifier` | `safety_identifier` | 业务标识，1–64 个无空白可打印 ASCII 字符，建议使用用户标识摘要 |
+| `seed` | `seed` | 整数 `-1` 或 0–4294967295 |
+| — | `omni_reference_task_type` | 可省略，指定时仅支持 `auto` |
+
+原生接口仍使用 `parts`，文生和多素材参考要求恰好一项文本。以下示例使用自动时长和自动画幅。
+
+```json
+{
+  "model": "magi-2",
+  "parts": [{"type": "text", "text": "一只白鹭从浅水中起飞，镜头平稳跟随。"}],
+  "duration": -1,
+  "aspectRatio": "adaptive",
+  "enhancePrompt": false,
+  "watermark": true
+}
+```
+
+Ark 接口可统一处理文生、多素材、首帧和首尾帧。使用 `content` 数组，最多 21 项。文生只传一项非空文本，有素材时可省略文本。普通参考图、视频、音频分别使用 `image_url`、`video_url`、`audio_url` 和对应的 `reference_*` 角色。只传一张图片且省略角色时按首帧处理。首尾帧与普通参考素材互斥。
+
+```json
+{
+  "model": "magi-2",
+  "content": [
+    {"type": "text", "text": "沿用海岸色调与潮汐节奏。"},
+    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://media.example.com/coast.jpg"}},
+    {"type": "video_url", "role": "reference_video", "video_url": {"url": "https://media.example.com/move.mp4"}},
+    {"type": "audio_url", "role": "reference_audio", "audio_url": {"url": "https://media.example.com/wave.mp3"}}
+  ],
+  "duration": 4,
+  "ratio": "16:9",
+  "seed": 0,
+  "generate_audio": false,
+  "enhance_prompt": true
+}
+```
+
+参考视频累计最多 30 秒，音频累计最多 30 秒。Ark 图片和音频还可使用 `data:<MIME>;base64,<数据>`，受网关请求体大小限制。素材通过 HTTPS 或上述内联方式提交。参数使用顶层 JSON 字段。成功后可从原生 `output` 读取返回的宽高、时长和种子，Ark 可从顶层读取帧率、时长和音轨标志等。媒体下载使用下文的网关路径。
 
 ## 创建响应与重复提交
 
@@ -169,8 +222,8 @@ curl -sS -H "Authorization: Bearer $API_KEY" "$BASE_URL/v1/tasks/$TASK_ID/artifa
 ```json
 {
   "code": "invalid_parameter",
-  "message": "duration must be an integer from 4 to 30",
-  "details": {"duration": "duration must be an integer from 4 to 30"}
+  "message": "duration must be an integer from 4 to 30 or -1",
+  "details": {"duration": "duration must be an integer from 4 to 30 or -1"}
 }
 ```
 

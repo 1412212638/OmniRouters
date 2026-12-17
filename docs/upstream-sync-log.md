@@ -1,5 +1,12 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Extend MAGI-2 official Sand AI requests
+
+- Local request for official native and Ark options alongside DMC. The plugin supports Ark text and reference tasks, adaptive ratios, automatic duration, prompt enhancement, watermark, safety identifiers, Ark inline image/audio and output metadata. Channel constraints filter official-only submissions before dispatch. Existing DMC routes, fixed seconds pricing, refunds and download handling are retained.
+- Automatic duration reserves 30 seconds. Successful tasks settle valid integer seconds using the shared pricing snapshot. Missing or invalid duration retains the reservation. Updated the API guide and project memory.
+- Verified mock mixed-channel routing, automatic and fixed billing, missing/invalid duration safeguards, native and Ark downloads, targeted router, service and plugin tests, controller build and 22/22 preflight fixtures. Two JS adaptor usage validation failures reproduced on d13453142. Live generation, upstream asset IDs and rollout are unverified.
+- Delivery pending on main.
+
 ## 2026-12-16 - Add MAGI-2 video tasks for Sand AI and DMC
 
 - Local customer request. Added the magi plugin, DMC native parts and Ark content routes, official path aliases, OpenAI video support and a customer parameter guide. Both channel modes use per-second task pricing, original submit credentials and gateway artifact paths. Channel URLs ending in /miga select DMC download authentication. Official signed downloads support on-demand URL refresh.

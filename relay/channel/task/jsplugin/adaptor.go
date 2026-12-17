@@ -1653,6 +1653,15 @@ func (a *TaskAdaptor) validateResolvedUsageRequest(request any, modelName string
 	if a.plugin != nil && a.plugin.Meta.Key == "doubao" {
 		omitDoubaoAutomaticDurationSentinel(requestValue)
 	}
+	if a.plugin != nil && a.plugin.Meta.Key == "magi" {
+		// Only the top-level numeric -1 is a wire sentinel. Validate the
+		// positive reservation against the plugin schema on this copy.
+		if body, ok := requestValue.(map[string]any); ok {
+			if duration, numeric := usageNumber(body["duration"], false); numeric && duration == -1 {
+				body["duration"] = 30
+			}
+		}
+	}
 	schema, _ := a.plugin.Meta.UsageForModel(modelName)
 	return a.validateResolvedUsageValue(requestValue, schema)
 }

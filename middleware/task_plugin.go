@@ -268,6 +268,7 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 			c.Set("expected_task_plugin_key", pinned.Plugin.Meta.Key)
 			c.Set("task_plugin_key", pinned.Plugin.Meta.Key)
 			c.Set("platform", pinned.Plugin.Meta.Key)
+			requireMagiOfficialChannel(c, pinned.Plugin.Meta.Key, resolved)
 			service.AppendTaskPluginIdentityFilter(c, pinned.Plugin.Meta.Key)
 			if action != "" {
 				c.Set("task_action", action)
@@ -789,6 +790,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 		c.Set("expected_task_plugin_key", pinned.Plugin.Meta.Key)
 		c.Set("task_plugin_key", pinned.Plugin.Meta.Key)
 		c.Set("platform", pinned.Plugin.Meta.Key)
+		requireMagiOfficialChannel(c, pinned.Plugin.Meta.Key, resolved)
 		service.AppendTaskPluginIdentityFilter(c, pinned.Plugin.Meta.Key)
 		relayMode := relayconstant.RelayModeVideoSubmit
 		if pinned.Protocol == pluginruntime.ProtocolOpenAIAudio || pinned.Protocol == pluginruntime.ProtocolMiniMaxT2A {
@@ -1253,7 +1255,8 @@ func renderTaskPluginQuery(
 	for _, taskID := range taskIDs {
 		task := tasksByID[taskID]
 		if task != nil && pinned.Plugin.Meta.Key == "magi" {
-			arkTask := task.Action == "first_frame" || task.Action == "first_last_frame"
+			arkTask := task.Action == "first_frame" || task.Action == "first_last_frame" ||
+				task.Action == "ark_text_to_video" || task.Action == "ark_reference_to_video"
 			if arkTask != strings.Contains(pinned.Route.Path, "/compatible/ark/") {
 				task = nil
 			}
@@ -1439,6 +1442,14 @@ func taskPluginHookDetail(err error) string {
 		return hookErr.Message
 	}
 	return ""
+}
+
+func requireMagiOfficialChannel(c *gin.Context, pluginKey string, decoded map[string]any) {
+	if pluginKey == "magi" && decoded["officialOnly"] == true {
+		service.GetChannelConstraints(c).AddFilter(dto.ChannelFilter{
+			Kind: dto.FilterTaskPluginIdentity, TaskPluginKey: pluginKey, MagiOfficialOnly: true,
+		})
+	}
 }
 
 func logTaskPluginChannelDecision(c *gin.Context, channel *model.Channel, modelName, event, reason string) {

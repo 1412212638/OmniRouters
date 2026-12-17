@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
@@ -111,6 +112,10 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		config := ch.GetOtherSettings().AdvancedCustom
 		return config != nil && config.SupportsPathForModel(filter.RequestPath, modelName)
 	case dto.FilterTaskPluginIdentity:
+		if filter.MagiOfficialOnly && (ch.Type != constant.ChannelTypeTaskPlugin ||
+			strings.HasSuffix(strings.TrimRight(ch.GetBaseURL(), "/"), "/miga")) {
+			return false
+		}
 		if ch.Type == constant.ChannelTypeTaskPlugin {
 			key := ch.GetSetting().TaskPluginKey
 			return filter.TaskPluginKey != "" && (key == filter.TaskPluginKey || slices.Contains(filter.TaskPluginKeys, key))

@@ -50,6 +50,7 @@ type ChannelFilter struct {
 	TaskPluginKey          string
 	TaskPluginKeys         []string
 	TaskPluginChannelTypes []int
+	MagiOfficialOnly       bool
 	// TaskPluginRelayOnly excludes plugin candidates after an ordinary relay
 	// channel wins endpoint selection, so retries stay on ordinary channels.
 	TaskPluginRelayOnly bool

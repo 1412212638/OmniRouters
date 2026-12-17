@@ -7,7 +7,7 @@ export const meta = {
   apiVersion: 1,
   key: "magi",
   name: "MAGI-2 Video",
-  version: "1.0.0",
+  version: "1.1.0",
   author: { name: "OmniRouters" },
   description: {
     zh: "MAGI-2 文生视频、多素材参考、首帧与首尾帧生成。官方填服务根地址，DMC 在根地址后加 /miga。",
@@ -45,12 +45,31 @@ function validURL(url) {
     /^https:\/\/[^\s/?#@\\]+(?:[/?][^\s#\\]*)?$/i.test(url);
 }
 
+const MEDIA = {
+  reference_image: "image", reference_video: "video", reference_audio: "audio",
+  first_frame: "image", last_frame: "image",
+};
+
+function validInlineMedia(url, media) {
+  if (typeof url !== "string" || url.length > 64000000) return false;
+  const comma = url.indexOf(",");
+  if (comma < 0 || comma > 32) return false;
+  const prefix = url.slice(0, comma);
+  const supported = media === "image"
+    ? /^data:image\/(jpe?g|png|webp|gif|bmp|tiff|heic|heif);base64$/i.test(prefix)
+    : media === "audio" && /^data:audio\/(mpeg|mp3|wav|x-wav);base64$/i.test(prefix);
+  const data = url.slice(comma + 1);
+  return supported && data.length > 0 && data.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(data);
+}
+
 function validateParts(items, ark) {
-  if (!Array.isArray(items) || items.length < 1 || items.length > (ark ? 3 : 21)) {
-    throw new Error(ark ? "content requires a prompt and one or two frames" : "parts requires 1 to 21 items");
+  if (!Array.isArray(items) || items.length < 1 || items.length > 21) {
+    throw new Error((ark ? "content" : "parts") + " requires 1 to 21 items");
   }
-  const limits = ark ? { first_frame: 1, last_frame: 1 } : { reference_image: 10, reference_video: 5, reference_audio: 5 };
+  const remaining = { reference_image: 10, reference_video: 5, reference_audio: 5, first_frame: 1, last_frame: 1 };
   let texts = 0;
+  let references = 0;
+  let officialOnly = false;
   for (const item of items) {
     object(item, "item");
     if (item.type === "text") {
@@ -61,23 +80,44 @@ function validateParts(items, ark) {
       texts++;
       continue;
     }
-    const role = ark ? item.role : item.type;
-    if (typeof role !== "string" || !Object.prototype.hasOwnProperty.call(limits, role) ||
-        (ark && item.type !== "image_url") || limits[role] === 0) {
-      throw new Error(ark ? "invalid or duplicate frame" : "invalid reference type or count");
+    let role = ark ? item.role : item.type;
+    if (ark && role == null && item.type === "image_url") {
+      if (items.filter(entry => entry && entry.type !== "text").length !== 1) throw new Error("image role required");
+      role = "first_frame";
+      officialOnly = true;
     }
-    limits[role]--;
-    const field = ark ? "image_url" : role.slice("reference_".length);
+    if (typeof role !== "string" || !Object.prototype.hasOwnProperty.call(remaining, role) || remaining[role] === 0) {
+      throw new Error("invalid reference type or count");
+    }
+    remaining[role]--;
+    if (role.startsWith("reference_")) references++;
+    else if (!ark) throw new Error("use the Ark endpoint for frames");
+    const media = MEDIA[role];
+    const field = ark ? media + "_url" : media;
+    if (ark && item.type !== field) throw new Error("media type does not match role");
     onlyFields(item, ark ? ["type", "role", field] : ["type", field]);
     onlyFields(object(item[field], field), ["url"]);
-    if (!validURL(item[field].url)) throw new Error(field + ".url must be an HTTPS URL of up to 8192 characters");
+    const url = item[field].url;
+    if (validURL(url)) continue;
+    if (!ark || !validInlineMedia(url, media)) throw new Error("invalid " + field + ".url");
+    officialOnly = true;
   }
-  if (texts !== 1) throw new Error("exactly one text item is required");
-  if (ark && limits.first_frame !== 0) throw new Error("first_frame is required");
+  if (texts > 1 || (!ark && texts !== 1)) throw new Error("invalid text item count");
+  if (!ark) return { action: references ? "reference_to_video" : "text_to_video", officialOnly: false };
+  if (remaining.first_frame === 0) {
+    if (references) throw new Error("frames cannot be mixed with references");
+    return {
+      action: remaining.last_frame === 0 ? "first_last_frame" : "first_frame",
+      officialOnly: officialOnly || !texts,
+    };
+  }
+  if (remaining.last_frame === 0) throw new Error("first_frame is required");
+  return { action: references ? "ark_reference_to_video" : "ark_text_to_video", officialOnly: true };
 }
 
 function seconds(value) {
-  if (!Number.isInteger(value) || value < 4 || value > 30) throw new Error("duration must be an integer from 4 to 30");
+  if (value === -1) return 30;
+  if (!Number.isInteger(value) || value < 4 || value > 30) throw new Error("duration must be an integer from 4 to 30 or -1");
   return value;
 }
 
@@ -85,20 +125,38 @@ function validate(body, ark) {
   object(body, "request");
   const ratio = ark ? "ratio" : "aspectRatio";
   const audio = ark ? "generate_audio" : "generateAudio";
+  const enhance = ark ? "enhance_prompt" : "enhancePrompt";
+  const identifier = ark ? "safety_identifier" : "safetyIdentifier";
   const items = ark ? "content" : "parts";
-  const fields = ["model", "duration", "resolution", items, ratio, audio];
-  if (!ark) fields.push("seed");
-  onlyFields(body, fields);
+  const extras = [enhance, identifier, "watermark"];
+  if (ark) extras.push("seed", "omni_reference_task_type");
+  onlyFields(body, ["model", "duration", "resolution", items, ratio, audio, "seed"].concat(extras));
   seconds(body.duration);
-  if (!RATIOS.includes(body[ratio])) throw new Error("invalid " + ratio);
-  if (body.resolution !== undefined && body.resolution !== "1080p") throw new Error("resolution must be 1080p");
-  if (body[audio] !== undefined && typeof body[audio] !== "boolean") throw new Error(audio + " must be a boolean");
+  const customRatio = !RATIOS.includes(body[ratio]);
+  if (customRatio && body[ratio] !== "adaptive" &&
+      (ark || typeof body[ratio] !== "string" || !/^[1-9]\d{0,4}:[1-9]\d{0,4}$/.test(body[ratio]))) {
+    throw new Error("invalid " + ratio);
+  }
+  if (body.resolution == null || (!ark && typeof body.resolution === "string" && !body.resolution.trim())) {
+    delete body.resolution;
+  } else if (body.resolution !== "1080p") throw new Error("resolution must be 1080p");
+  if (ark && body[enhance] === null) delete body[enhance];
+  if (ark && body[identifier] === null) delete body[identifier];
+  for (const field of [audio, enhance, "watermark"]) {
+    if (body[field] !== undefined && typeof body[field] !== "boolean") throw new Error(field + " must be a boolean");
+  }
+  if (body[identifier] !== undefined && (typeof body[identifier] !== "string" || !/^[!-~]{1,64}$/.test(body[identifier]))) {
+    throw new Error("invalid " + identifier);
+  }
+  if (body.omni_reference_task_type !== undefined && body.omni_reference_task_type !== "auto") {
+    throw new Error("omni_reference_task_type must be auto");
+  }
   if (body.seed !== undefined && (!Number.isInteger(body.seed) || body.seed < -1 || body.seed > 4294967295)) {
     throw new Error("invalid seed");
   }
-  validateParts(body[items], ark);
-  if (ark) return body.content.length === 3 ? "first_last_frame" : "first_frame";
-  return body.parts.length === 1 ? "text_to_video" : "reference_to_video";
+  const mode = validateParts(body[items], ark);
+  mode.officialOnly = mode.officialOnly || body.duration === -1 || customRatio || extras.some(field => body[field] !== undefined);
+  return mode;
 }
 
 function readBody(ctx) {
@@ -107,15 +165,17 @@ function readBody(ctx) {
 }
 
 function submission(body, ark) {
-  return { kind: "submit", model: body.model, action: validate(body, ark), requestBody: body };
+  const { action, officialOnly } = validate(body, ark);
+  return { kind: "submit", model: body.model, action, officialOnly, requestBody: body };
 }
 
-function frames(action) {
-  return action === "first_frame" || action === "first_last_frame";
+function usesArk(action) {
+  return action === "first_frame" || action === "first_last_frame" ||
+    action === "ark_text_to_video" || action === "ark_reference_to_video";
 }
 
 function endpoint(base, action) {
-  return base.replace(/\/+$/, "") + (frames(action) ? ARK : NATIVE);
+  return base.replace(/\/+$/, "") + (usesArk(action) ? ARK : NATIVE);
 }
 
 function isDMC(base) {
@@ -124,7 +184,8 @@ function isDMC(base) {
 
 export function buildSubmitRequest(ctx) {
   const req = ctx.requestBody;
-  const action = validate(req, req.content !== undefined);
+  const { action, officialOnly } = validate(req, req.content !== undefined);
+  if (officialOnly && isDMC(ctx.baseUrl)) throw new Error("selected channel does not support this request");
   const headers = { Authorization: "Bearer " + ctx.apiKey, "Content-Type": "application/json" };
   if (isDMC(ctx.baseUrl) && ctx.publicTaskId) headers["Idempotency-Key"] = ctx.publicTaskId;
   return {
@@ -137,6 +198,13 @@ export function extractUsage(ctx) {
   return { seconds: seconds(ctx.requestBody.duration) };
 }
 
+export function extractUsageOnComplete(ctx, _result, body) {
+  if (!ctx.state || !ctx.state.autoDuration || !body || body.status !== "succeeded") return null;
+  const duration = usesArk(ctx.action) ? body.duration : body.output && body.output.duration;
+  if (!Number.isInteger(duration) || duration < 4 || duration > 30) return null;
+  return { seconds: duration };
+}
+
 function checkedID(id) {
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,191}$/.test(id)) throw new Error("invalid task id");
   return id;
@@ -144,7 +212,12 @@ function checkedID(id) {
 
 export function parseSubmitResponse(ctx, resp) {
   const id = checkedID(resp.body && resp.body.id);
-  return { taskId: id, taskData: { id }, state: { baseUrl: ctx.baseUrl.replace(/\/+$/, "") } };
+  const state = { baseUrl: ctx.baseUrl.replace(/\/+$/, ""), autoDuration: ctx.requestBody.duration === -1 };
+  const taskData = { id };
+  for (const key of ["safetyIdentifier", "safety_identifier"]) {
+    if (ctx.requestBody[key] !== undefined) taskData[key] = ctx.requestBody[key];
+  }
+  return { taskId: id, taskData, state };
 }
 
 function checkChannel(ctx) {
@@ -160,7 +233,7 @@ export function buildQueryRequest(ctx) {
 }
 
 function videoURL(body, action) {
-  return frames(action) ? body.content && body.content.video_url : body.output && body.output.videoUrl;
+  return usesArk(action) ? body.content && body.content.video_url : body.output && body.output.videoUrl;
 }
 
 function artifactPath(id) {
@@ -230,6 +303,18 @@ function statusResponse(task, ark) {
     result.output = status === "succeeded" ? { videoUrl: artifactPath(task.task_id), urlExpiresAt: null } : null;
     result.error = null;
   }
+  const identifier = ark ? "safety_identifier" : "safetyIdentifier";
+  if (typeof data[identifier] === "string") result[identifier] = data[identifier];
+  if (status === "succeeded") {
+    const fields = ark
+      ? ["duration", "framespersecond", "seed", "resolution", "ratio", "generate_audio"]
+      : ["duration", "aspectRatio", "resolution", "seed", "width", "height", "mediaDuration"];
+    const source = ark ? data : data.output;
+    const target = ark ? result : result.output;
+    for (const field of fields) {
+      if (source && ["number", "string", "boolean"].includes(typeof source[field])) target[field] = source[field];
+    }
+  }
   if (status === "failed" || status === "expired") {
     result.error = { code: data.error && data.error.code || "task_failed", message: task.fail_reason || "video generation failed" };
   }
@@ -248,7 +333,7 @@ export const native = {
     }
     const result = { code: err.httpStatus === 400 ? "invalid_parameter" : err.code, message: err.message };
     if (err.httpStatus === 400 && err.message.includes("duration must be")) {
-      result.details = { duration: "duration must be an integer from 4 to 30" };
+      result.details = { duration: "duration must be an integer from 4 to 30 or -1" };
     }
     return result;
   },
@@ -260,6 +345,7 @@ export const protocols = {
       const req = readBody(ctx);
       if (req.parts !== undefined || req.content !== undefined) return submission(req, req.content !== undefined);
       onlyFields(req, ["model", "prompt", "seconds", "duration", "aspect_ratio", "resolution", "generate_audio",
+        "enhance_prompt", "watermark", "safety_identifier",
         "input_reference", "last_frame", "reference_images", "reference_videos", "reference_audios", "seed"]);
       if (req.seconds !== undefined && req.duration !== undefined) throw new Error("choose seconds or duration");
       const body = { model: ctx.model || req.model, duration: req.duration };
@@ -268,10 +354,13 @@ export const protocols = {
         body.duration = typeof req.seconds === "string" ? Number(req.seconds) : req.seconds;
       }
       if (req.resolution !== undefined) body.resolution = req.resolution;
+      if (req.watermark !== undefined) body.watermark = req.watermark;
+      if (req.seed !== undefined) body.seed = req.seed;
       const items = [{ type: "text", text: req.prompt }];
       const ark = req.input_reference !== undefined || req.last_frame !== undefined;
       if (ark) {
-        if (req.seed !== undefined) throw new Error("seed is not supported for frames");
+        if (req.enhance_prompt !== undefined) body.enhance_prompt = req.enhance_prompt;
+        if (req.safety_identifier !== undefined) body.safety_identifier = req.safety_identifier;
         for (const field of ["input_reference", "last_frame"]) {
           if (req[field] !== undefined) items.push({ type: "image_url", role: field === "input_reference" ? "first_frame" : field, image_url: { url: req[field] } });
         }
@@ -282,7 +371,8 @@ export const protocols = {
         body.parts = items;
         body.aspectRatio = req.aspect_ratio;
         if (req.generate_audio !== undefined) body.generateAudio = req.generate_audio;
-        if (req.seed !== undefined) body.seed = req.seed;
+        if (req.enhance_prompt !== undefined) body.enhancePrompt = req.enhance_prompt;
+        if (req.safety_identifier !== undefined) body.safetyIdentifier = req.safety_identifier;
       }
       for (const media of ["image", "video", "audio"]) {
         const refs = req["reference_" + media + "s"];

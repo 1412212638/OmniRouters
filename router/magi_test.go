@@ -116,7 +116,19 @@ func TestMagiVideoLifecycle(t *testing.T) {
 				fmt.Fprint(w, `{"details":{"generation_id":"123456789"}}`)
 				return
 			}
+			if attempt == 7 {
+				var req map[string]any
+				if common.DecodeJson(r.Body, &req) != nil || req["duration"] != float64(-1) ||
+					req["aspectRatio"] != "adaptive" || req["enhancePrompt"] != false || req["watermark"] != true {
+					t.Errorf("invalid official request %v", req)
+				}
+				w.WriteHeader(http.StatusAccepted)
+				fmt.Fprint(w, `{"id":"700"}`)
+				return
+			}
 			w.WriteHeader(http.StatusBadGateway)
+		case native + "/700":
+			fmt.Fprint(w, `{"id":"700","status":"succeeded","safetyIdentifier":"test","output":{"videoUrl":"https://media.example/new.mp4","duration":7,"width":1920,"height":1080,"seed":0}}`)
 		case native + "/123456789":
 			if recoveredQueries.Add(1) == 1 {
 				fmt.Fprint(w, `{"id":"123456789","status":"succeeded","output":{"videoUrl":null}}`)
@@ -130,8 +142,16 @@ func TestMagiVideoLifecycle(t *testing.T) {
 			}
 			fmt.Fprint(w, `{"id":"9223372036854775806","status":"succeeded","output":{"videoUrl":"https://media.example/new.mp4"}}`)
 		case ark:
-			creates.Add(1)
+			attempt := creates.Add(1)
+			if attempt >= 8 {
+				fmt.Fprintf(w, `{"id":"%d"}`, attempt)
+				return
+			}
 			fmt.Fprint(w, `{"id":"987654321"}`)
+		case ark + "/8", ark + "/9", ark + "/10":
+			fmt.Fprintf(w, `{"id":"%s","status":"succeeded","duration":6,"generate_audio":false,"seed":0,"content":{"video_url":"https://media.example/new.mp4"}}`, strings.TrimPrefix(r.URL.Path, ark+"/"))
+		case ark + "/11":
+			fmt.Fprint(w, `{"id":"11","status":"succeeded","duration":-1,"content":{"video_url":"https://media.example/new.mp4"}}`)
 		case ark + "/987654321":
 			fmt.Fprint(w, `{"id":"987654321","status":"expired","error":{"code":"Expired","message":"expired"}}`)
 		default:
@@ -258,4 +278,57 @@ func TestMagiVideoLifecycle(t *testing.T) {
 	require.Contains(t, call("GET", native+"/"+recovered, "", "", 200), "/artifacts/video/content")
 	require.NoError(t, model.DB.First(&updated, user.Id).Error)
 	require.Equal(t, user.Quota-common.QuotaRound(1.8*common.QuotaPerUnit), updated.Quota)
+
+	// A higher priority DMC channel must never receive official-only inputs.
+	dmc := model.Channel{Name: "dmc", Type: ch.Type, Key: "other", Models: ch.Models, Group: ch.Group,
+		BaseURL: common.GetPointer(server.URL + "/miga"), Status: ch.Status, Setting: ch.Setting, Priority: common.GetPointer(int64(100))}
+	require.NoError(t, model.DB.Create(&dmc).Error)
+	require.NoError(t, dmc.AddAbilities(nil))
+	auto := `{"model":"magi-2","parts":[{"type":"text","text":"morning"}],"duration":-1,"aspectRatio":"adaptive","enhancePrompt":false,"watermark":true,"safetyIdentifier":"test"}`
+	for _, body := range []string{
+		strings.Replace(auto, "-1", "-2", 1),
+		strings.Replace(auto, "-1", `"-1"`, 1),
+		strings.Replace(auto, "test", "has space", 1),
+		strings.Replace(auto, "adaptive", "0:9", 1),
+	} {
+		call("POST", native, body, "", 400)
+	}
+	automatic := create(native, auto, "automatic")
+	require.NoError(t, model.DB.First(&updated, user.Id).Error)
+	require.Equal(t, user.Quota-common.QuotaRound(4.8*common.QuotaPerUnit), updated.Quota)
+	poll(automatic)
+	metadata := call("GET", native+"/"+automatic, "", "", 200)
+	require.Contains(t, metadata, `"duration":7`)
+	require.Contains(t, metadata, `"safetyIdentifier":"test"`)
+	require.Contains(t, metadata, `"seed":0`)
+	require.NoError(t, model.DB.First(&updated, user.Id).Error)
+	require.Equal(t, user.Quota-common.QuotaRound(2.5*common.QuotaPerUnit), updated.Quota)
+	arkText := `{"model":"magi-2","content":[{"type":"text","text":"coast"}],"duration":-1,"ratio":"adaptive","enhance_prompt":false,"seed":0,"generate_audio":false}`
+	arkRefs := `{"model":"magi-2","content":[{"type":"image_url","role":"reference_image","image_url":{"url":"data:image/png;base64,YWJj"}},{"type":"audio_url","role":"reference_audio","audio_url":{"url":"https://media.example/music.mp3"}}],"duration":4,"ratio":"1:1","omni_reference_task_type":"auto"}`
+	arkFirst := `{"model":"magi-2","content":[{"type":"image_url","image_url":{"url":"https://media.example/start.jpg"}}],"duration":4,"ratio":"16:9"}`
+	for _, body := range []string{arkText, arkRefs, arkFirst} {
+		taskID := create(ark, body, "")
+		poll(taskID)
+		call("GET", native+"/"+taskID, "", "", 404)
+		status := call("GET", ark+"/"+taskID, "", "", 200)
+		require.Contains(t, status, `"generate_audio":false`)
+		require.Contains(t, status, `"video_url":"/v1/tasks/`+taskID)
+		require.Equal(t, "signed-video", call("GET", "/v1/videos/"+taskID+"/content", "", "", 200))
+	}
+	// Auto duration settles at 6s. Explicit 4s tasks retain the request price.
+	require.NoError(t, model.DB.First(&updated, user.Id).Error)
+	require.Equal(t, user.Quota-common.QuotaRound(3.9*common.QuotaPerUnit), updated.Quota)
+	for _, body := range []string{
+		strings.Replace(arkRefs, "image/png", "video/mp4", 1),
+		strings.Replace(arkRefs, "reference_image", "first_frame", 1),
+		strings.Replace(arkText, `"seed":0`, `"seed":4294967296`, 1),
+	} {
+		call("POST", ark, body, "", 400)
+	}
+	autoVideo := `{"model":"magi-2","prompt":"morning","input_reference":"https://media.example/start.jpg","duration":-1,"aspect_ratio":"adaptive","seed":0,"enhance_prompt":false}`
+	require.NoError(t, common.UnmarshalJsonStr(call("POST", "/v1/videos", autoVideo, "", 200), &submitted))
+	poll(submitted.ID)
+	require.Contains(t, call("GET", "/v1/videos/"+submitted.ID, "", "", 200), "completed")
+	require.NoError(t, model.DB.First(&updated, user.Id).Error)
+	require.Equal(t, user.Quota-common.QuotaRound(6.9*common.QuotaPerUnit), updated.Quota)
 }
