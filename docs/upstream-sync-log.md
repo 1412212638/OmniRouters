@@ -4,7 +4,7 @@
 
 - Local report of `429 RATE_LIMITED` with scope `GA` during bulk video generation. Registered the native task POST and single-task GET in `router/api-router.go` before the global API limiter. Preserved token and ownership checks, system load checks, configured creation limits, audit and CORS. Console, audio and notification routes retain the shared IP budget. Updated the API index, both customer guides and project memory.
 - Reproduced GA before the change. `router/doubao_native_test.go` verifies isolation, authorization, request validation and local polling. Separate SQLite runs with an exhausted GA budget passed 1,000 sequential reads of one task and 1,000 distinct task queries from one IP. Local fixtures only. Production concurrency and upstream quotas are unverified.
-- Doubao, Seed3D and Alibaba native route tests, Go builds for model/service/controller/router and `bun tests/api-docs.mjs` passed. The full router suite has four failures also reproduced at `5b34021be` using a Go overlay (missing TypeSafe plugin, canonical SEO metadata, About and sitemap nil option maps). All other router tests passed. Local commit and push status pending.
+- Doubao, Seed3D and Alibaba native route tests, Go builds for model/service/controller/router, `git diff --check` and `bun tests/api-docs.mjs` passed. The full router suite has four failures also reproduced at `5b34021be` using a Go overlay (missing TypeSafe plugin, canonical SEO metadata, About and sitemap nil option maps). All other router tests passed. Committed as `7e2b6f41d` and pushed to `origin/main`.
 
 ## 2026-12-15 - Partial channel estimates and reconciliation details
 
