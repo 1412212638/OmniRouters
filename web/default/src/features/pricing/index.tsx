@@ -105,6 +105,7 @@ import { usePricingData } from './hooks/use-pricing-data'
 import {
   getCatalogTaskPriceRows,
   getCatalogTokenModalityRows,
+  hasSingleDurationPrice,
 } from './lib/catalog-task-price'
 import {
   formatTaskUnitPrice,
@@ -124,7 +125,7 @@ import {
 } from './lib/model-helpers'
 import { getSeedAudioMinuteRates } from './lib/seed-audio-pricing'
 import { getSeed3DPrices } from './lib/seed3d-pricing'
-import { withPluginPricing } from './lib/plugin-pricing'
+import { getCatalogPricingModel } from './lib/plugin-pricing'
 import {
   formatPrice,
   formatRequestPrice,
@@ -817,10 +818,16 @@ function TinyModalities(props: { modalities: Modality[] | undefined }) {
 function InfoLine(props: {
   label: string
   children: ReactNode
+  className?: string
   valueClassName?: string
 }) {
   return (
-    <div className='grid min-h-5 min-w-0 grid-cols-[max-content_minmax(0,1fr)] items-center gap-1 text-sm'>
+    <div
+      className={cn(
+        'grid min-h-5 min-w-0 grid-cols-[max-content_minmax(0,1fr)] items-center gap-1 text-sm',
+        props.className
+      )}
+    >
       <span className='text-muted-foreground shrink-0 whitespace-nowrap'>
         {props.label}
       </span>
@@ -885,15 +892,7 @@ function usePriceRows(props: {
     ...props.model,
     enable_groups: getAvailableGroups(props.model, props.usableGroup),
   }
-  const taskPricingVariant = pricingModel.billing_plugin_variants?.find(
-    (variant) =>
-      variant.billing_mode === 'tiered_expr' &&
-      Boolean(variant.billing_expr) &&
-      Object.keys(variant.billing_usage_schema ?? {}).length > 0
-  )
-  const effectivePricingModel = taskPricingVariant
-    ? withPluginPricing(pricingModel, taskPricingVariant)
-    : pricingModel
+  const effectivePricingModel = getCatalogPricingModel(pricingModel)
   const modelPrices = getSeed3DPrices(effectivePricingModel)
   if (modelPrices) {
     const geometry = modelPrices.geometry.map((item) => item.price)
@@ -1300,6 +1299,11 @@ function CatalogModelCard(props: {
   }
   const visibleVendors = availableVendors.slice(0, 4)
   const hiddenVendors = availableVendors.slice(4)
+  const outputOnly =
+    priceRows.kind === 'paired' &&
+    !priceRows.inputValue &&
+    !priceRows.referenceImageValue &&
+    !priceRows.referenceVideoValue
 
   return (
     <article className='group bg-background hover:bg-muted/20 flex min-h-[260px] min-w-0 flex-col border-b p-4 transition-colors sm:min-h-[300px] lg:min-h-[340px] lg:border-r 2xl:p-5 dark:border-white/10 dark:hover:bg-white/[0.03]'>
@@ -1404,6 +1408,7 @@ function CatalogModelCard(props: {
           <TinyModalities modalities={props.model.output_modalities} />
         </InfoLine>
         {priceRows.kind === 'paired' &&
+          !outputOnly &&
           (priceRows.referenceImageValue || priceRows.referenceVideoValue ? (
             <>
               {priceRows.referenceImageValue && (
@@ -1499,6 +1504,7 @@ function CatalogModelCard(props: {
         {priceRows.kind === 'paired' && (
           <InfoLine
             label={`${priceRows.outputLabel || t('Output')}:`}
+            className={outputOnly ? 'sm:col-span-2' : undefined}
             valueClassName='truncate'
           >
             <span
@@ -1511,7 +1517,8 @@ function CatalogModelCard(props: {
             </span>
             {priceRows.outputUnit && (
               <span className='text-muted-foreground ml-1 text-xs'>
-                /{priceRows.outputUnit}
+                {outputOnly ? '/ ' : '/'}
+                {priceRows.outputUnit}
               </span>
             )}
           </InfoLine>
@@ -1762,17 +1769,8 @@ function getCatalogTableDynamicEntries(
     ...model,
     enable_groups: getAvailableGroups(model, options.usableGroup),
   }
-  const taskPricingVariant = pricingModel.billing_plugin_variants?.find(
-    (variant) =>
-      variant.billing_mode === 'tiered_expr' &&
-      Boolean(variant.billing_expr) &&
-      Object.keys(variant.billing_usage_schema ?? {}).length > 0
-  )
-  const effectivePricingModel = taskPricingVariant
-    ? withPluginPricing(pricingModel, taskPricingVariant)
-    : pricingModel
-  return (
-    getDynamicPricingSummary(effectivePricingModel, {
+  const entries =
+    getDynamicPricingSummary(pricingModel, {
       tokenUnit: TOKEN_UNIT,
       priceRate: options.priceRate,
       usdExchangeRate: options.usdExchangeRate,
@@ -1781,7 +1779,8 @@ function getCatalogTableDynamicEntries(
         options.selectedGroup
       ),
     })?.entries ?? []
-  )
+  // The output column already contains the full duration price.
+  return hasSingleDurationPrice(pricingModel, entries) ? [] : entries
 }
 
 function getCatalogTablePriceColumns(
@@ -1810,7 +1809,8 @@ function getCatalogTablePriceColumns(
     cacheCreate12hPrice: t('Cache Write (12h)'),
   }
 
-  for (const model of models) {
+  for (const sourceModel of models) {
+    const model = getCatalogPricingModel(sourceModel)
     const entries = getCatalogTableDynamicEntries(model, options)
     for (const entry of entries) {
       if (
@@ -1967,8 +1967,9 @@ function CatalogModelTableRow(props: {
     tokenUnit: TOKEN_UNIT,
     ...priceOptions,
   })
+  const pricingModel = getCatalogPricingModel(props.model)
   const dynamicEntries = getCatalogTableDynamicEntries(
-    props.model,
+    pricingModel,
     priceOptions
   )
   const dynamicEntryMap = new Map(
@@ -2070,7 +2071,7 @@ function CatalogModelTableRow(props: {
     }
 
     if (column.id.startsWith('tool:')) {
-      const tool = getPricingToolPrices(props.model).find(
+      const tool = getPricingToolPrices(pricingModel).find(
         (item) => item.name === column.toolName
       )
       return tool ? (

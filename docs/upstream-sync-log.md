@@ -71,6 +71,11 @@
 - Verified targeted Go polling, refund, model and task controller tests, controller build, default UI typecheck, production build, focused tests, lint and formatting. A local Doubao plugin simulation sent one create and four queries for the same ID through 404, 404, running and success. Two native Doubao duration tests also fail on baseline ca63ea87c due to numeric types. Live relay behavior and rollout remain unverified.
 - Source commit `fa4da064f` included in the direct push to `origin/main`. Production rollout needs separate verification.
 
+## 2026-12-15 - Display MAGI-2 output duration once
+
+- Local correction in the default pricing catalog. A task priced solely by seconds now displays one localized duration price. Shared plugin selection keeps ordinary channel tool fees out of task pricing in the table and details. Preserved configured rates, discounts, explicit reference pricing, model metadata, and gateway settlement.
+- Verified the catalog card and table using local React rendering with public pricing data. Each showed one ¥0.5 per second price. All 41 pricing tests, TypeScript check and production build passed. Existing formatting issues and model-details lint findings remain. No paid generation. Local edits on main, commit and push pending.
+
 ## 2026-12-15 - Show customers the final relay outcome after retries
 
 - Local fix for duplicate customer errors during gateway retries. Synchronous relay, legacy task submission and plugin submission snapshot each loggable channel failure. Dispatching another attempt stores the preceding error as internal type 8. If selection runs out, the last captured error remains visible.

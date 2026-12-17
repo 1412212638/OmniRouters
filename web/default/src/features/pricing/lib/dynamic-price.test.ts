@@ -18,6 +18,7 @@ import {
   getTaskVideoPriceEntry,
 } from './dynamic-price'
 import { getDisplayedModelName } from './model-helpers'
+import { getCatalogPricingModel } from './plugin-pricing'
 import { getSimpleTaskTokenFields } from './task-price-display'
 
 function testPricingModel(model: Partial<PricingModel>): PricingModel {
@@ -324,6 +325,54 @@ describe('task image price entries', () => {
       en: 'image',
       zh: '张',
     })
+  })
+
+  test('MAGI-2 shows one localized price for the generated duration', () => {
+    const source = testPricingModel({
+      model_name: 'magi-2',
+      billing_mode: 'tiered_expr',
+      billing_expr: 'tier("base", p * 0 + c * 0)',
+      tool_prices: [
+        { name: 'web_search', label: 'Web Search', price_per_1k: 10 },
+      ],
+      billing_plugin_variants: [
+        {
+          plugin_key: 'magi',
+          plugin_name: 'MAGI-2 Video',
+          billing_mode: 'tiered_expr',
+          billing_expr: 'tier("base", u("seconds") * 0.5)',
+          billing_usage_schema: {
+            seconds: {
+              type: 'number',
+              unit: 'second',
+              description: {
+                zh: '1080p 成片时长',
+                en: '1080p output duration',
+              },
+            },
+          },
+          billing_usage_examples: [{ label: '1080p', facts: { seconds: 5 } }],
+        },
+      ],
+    })
+    const model = getCatalogPricingModel(source)
+    assert.deepEqual(model.tool_prices, [])
+    assert.equal(source.tool_prices?.length, 1)
+    const summary = getDynamicPricingSummary(model, {
+      tokenUnit: 'M',
+      groupRatioMultiplier: 0.6,
+    })
+    assert.ok(summary)
+    assert.deepEqual(
+      getCatalogTaskPriceRows(model, summary.entries, 'zh', '数量', '秒'),
+      {
+        inputValue: '',
+        inputUnit: '',
+        outputLabel: '1080p 成片时长',
+        outputValue: '$0.3',
+        outputUnit: '秒',
+      }
+    )
   })
 
   test('treats resolution-tiered second prices as video output pricing', () => {

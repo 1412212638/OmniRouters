@@ -62,6 +62,20 @@ function formatCardPriceRange(value: string): string {
   return minimum === maximum ? minimum : `${minimum}–${maximum}`
 }
 
+export function hasSingleDurationPrice(
+  model: PricingModel,
+  entries: DynamicPriceEntry[]
+): boolean {
+  const schema = model.billing_usage_schema
+  return (
+    schema?.seconds?.unit === 'second' &&
+    !schema.seconds.pricingDisplay &&
+    Object.keys(schema).length === 1 &&
+    entries.length === 1 &&
+    entries[0].field === 'seconds'
+  )
+}
+
 export function getCatalogTaskPriceRows(
   model: PricingModel,
   entries: DynamicPriceEntry[],
@@ -72,6 +86,19 @@ export function getCatalogTaskPriceRows(
   generatedVideoLabel = 'Generated video output',
   referenceImageLabel = 'Reference image input'
 ): CatalogTaskPriceRows | null {
+  if (hasSingleDurationPrice(model, entries)) {
+    return {
+      inputValue: '',
+      inputUnit: '',
+      outputLabel: taskPriceLabel(
+        model.billing_usage_schema?.seconds.description,
+        generatedVideoLabel,
+        language
+      ),
+      outputValue: formatCardPriceRange(entries[0].formatted),
+      outputUnit: secondUnit,
+    }
+  }
   const characters = entries.find((entry) =>
     isTaskCharacterField(entry.field, model.billing_usage_schema?.[entry.field])
   )

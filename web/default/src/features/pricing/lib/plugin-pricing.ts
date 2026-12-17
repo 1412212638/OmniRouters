@@ -74,6 +74,19 @@ export function withPluginPricing(
   }
 }
 
+export function getCatalogPricingModel(model: PricingModel): PricingModel {
+  const variant = model.billing_plugin_variants?.find(
+    (item) =>
+      item.billing_mode === 'tiered_expr' &&
+      Boolean(item.billing_expr) &&
+      Object.keys(item.billing_usage_schema ?? {}).length > 0
+  )
+  // Built-in tool surcharges belong to the regular channel.
+  return variant
+    ? { ...withPluginPricing(model, variant), tool_prices: [] }
+    : model
+}
+
 export function pluginExpressionsEqual(
   left: Record<string, string> = {},
   right: Record<string, string> = {}

@@ -58,7 +58,7 @@ import {
   getDisplayedModelName,
   isTokenBasedModel,
 } from '../lib/model-helpers'
-import { withPluginPricing } from '../lib/plugin-pricing'
+import { getCatalogPricingModel } from '../lib/plugin-pricing'
 import {
   formatFixedPrice,
   formatGroupPrice,
@@ -1539,20 +1539,7 @@ export interface ModelDetailsContentProps {
 export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const { t } = useTranslation()
   const showRechargePrice = props.showRechargePrice ?? false
-  const taskPricingVariant = props.model.billing_plugin_variants?.find(
-    (variant) =>
-      variant.billing_mode === 'tiered_expr' &&
-      Boolean(variant.billing_expr) &&
-      Object.keys(variant.billing_usage_schema ?? {}).length > 0
-  )
-  const pricingModel = taskPricingVariant
-    ? {
-        ...withPluginPricing(props.model, taskPricingVariant),
-        // Built-in tool surcharges describe the regular channel's pricing,
-        // while this view is displaying the selected task plugin's prices.
-        tool_prices: [],
-      }
-    : props.model
+  const pricingModel = getCatalogPricingModel(props.model)
 
   return (
     <div className='@container/details space-y-4'>

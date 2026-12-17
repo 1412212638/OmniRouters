@@ -36,6 +36,8 @@
 
 ## MAGI-2 双渠道任务插件
 
+2026-12-15 核对[插件](../../plugins/tasks/magi/plugin.js)和公开 `/api/pricing` 的 MAGI-2 定价。仅 `seconds` 参与计价，参考素材无独立费用。[默认广场](../../web/default/src/features/pricing/index.tsx)按[任务单价](../../web/default/src/features/pricing/lib/catalog-task-price.ts)显示一项本地化的成片秒价，卡片、表格和详情共用[插件价格选择](../../web/default/src/features/pricing/lib/plugin-pricing.ts)。单价取后台配置，明确声明参考视频计费的模型保留独立展示。已用公开数据验证本地渲染，线上版本待更新。
+
 2026-12-17 用户选定同组优先使用 DMC，官方扩展请求在选路前排除 DMC。用户要求对客[接入文档](../../docs/magi-model-parameters.md)统一使用无前缀的原生和 Ark 路径，只说明客户可见的协议及参数，供应商、分组和选路逻辑限内部维护记录。已核对[路由](../../router/task-plugin-protocol-router.go)、[参数校验与响应](../../plugins/tasks/magi/plugin.js)及[选路过滤](../../model/channel_constraint.go)。实际分组、线上版本与 [Apifox 页面](https://apifox.omnirouters.com.cn/9828218m0)更新状态待确认。
 
 2026-12-17 本地核验。1.1.0 扩展官方原生和 Ark 创建、查询。扩展参数和 Ark 文生、多参等模式通过渠道筛选限定到非 /miga 的 MAGI 任务插件渠道，通用请求按已有分组和优先级选路，分组由管理员决定。按秒定价时自动时长 -1 预扣 30 秒，用任务状态区分自动与固定时长。成功时只接受 4–30 整数秒，异常用量保留预扣。素材入口支持 HTTPS 和 Ark 图片、音频数据 URI，未实现跨账户素材 ID 映射。下列官方文档和源码已复核，真实付费调用及线上部署待验证。
