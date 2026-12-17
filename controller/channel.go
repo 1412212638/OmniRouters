@@ -484,8 +484,10 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 		return fmt.Errorf("channel cannot be empty")
 	}
 	const maxTaskExtendPluginKeys = 32
-	if _, err := channel.PurchaseConfig(); err != nil {
+	if config, err := channel.PurchaseConfig(); err != nil {
 		return err
+	} else if isAdd && (config.EffectiveAt != 0 || len(config.History) != 0 || config.Revision != 0) {
+		return errors.New("schedule price changes after creating the channel")
 	}
 	// 校验 channel settings
 	if err := channel.ValidateSettings(); err != nil {
@@ -1161,7 +1163,7 @@ func UpdateChannel(c *gin.Context) {
 			// 覆盖模式：直接使用新密钥（默认行为，不需要特殊处理）
 		}
 	}
-	err = channel.Update()
+	err = channel.UpdateFromEditor(originChannel)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -1172,6 +1174,9 @@ func UpdateChannel(c *gin.Context) {
 	}
 	// 记录变更的字段名（语言无关的字段标识），密钥仅记录"已更换"绝不记录内容。
 	changedFields := make([]string, 0)
+	if !equalStringPtr(channel.CostConfig, originChannel.CostConfig) {
+		changedFields = append(changedFields, "cost_config")
+	}
 	if channel.Models != originChannel.Models {
 		changedFields = append(changedFields, "models")
 	}
@@ -1255,6 +1260,24 @@ func GetChannelFinance(c *gin.Context) {
 	dim := c.Query("dimension")
 	if !ok || !slices.Contains([]string{"channel", "model", "day", "customer", "group", "month"}, dim) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	if c.Query("issues") == "1" {
+		offset, err := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if err != nil || offset < 0 {
+			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+			return
+		}
+		var label *string
+		if value, ok := c.GetQuery("label"); ok && dim != "month" {
+			label = &value
+		}
+		page, err := model.GetFinanceIssues(c.Request.Context(), id, month, dim, label, offset)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		common.ApiSuccess(c, page)
 		return
 	}
 	report, err := model.GetFinanceReport(c.Request.Context(), id, month, dim)

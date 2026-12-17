@@ -1,5 +1,21 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Partial channel estimates and reconciliation details
+
+- A single unresolved purchase hid the estimates for an entire model and channel. Updated the channel finance controller, monthly archive, finance calculations, statement and issue reporting. Preserve all customer sales, match costs to covered sales for estimates, and calculate actual profit from the supplier bill. Withhold bill differences while coverage is incomplete. Old mixed daily rows use retained logs only when they reconcile. Otherwise the unresolved group stays outside profit estimates.
+- Updated the default channel finance dialog, issue drilldown, CSV, en/zh translations and tests. The existing channel read permission covers the paged details. Eight targeted Go tests and four frontend tests passed, including mixed historical data, customer and model filtering, across-day prices and task adjustments. Go builds for model/service/controller/router, default UI production build, typecheck, targeted oxlint/oxfmt and diff checks passed. SQLite and mocked UI only. Production #61 data, MySQL and PostgreSQL were unavailable. Baseline full-suite limitations are recorded below. Local main delivery includes the two preceding finance changes, authorized for origin/main.
+
+## 2026-12-15 - Effective dates for channel purchase prices
+
+- Local request to preserve earlier supplier rates when a new discount takes effect. Updated `controller/channel.go`, `model/channel.go` and `model/channel_cost.go` to store revisions of the complete purchase terms and reject stale edits. Updated `model/log.go`, channel finance, monthly usage and statement reporting to group by price period, retain calculation inputs and recover old snapshots from available logs. Customer charges and supplier invoice amounts retain their original accounting.
+- Default channel editor, report hint, form helpers and en/zh translations support immediate, future and historical prices in UTC+8. First activation includes retained usage by default. Backdated changes begin at midnight or amend an existing boundary. Each version lasts until the next effective time. History shares the existing 65,535-byte configuration limit.
+- Seven focused Go tests passed using SQLite, including old snapshot recovery, a separate log database, late task settlement, stale writes and monthly totals. Go builds for model/service/controller/router, three frontend tests, typecheck, targeted oxlint/oxfmt, default production build and diff checks passed. The full model suite has eight failures and controller tests have undefined symbols, reproduced with a Go overlay of HEAD `5e8a512f4`. MySQL, PostgreSQL and live archive coverage remain unverified. Local on main, commit and push pending.
+
+## 2026-12-15 - Recover historical task costs for channel reports
+
+- A channel with a newly configured purchase discount showed missing costs for historical video submissions while positive settlement adjustments could count as separate purchases. Updated `model/channel_finance.go`, `model/channel_monthly_usage.go` and `model/channel_statement.go`. The archiver records legacy task references and sales ratios, with a separate checkpoint for already processed logs. Reports use matching final task quotas for historical ratio estimates. Customer charges, monthly sales totals, submitted purchase snapshots and supplier statements retain their existing behavior.
+- Reproduced the missing cost in `model/channel_finance_test.go` using separate SQLite databases. Verified repeated archival, re-pricing, positive and negative adjustments, failed and pending tasks, owner mismatch and absent tasks. Focused model tests and Go builds of model, service, controller and router passed. Production history, MySQL and PostgreSQL remain unverified. Local on main, commit and push pending.
+
 ## 2026-12-15 - Deliver channel finance, catalog and documentation updates
 
 - Combined the channel purchase costs and supplier reconciliation work, Vidu catalog description fix, Seed3D guide and Agent experience design detailed below. Updated the count limit regression test in `relay/channel/task/jsplugin/usage_validation_test.go` to check `kitdto.MaxImageN + 1` against the existing host limit. Preserved runtime validation and customer pricing.

@@ -84,6 +84,8 @@ func (s *ChannelStatement) Save(ctx context.Context) error {
 
 type FinanceSummary struct {
 	Label          string            `json:"label"`
+	Partial        bool              `json:"partial"`
+	CoveredSales   decimal.Decimal   `json:"covered_sales"`
 	Sales          decimal.Decimal   `json:"sales"`
 	Cost           *decimal.Decimal  `json:"cost"`
 	Profit         *decimal.Decimal  `json:"profit"`
@@ -107,14 +109,36 @@ func percentage(part, whole decimal.Decimal) *decimal.Decimal {
 	return &rate
 }
 
-func summarizeFinance(label string, v FinanceAmounts, s *ChannelStatement) FinanceSummary {
+// Net sales include all postings. Margin uses only revenue for which we
+// can pair a purchase cost, including explicitly free purchases.
+type financeRollup struct {
+	FinanceAmounts
+	coveredSales, coveredCost int64
+	hasCoverage               bool
+}
+
+func (v *financeRollup) include(row ChannelFinance) {
+	v.add(row.FinanceAmounts)
+	if row.Missing != 0 || row.Pending != 0 || row.excludeSales {
+		return
+	}
+	v.coveredSales += row.Sales
+	v.coveredCost += row.Cost
+	if row.Events > 0 || row.LegacyRequests > 0 || row.Cost != 0 {
+		v.hasCoverage = true
+	}
+}
+
+func summarizeFinance(label string, v financeRollup, s *ChannelStatement) FinanceSummary {
 	row := FinanceSummary{Label: label, Sales: decimal.NewFromInt(v.Sales).Shift(-8), Missing: v.Missing, Pending: v.Pending, Historical: v.Historical, Statement: s}
-	if v.Missing == 0 && v.Pending == 0 {
-		cost := decimal.NewFromInt(v.Cost).Shift(-8)
-		profit := row.Sales.Sub(cost)
+	row.Partial = v.Missing > 0 || v.Pending > 0 || v.coveredSales != v.Sales
+	row.CoveredSales = decimal.NewFromInt(v.coveredSales).Shift(-8)
+	if !row.Partial || v.hasCoverage {
+		cost := decimal.NewFromInt(v.coveredCost).Shift(-8)
+		profit := row.CoveredSales.Sub(cost)
 		row.Cost = &cost
 		row.Profit = &profit
-		row.Margin = percentage(profit, row.Sales)
+		row.Margin = percentage(profit, row.CoveredSales)
 	}
 	if s != nil && s.Amount != nil {
 		gross, _ := statementValue(*s.Amount)
@@ -124,7 +148,7 @@ func summarizeFinance(label string, v FinanceAmounts, s *ChannelStatement) Finan
 		row.Actual = &actual
 		row.ActualProfit = &profit
 		row.ActualMargin = percentage(profit, row.Sales)
-		if row.Cost != nil {
+		if !row.Partial && row.Cost != nil {
 			diff := actual.Sub(*row.Cost)
 			row.Difference = &diff
 			row.DifferenceRate = percentage(diff, *row.Cost)
@@ -165,7 +189,7 @@ func GetFinanceReport(ctx context.Context, id int, month time.Time, dim string) 
 	if dim == "month" {
 		var result FinanceReport
 		for i := 0; i < 6; i++ {
-			report, err := monthlyFinance(ctx, id, month.AddDate(0, -i, 0), "channel")
+			report, err := monthlyFinance(ctx, id, month.AddDate(0, -i, 0), "channel", nil)
 			if err != nil {
 				return result, err
 			}
@@ -177,10 +201,10 @@ func GetFinanceReport(ctx context.Context, id int, month time.Time, dim string) 
 		}
 		return result, nil
 	}
-	return monthlyFinance(ctx, id, month, dim)
+	return monthlyFinance(ctx, id, month, dim, nil)
 }
 
-func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (FinanceReport, error) {
+func monthlyFinance(ctx context.Context, id int, month time.Time, dim string, issues *financeIssuePage) (FinanceReport, error) {
 	db := DB.WithContext(ctx)
 	report := FinanceReport{Rows: []FinanceSummary{}, Currency: operation_setting.GetCurrencySymbol()}
 	if report.Currency == "" {
@@ -222,32 +246,45 @@ func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (F
 		return report, err
 	}
 	bills := map[int]*ChannelStatement{}
-	byChannel := map[int]FinanceAmounts{}
+	byChannel := map[int]financeRollup{}
 	for i, s := range statements {
 		bills[s.ChannelID] = &statements[i]
-		byChannel[s.ChannelID] = FinanceAmounts{}
+		byChannel[s.ChannelID] = financeRollup{}
 	}
-	groups := map[string]FinanceAmounts{}
-	var total FinanceAmounts
+	groups := map[string]financeRollup{}
+	var total financeRollup
 	type source struct {
 		channel int
 		model   string
 	}
 	archived := map[source]FinanceAmounts{}
+	type taskKey struct {
+		channel, user, org int
+		id                 string
+	}
+	unresolved := map[taskKey]bool{}
+	adjustments := map[taskKey][]ChannelFinance{}
 	add := func(row ChannelFinance) {
 		label := financeLabel(row, dim, channels)
+		if issues != nil {
+			issues.collect(row, label)
+			return
+		}
 		v := groups[label]
-		v.add(row.FinanceAmounts)
+		v.include(row)
 		groups[label] = v
 		c := byChannel[row.ChannelID]
-		c.add(row.FinanceAmounts)
+		c.include(row)
 		byChannel[row.ChannelID] = c
-		total.add(row.FinanceAmounts)
+		total.include(row)
 	}
 	// Read a consistent monthly snapshot even while the archiver is advancing.
 	err = db.Transaction(func(tx *gorm.DB) error {
 		var batch []ChannelFinance
 		result := filter(tx.Where("day >= ? AND day < ?", month.Format("2006-01-02"), month.AddDate(0, 1, 0).Format("2006-01-02"))).FindInBatches(&batch, 1000, func(_ *gorm.DB, _ int) error {
+			if err := resolveLegacyTasks(tx, batch, configs); err != nil {
+				return err
+			}
 			for _, row := range batch {
 				if row.Pending < 0 {
 					continue
@@ -257,6 +294,29 @@ func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (F
 				v := archived[key]
 				v.add(row.FinanceAmounts)
 				archived[key] = v
+				taskID := row.TaskRef
+				if taskID == "" {
+					taskID = row.LegacyTaskID
+				}
+				if taskID != "" {
+					task := taskKey{row.ChannelID, row.UserID, row.OrganizationID, taskID}
+					if row.Adjustment {
+						adjustments[task] = append(adjustments[task], row)
+						continue
+					}
+					if row.Pending > 0 || row.Missing > 0 {
+						unresolved[task] = true
+					}
+				}
+				if issues != nil && (issues.More || (issues.label != nil && *issues.label != financeLabel(row, dim, channels))) {
+					continue
+				}
+				if parts := splitMixedFinance(ctx, tx, row, configs[row.ChannelID], cp.NextAt, issues != nil); len(parts) > 0 {
+					for _, part := range parts {
+						add(part)
+					}
+					continue
+				}
 				add(row)
 			}
 			return nil
@@ -264,8 +324,14 @@ func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (F
 		if result.Error != nil {
 			return result.Error
 		}
+		for key, rows := range adjustments {
+			for _, row := range rows {
+				row.excludeSales = unresolved[key]
+				add(row)
+			}
+		}
 		var monthly []ChannelMonthlyUsage
-		if err := filter(tx.Where("month = ?", month.Format("2006-01"))).Find(&monthly).Error; err != nil {
+		if err := filter(tx.Where("month = ?", month.Format("2006-01"))).Order("channel_id, model_key").Find(&monthly).Error; err != nil {
 			return err
 		}
 		for _, old := range monthly {
@@ -279,11 +345,11 @@ func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (F
 			if err != nil {
 				return err
 			}
-			add(ChannelFinance{ChannelID: old.ChannelID, ModelName: old.ModelName, FinanceAmounts: FinanceAmounts{Sales: int64(sales), Missing: gap}})
+			add(ChannelFinance{Bucket: fmt.Sprintf("gap/%d/%s", old.ChannelID, old.ModelKey), ChannelID: old.ChannelID, ModelName: old.ModelName, IssueCode: "archive_gap", FinanceAmounts: FinanceAmounts{Sales: int64(sales), Missing: gap}})
 		}
 		return nil
 	})
-	if err != nil {
+	if err != nil || issues != nil {
 		return report, err
 	}
 	report.Total = summarizeFinance(month.Format("2006-01"), total, bills[id])
@@ -306,7 +372,7 @@ func monthlyFinance(ctx context.Context, id int, month time.Time, dim string) (F
 		profit := report.Total.Sales.Sub(actualSum)
 		report.Total.ActualProfit = &profit
 		report.Total.ActualMargin = percentage(profit, report.Total.Sales)
-		if report.Total.Cost != nil {
+		if !report.Total.Partial && report.Total.Cost != nil {
 			diff := actualSum.Sub(*report.Total.Cost)
 			report.Total.Difference = &diff
 			report.Total.DifferenceRate = percentage(diff, *report.Total.Cost)

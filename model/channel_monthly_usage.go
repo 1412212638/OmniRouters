@@ -82,12 +82,14 @@ func addChannelUsage(db *gorm.DB, key usageBucket, v ChannelUsageTotals) error {
 
 type usageMetadata struct {
 	TaskID        string         `json:"task_id"`
+	ActualQuota   any            `json:"actual_quota"`
 	GroupRatio    float64        `json:"group_ratio"`
 	OriginalQuota *float64       `json:"original_quota"`
 	IsTask        bool           `json:"is_task"`
 	Facts         map[string]any `json:"usage_facts"`
 	Admin         struct {
-		Purchase *PurchaseFacts `json:"purchase"`
+		Purchase   *PurchaseFacts `json:"purchase"`
+		UnpricedAt int64          `json:"unpriced_at"`
 	} `json:"admin_info"`
 	InputTotal       int64  `json:"input_tokens_total"`
 	Read             *int64 `json:"cache_tokens"`
@@ -209,8 +211,12 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 	totals := map[usageBucket]ChannelUsageTotals{}
 	var batch financeBatch
 	seenConsume := map[usageBucket]bool{}
-	q := LOG_DB.WithContext(ctx).Model(&Log{}).Select([]string{"channel_id", "created_at", "model_name", "type", "quota", "prompt_tokens", "completion_tokens", "token_id", "token_name", "content", "other", "user_id", "organization_id", "group"}).
+	q := LOG_DB.WithContext(ctx).Model(&Log{}).Select(financeLogColumns).
 		Where("channel_id > 0 AND created_at >= ? AND created_at < ? AND type IN ?", cp.NextAt, end, []int{LogTypeConsume, LogTypeRefund})
+	if cp.ID == taskFinanceRepairID {
+		batch.repairs = make(map[string]map[string]ChannelFinance)
+		q = q.Where("type = ? AND (other LIKE ? OR other LIKE ?)", LogTypeConsume, `%"task_id"%`, `%"purchase"%`)
+	}
 	rows, err := q.Rows()
 	if err != nil {
 		return err

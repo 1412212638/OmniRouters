@@ -357,7 +357,10 @@ func (channel *Channel) GetAutoBan() bool {
 }
 
 func (channel *Channel) Save() error {
-	return DB.Omit("UsedQuota", "UsedQuotaVersion").Save(channel).Error
+	if channel.Id == 0 {
+		return DB.Omit("UsedQuota", "UsedQuotaVersion").Save(channel).Error
+	}
+	return DB.Omit("UsedQuota", "UsedQuotaVersion", "CostConfig").Save(channel).Error
 }
 
 // saveStatusState persists only the fields owned by the channel status flow.
@@ -554,6 +557,17 @@ func (channel *Channel) Insert() error {
 }
 
 func (channel *Channel) Update() error {
+	return channel.update(nil)
+}
+
+func (channel *Channel) UpdateFromEditor(original *Channel) error {
+	if err := channel.preparePurchaseUpdate(original, common.GetTimestamp()); err != nil {
+		return err
+	}
+	return channel.update(original)
+}
+
+func (channel *Channel) update(original *Channel) error {
 	// If this is a multi-key channel, recalculate MultiKeySize based on the current key list to avoid inconsistency after editing keys
 	if channel.ChannelInfo.IsMultiKey {
 		var keyStr string
@@ -592,23 +606,38 @@ func (channel *Channel) Update() error {
 			}
 		}
 	}
-	var err error
-	err = DB.Model(channel).Omit("UsedQuota", "UsedQuotaVersion").Updates(channel).Error
-	if err != nil {
-		return err
-	}
 	// Persist nullable supplier bindings explicitly. Pass the concrete integer to
 	// the driver so the value survives a later read on every supported database.
 	var vendorID any
 	if channel.VendorID != nil {
 		vendorID = *channel.VendorID
 	}
-	if err = DB.Model(&Channel{}).Where("id = ?", channel.Id).Update("vendor_id", vendorID).Error; err != nil {
-		return err
-	}
-	DB.Model(channel).First(channel, "id = ?", channel.Id)
-	err = channel.UpdateAbilities(nil)
-	return err
+	return DB.Transaction(func(tx *gorm.DB) error {
+		omit := []string{"UsedQuota", "UsedQuotaVersion"}
+		q := tx.Model(channel)
+		changePrice := original != nil && channel.CostConfig != nil
+		if !changePrice {
+			omit = append(omit, "CostConfig")
+		} else if original.CostConfig == nil {
+			q = q.Where("cost_config IS NULL")
+		} else {
+			q = q.Where("cost_config = ?", *original.CostConfig)
+		}
+		result := q.Omit(omit...).Updates(channel)
+		if result.Error != nil {
+			return result.Error
+		}
+		if changePrice && result.RowsAffected != 1 {
+			return errors.New("purchase prices changed, reload the channel")
+		}
+		if err := tx.Model(&Channel{}).Where("id = ?", channel.Id).Update("vendor_id", vendorID).Error; err != nil {
+			return err
+		}
+		if err := tx.First(channel, channel.Id).Error; err != nil {
+			return err
+		}
+		return channel.UpdateAbilities(tx)
+	})
 }
 
 func (channel *Channel) UpdateResponseTime(responseTime int64) {

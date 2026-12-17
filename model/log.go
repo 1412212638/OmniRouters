@@ -475,6 +475,11 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		if _, ok := params.Other.adminInfo["purchase"]; !ok {
 			params.Other.SetPurchase(PurchaseFacts{Snapshot: snapshot})
 		}
+	} else if c != nil && c.GetInt64(unpricedPeriodKey) > 0 {
+		if params.Other == nil {
+			params.Other = NewLogOther()
+		}
+		params.Other.SetAdmin("unpriced_at", c.GetInt64(unpricedPeriodKey))
 	}
 	if !common.LogConsumeEnabled {
 		recordUnloggedChannelUsage(&Log{UserId: userId, OrganizationId: params.OrganizationId, Group: params.Group, CreatedAt: common.GetTimestamp(), Type: LogTypeConsume, ChannelId: params.ChannelId,

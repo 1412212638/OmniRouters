@@ -184,7 +184,13 @@ Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选
 
 ## 渠道月度用量
 
-2026-12-15 新增[渠道采购配置](../../model/channel_cost.go)、[经营归档](../../model/channel_finance.go)和[月度对账](../../model/channel_statement.go)。[渠道选路](../../middleware/distributor.go)按渠道和请求模型 ID 取得成本快照。倍率采购使用分组前基价 × 采购汇率 × 独立或默认折扣。按次、秒、积分及四项每百万 Token 采购单价使用结算币种，已经包含折扣和汇率。销售金额按原客户净扣费折算。成本仅用于管理员经营报表。客户退款和供应商退款独立入账。异步任务提交和终态通过任务 ID 合并，终态结算与预扣相同时也归档实际用量。留存明细通过独立历史进度回填，新归档和既有月报共用事务。缺少快照的可恢复基价或 Token 明细按当前规则估算。成本不完整时隐藏对应预估毛利。供应商净账单按退款前金额减退款，全渠道实际毛利要求相关渠道均已录入。
+2026-12-15 核对[部分估算](../../model/channel_statement.go)、[核账明细](../../model/channel_finance_issues.go)、[经营分析界面](../../web/default/src/features/channels/components/dialogs/channel-finance.tsx)。客户净消费保留所有入账记录，预估利润和毛利率只使用已匹配的收入与采购成本。同月未结任务关联的补退差额一同排除。缺少可核算记录时金额留空。部分估算期间隐藏整月供应商对账差额，实际利润依据完整销售和供应商净账单。明细按原报表权限、月份和维度筛选，每页 50 组。旧日汇总混有异常时，只有留存日志与归档总额相符才拆分。缺失明细时按归档组排除，单条请求 ID 取决于日志留存。已通过 SQLite 和前端回归，生产历史覆盖率及大规模回放性能待验证。
+
+2026-12-15 核对[渠道价格版本](../../model/channel_cost.go)、[保存事务](../../model/channel.go)、[价格历史界面](../../web/default/src/features/channels/components/drawers/channel-cost-editor.tsx)与[归档回归](../../model/channel_finance_test.go)。`cost_config` 顶层保留初始规则，`history` 追加完整汇率、折扣及模型规则，`revision` 配合数据库条件更新防止覆盖并发修改。整个配置上限 65,535 字节。首次启用默认覆盖可恢复历史。此后即时或预约调价从生效时刻持续到下一次调价，按北京时间零点补录或修改既有边界，同一时点最后一版有效。请求选渠时记录版本，异步任务按提交时段归集成本。归档按时段保留基价、次数、Token、积分及秒数，报表仅在对应时段被修订时重估已有快照。升级前缺少日志的已入账成本可能只能保留原值。回填已在 SQLite 验证，生产留存和跨库规模待验证。
+
+2026-12-15 核对[历史任务成本](../../model/channel_finance.go)与[经营报表](../../model/channel_statement.go)。归档进度 3 修复旧任务分类，按留存日志恢复已归档快照的重估依据，既有销售额沿用原入账时间。可匹配的成功任务按最终额度除以当时销售倍率还原基价，再应用提交时段的采购汇率和折扣。补扣和退款只影响销售额，失败任务预估采购成本为零。缺少提交日志、任务或有效计价依据时，历史成本可能仍需核账。已用[独立 SQLite 日志库回归](../../model/channel_finance_test.go)，生产留存覆盖率待核实。
+
+2026-12-15 新增[渠道采购配置](../../model/channel_cost.go)、[经营归档](../../model/channel_finance.go)和[月度对账](../../model/channel_statement.go)。[渠道选路](../../middleware/distributor.go)按渠道和请求模型 ID 取得成本快照。倍率采购使用分组前基价 × 采购汇率 × 独立或默认折扣。按次、秒、积分及四项每百万 Token 采购单价使用结算币种，已经包含折扣和汇率。销售金额按原客户净扣费折算。成本仅用于管理员经营报表。客户退款和供应商退款独立入账。异步任务提交和终态通过任务 ID 合并，终态结算与预扣相同时也归档实际用量。留存明细通过独立历史进度回填，新归档和既有月报共用事务。缺少快照的可恢复基价或 Token 明细按对应时段的采购规则估算。成本不完整时标注部分估算。供应商净账单按退款前金额减退款，全渠道实际毛利要求相关渠道均已录入。
 
 入口为默认前端的[渠道编辑](../../web/default/src/features/channels/components/drawers/channel-cost-editor.tsx)、[经营分析与对账](../../web/default/src/features/channels/components/dialogs/channel-finance.tsx)和渠道页全渠道利润。核实依据为[本地 SQLite 回归](../../model/channel_finance_test.go)和[前端模拟测试](../../web/default/src/features/channels/__tests__/channel-finance.test.tsx)。存量数据完整性取决于保留日志，生产规模回填、真实供应商对账和其他数据库待实测。
 

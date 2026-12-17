@@ -1686,6 +1686,7 @@ export function ChannelMutateDrawer({
   // Handle successful submission
   const handleSuccess = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+    queryClient.invalidateQueries({ queryKey: ['channel-finance'] })
     if (channelId) {
       queryClient.invalidateQueries({
         queryKey: channelsQueryKeys.detail(channelId),
@@ -1855,6 +1856,10 @@ export function ChannelMutateDrawer({
         }
       }
 
+      // An unrelated edit can span a scheduled price change.
+      if (isEditing && !form.formState.dirtyFields.cost_config) {
+        data.cost_config = undefined
+      }
       await channelMutation.mutateAsync(data)
     },
     [
@@ -4050,6 +4055,8 @@ export function ChannelMutateDrawer({
                       <ChannelCostEditor
                         form={form}
                         models={currentModelsArray}
+                        isEditing={isEditing}
+                        saved={currentChannelData?.cost_config}
                       />
                     </div>
                     <div

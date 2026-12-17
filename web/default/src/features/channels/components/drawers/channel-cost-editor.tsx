@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
+import { useMemo } from 'react'
 import { useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
@@ -14,6 +15,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { getCurrencyLabel } from '@/lib/currency'
 
+import {
+  parsePurchaseTime,
+  purchaseTime,
+  purchaseTimeline,
+} from '../../lib/channel-cost'
 import type { ChannelFormValues } from '../../lib/channel-form'
 
 function multiplier(rate: number, discount: number) {
@@ -24,6 +30,8 @@ function multiplier(rate: number, discount: number) {
 export function ChannelCostEditor(props: {
   form: UseFormReturn<ChannelFormValues>
   models: string[]
+  isEditing: boolean
+  saved?: string | null
 }) {
   const { t } = useTranslation()
   const form = props.form
@@ -34,6 +42,21 @@ export function ChannelCostEditor(props: {
   const cost = useWatch({ control: form.control, name: 'cost_config' })
   const errors = form.formState.errors.cost_config
   const currency = getCurrencyLabel()
+  const versions = useMemo(() => purchaseTimeline(props.saved), [props.saved])
+  const now = Date.now() / 1000
+  const current = versions.find((v) => v.effective_at <= now)
+  const effective = cost?.effective_at
+  const firstPrice = versions.length <= 1 && !current?.enabled
+  const setTime = (time?: number) =>
+    form.setValue('cost_config.effective_at', time, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+  const tomorrow = purchaseTime(now + 86400).slice(0, 10)
+  function periodStatus(at: number) {
+    if (at === current?.effective_at) return t('In effect')
+    return at > now ? t('Scheduled price') : t('Past price')
+  }
   const options = [
     ['ratio', t('Model multiplier')],
     ['request', t('Per request')],
@@ -53,6 +76,124 @@ export function ChannelCostEditor(props: {
           }
         />
       </Field>
+      {props.isEditing && (cost?.enabled || !firstPrice) && (
+        <Field data-invalid={!!errors?.effective_at}>
+          <FieldLabel htmlFor='purchase-start'>
+            {t('Effective time (UTC+8)')}
+          </FieldLabel>
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              type='button'
+              size='sm'
+              variant={effective === undefined ? 'default' : 'outline'}
+              onClick={() => setTime()}
+            >
+              {firstPrice ? t('Include retained history') : t('On save')}
+            </Button>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => setTime(parsePurchaseTime(`${tomorrow}T00:00`))}
+            >
+              {t('Tomorrow at midnight')}
+            </Button>
+            <Input
+              id='purchase-start'
+              type='datetime-local'
+              step='1'
+              className='min-w-48 flex-1'
+              min='2000-01-01T00:00'
+              aria-invalid={!!errors?.effective_at}
+              value={
+                effective && Number.isFinite(effective)
+                  ? purchaseTime(effective)
+                  : ''
+              }
+              onChange={(event) => {
+                const value = event.target.value
+                const time = parsePurchaseTime(value)
+                const existing = versions.some((v) => v.effective_at === time)
+                setTime(
+                  time < now && !existing
+                    ? parsePurchaseTime(`${value.slice(0, 10)}T00:00`)
+                    : time
+                )
+              }}
+            />
+          </div>
+          <FieldDescription>
+            {t(
+              'Prices apply until the next change. Backdate to 00:00 to recalculate historical estimates.'
+            )}
+          </FieldDescription>
+          {errors?.effective_at && (
+            <p role='alert' className='text-destructive text-sm'>
+              {t('Choose a valid start time or use the default.')}
+            </p>
+          )}
+        </Field>
+      )}
+      {props.isEditing && !firstPrice && (
+        <details className='text-sm'>
+          <summary className='cursor-pointer font-medium'>
+            {t('Purchase price history')}
+          </summary>
+          {versions.map((v) => (
+            <div key={v.effective_at} className='mt-3 space-y-1 border-t pt-3'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <span className='tabular-nums'>
+                  {v.effective_at
+                    ? purchaseTime(v.effective_at).replace('T', ' ')
+                    : t('Initial price')}
+                  {' · '}
+                  {periodStatus(v.effective_at)}
+                </span>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() =>
+                    form.setValue(
+                      'cost_config',
+                      {
+                        ...v,
+                        effective_at: v.effective_at || undefined,
+                      },
+                      { shouldDirty: true, shouldValidate: true }
+                    )
+                  }
+                >
+                  {v.effective_at ? t('Edit this period') : t('Copy price')}
+                </Button>
+              </div>
+              {v.enabled ? (
+                <div className='text-muted-foreground space-y-1 break-all tabular-nums'>
+                  <p>
+                    {v.rate} × {v.discount} = {multiplier(v.rate, v.discount)}
+                  </p>
+                  {v.rules.map((rule) => (
+                    <p key={rule.model}>
+                      {rule.model} ·{' '}
+                      {options.find(([unit]) => unit === rule.unit)?.[1]}{' '}
+                      {rule.price}
+                      {rule.unit === 'tokens' && (
+                        <>
+                          {' '}
+                          · {t('Output')} {rule.output} · {t('Cache Read')}{' '}
+                          {rule.read} · {t('Cache Write')} {rule.write}
+                        </>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              ) : (
+                <p className='text-muted-foreground'>{t('Unpriced costs')}</p>
+              )}
+            </div>
+          ))}
+        </details>
+      )}
       {cost?.enabled && (
         <>
           <FieldGroup className='grid grid-cols-2 gap-3'>
@@ -180,7 +321,7 @@ export function ChannelCostEditor(props: {
               </FieldGroup>
             )
           })}
-          {errors && (
+          {(errors?.rate || errors?.discount || errors?.rules) && (
             <p role='alert' className='text-destructive text-sm'>
               {t('Check prices, positive exchange rate and unique model IDs.')}
             </p>

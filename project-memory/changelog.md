@@ -33,6 +33,12 @@
 
 ## 2026-12-15
 
+- 更新[渠道经营分析](decisions/maintenance.md#渠道月度用量)的已核算收入、部分估算、明细筛选和旧日汇总拆分规则。
+
+- 记录[采购价生效时段](decisions/maintenance.md#渠道月度用量)、北京时间补录、跨日结算与历史成本重算边界。
+
+- 记录[历史任务成本修复](decisions/maintenance.md#渠道月度用量)的回填范围、倍率依据与差额结算处理。
+
 - 核对 [MAGI-2 成片秒价](decisions/maintenance.md#magi-2-双渠道任务插件)及默认广场任务插件的价格来源。
 
 - 记录[渠道采购成本及供应商月账](decisions/maintenance.md#渠道月度用量)的独立定价、异步终态、历史回填、利润维度和验证范围。

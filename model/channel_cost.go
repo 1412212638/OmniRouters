@@ -3,9 +3,12 @@ package model
 import (
 	"errors"
 	"math"
+	"reflect"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/pkg/billexport"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
@@ -22,11 +25,27 @@ type PurchaseRule struct {
 	Write  *float64 `json:"write,omitempty"`
 }
 
-type ChannelCostConfig struct {
+type PurchaseTerms struct {
 	Enabled  bool           `json:"enabled"`
 	Rate     float64        `json:"rate"`
 	Discount *float64       `json:"discount"`
 	Rules    []PurchaseRule `json:"rules"`
+}
+
+type PurchaseVersion struct {
+	PurchaseTerms
+	EffectiveAt int64 `json:"effective_at"`
+	// Stable ordinal in the append-only history, including superseded prices.
+	ordinal int64
+}
+
+// The original terms cover usage before the first dated change. Changes are
+// appended in save order so a correction can supersede an earlier entry.
+type ChannelCostConfig struct {
+	PurchaseTerms
+	History     []PurchaseVersion `json:"history,omitempty"`
+	Revision    int64             `json:"revision,omitempty"`
+	EffectiveAt int64             `json:"effective_at,omitempty"`
 }
 
 func validPurchasePrice(value *float64) bool {
@@ -38,38 +57,131 @@ func (c *Channel) PurchaseConfig() (ChannelCostConfig, error) {
 	if c.CostConfig == nil || *c.CostConfig == "" {
 		return config, nil
 	}
-	if len(*c.CostConfig) > 65535 || common.UnmarshalJsonStr(*c.CostConfig, &config) != nil || config.Rules == nil {
+	if len(*c.CostConfig) > 65535 || common.UnmarshalJsonStr(*c.CostConfig, &config) != nil {
 		return config, errors.New("invalid channel cost configuration")
 	}
-	if config.Rate <= 0 || config.Rate > 10000 || !validPurchasePrice(config.Discount) {
-		return config, errors.New("invalid procurement rate or discount")
+	for _, version := range config.History {
+		if !validEffectiveTime(version.EffectiveAt) {
+			return config, errors.New("invalid purchase history date")
+		}
+		if err := version.validate(); err != nil {
+			return config, err
+		}
+	}
+	if config.EffectiveAt != 0 && !validEffectiveTime(config.EffectiveAt) {
+		return config, errors.New("invalid purchase effective date")
+	}
+	return config, config.validate()
+}
+
+func validEffectiveTime(at int64) bool {
+	return at >= 946656000 && at < 253402272000
+}
+
+func (config PurchaseTerms) validate() error {
+	if config.Rules == nil || config.Rate <= 0 || config.Rate > 10000 || !validPurchasePrice(config.Discount) {
+		return errors.New("invalid procurement rate, discount or rules")
 	}
 	seen := map[string]bool{}
 	for _, rule := range config.Rules {
 		if strings.TrimSpace(rule.Model) != rule.Model || rule.Model == "" || seen[rule.Model] || !validPurchasePrice(rule.Price) {
-			return config, errors.New("invalid or duplicate model cost rule")
+			return errors.New("invalid or duplicate model cost rule")
 		}
 		seen[rule.Model] = true
 		switch rule.Unit {
 		case "ratio", "request", "credits", "second":
 		case "tokens":
 			if !validPurchasePrice(rule.Output) || !validPurchasePrice(rule.Read) || !validPurchasePrice(rule.Write) {
-				return config, errors.New("missing or invalid token purchase price")
+				return errors.New("missing or invalid token purchase price")
 			}
 		default:
-			return config, errors.New("unsupported purchase unit")
+			return errors.New("unsupported purchase unit")
 		}
 	}
-	return config, nil
+	return nil
+}
+
+func (config ChannelCostConfig) versionAt(at int64) PurchaseVersion {
+	result := PurchaseVersion{PurchaseTerms: config.PurchaseTerms, ordinal: 1}
+	for i, version := range config.History {
+		if version.EffectiveAt <= at && version.EffectiveAt >= result.EffectiveAt {
+			result = version
+			result.ordinal = int64(i) + 2
+		}
+	}
+	return result
+}
+
+// Apply only the submitted terms. History is always taken from storage.
+func (c *Channel) preparePurchaseUpdate(original *Channel, now int64) error {
+	if c.CostConfig == nil {
+		return nil
+	}
+	current, err := original.PurchaseConfig()
+	if err != nil {
+		return err
+	}
+	next, err := c.PurchaseConfig()
+	if err != nil {
+		return err
+	}
+	if next.Revision != current.Revision {
+		return errors.New("purchase prices changed, reload the channel")
+	}
+	if len(next.History) != 0 {
+		if reflect.DeepEqual(current, next) {
+			c.CostConfig = nil
+			return nil
+		}
+		return errors.New("submit only the purchase terms and effective date")
+	}
+	at := next.EffectiveAt
+	if at == 0 {
+		at = now
+	} else if at < now && at != current.versionAt(at).EffectiveAt {
+		local := time.Unix(at, 0).In(billexport.Timezone)
+		if local.Hour() != 0 || local.Minute() != 0 || local.Second() != 0 {
+			return errors.New("backdated purchase prices must start at midnight UTC+8")
+		}
+	}
+	if current.Discount == nil {
+		one := 1.0
+		current.PurchaseTerms = PurchaseTerms{Rate: 1, Discount: &one, Rules: []PurchaseRule{}}
+	}
+	if reflect.DeepEqual(current.versionAt(at).PurchaseTerms, next.PurchaseTerms) && next.EffectiveAt == 0 {
+		c.CostConfig = nil
+		return nil
+	}
+	if !current.Enabled && len(current.History) == 0 && next.EffectiveAt == 0 {
+		// First-time setup also prices retained usage without a snapshot.
+		current.PurchaseTerms = next.PurchaseTerms
+	} else {
+		current.History = append(current.History, PurchaseVersion{PurchaseTerms: next.PurchaseTerms, EffectiveAt: at})
+	}
+	current.Revision++
+	raw, err := common.Marshal(current)
+	if err != nil || len(raw) > 65535 {
+		return errors.New("purchase history exceeds channel storage limit")
+	}
+	value := string(raw)
+	c.CostConfig = &value
+	return nil
 }
 
 type PurchaseSnapshot struct {
-	Rule    PurchaseRule `json:"rule"`
-	Rate    float64      `json:"rate"`
-	PerUnit float64      `json:"per_unit"`
+	SelectedAt  int64        `json:"selected_at,omitempty"`
+	EffectiveAt int64        `json:"effective_at,omitempty"`
+	Version     int64        `json:"version,omitempty"`
+	Rule        PurchaseRule `json:"rule"`
+	Rate        float64      `json:"rate"`
+	PerUnit     float64      `json:"per_unit"`
 }
 
 func (config ChannelCostConfig) resolve(name string) *PurchaseSnapshot {
+	return config.versionAt(common.GetTimestamp()).snapshot(name)
+}
+
+func (config PurchaseVersion) snapshot(name string) *PurchaseSnapshot {
 	if !config.Enabled {
 		return nil
 	}
@@ -80,19 +192,35 @@ func (config ChannelCostConfig) resolve(name string) *PurchaseSnapshot {
 			break
 		}
 	}
-	return &PurchaseSnapshot{Rule: rule, Rate: config.Rate, PerUnit: common.QuotaPerUnit}
+	return &PurchaseSnapshot{Rule: rule, Rate: config.Rate, PerUnit: common.QuotaPerUnit, EffectiveAt: config.EffectiveAt, Version: config.ordinal}
 }
 
 const purchaseKey = "channel_purchase_snapshot"
+const unpricedPeriodKey = "channel_unpriced_period"
 
 func (c *Channel) BindPurchase(ctx *gin.Context, name string) {
 	cfg, err := c.PurchaseConfig()
 	var snapshot *PurchaseSnapshot
+	var unpricedAt int64
 	if err == nil {
-		snapshot = cfg.resolve(name)
+		now := common.GetTimestamp()
+		version := cfg.versionAt(now)
+		snapshot = version.snapshot(name)
+		if snapshot != nil {
+			snapshot.SelectedAt = now
+		} else if len(cfg.History) > 0 {
+			unpricedAt = purchasePeriodStart(now, version.EffectiveAt)
+		}
 	}
 	// Always replace the previous attempt, including when this channel is unpriced.
 	ctx.Set(purchaseKey, snapshot)
+	ctx.Set(unpricedPeriodKey, unpricedAt)
+}
+
+func purchasePeriodStart(at, effective int64) int64 {
+	local := time.Unix(at, 0).In(billexport.Timezone)
+	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, billexport.Timezone)
+	return max(midnight.Unix(), effective)
 }
 
 func SelectedPurchase(ctx *gin.Context) *PurchaseSnapshot {
@@ -149,37 +277,43 @@ func (p PurchaseFacts) amount(usage ChannelUsageTotals, facts map[string]any) (d
 		}
 		return total.Shift(-6), true
 	case "credits", "second":
-		if pending, _ := facts["reconciliation_pending"].(bool); pending {
+		quantity, ok := purchaseQuantity(s.Rule.Unit, facts)
+		return price.Mul(quantity), ok
+	}
+	return decimal.Zero, false
+}
+
+func purchaseQuantity(unit string, facts map[string]any) (decimal.Decimal, bool) {
+	if pending, _ := facts["reconciliation_pending"].(bool); pending {
+		return decimal.Zero, false
+	}
+	keys := []string{"credits"}
+	if actual, ok := facts["credits_actual"].(bool); unit == "credits" && ok && !actual {
+		return decimal.Zero, false
+	}
+	if unit == "second" {
+		keys = []string{"billable_seconds", "duration", "seconds", "audio_seconds", "video_duration"}
+	}
+	for _, key := range keys {
+		raw, ok := facts[key]
+		if !ok {
+			continue
+		}
+		var n float64
+		switch v := raw.(type) {
+		case int:
+			n = float64(v)
+		case int64:
+			n = float64(v)
+		case float64:
+			n = v
+		default:
 			return decimal.Zero, false
 		}
-		keys := []string{"credits"}
-		if actual, ok := facts["credits_actual"].(bool); s.Rule.Unit == "credits" && ok && !actual {
+		if n < 0 || n > common.MaxQuota || math.IsNaN(n) || (unit == "second" && n > relaycommon.MaxTaskDurationSeconds) {
 			return decimal.Zero, false
 		}
-		if s.Rule.Unit == "second" {
-			keys = []string{"billable_seconds", "duration", "seconds", "audio_seconds", "video_duration"}
-		}
-		for _, key := range keys {
-			raw, ok := facts[key]
-			if !ok {
-				continue
-			}
-			var n float64
-			switch v := raw.(type) {
-			case int:
-				n = float64(v)
-			case int64:
-				n = float64(v)
-			case float64:
-				n = v
-			default:
-				return decimal.Zero, false
-			}
-			if n < 0 || n > common.MaxQuota || math.IsNaN(n) || (s.Rule.Unit == "second" && n > relaycommon.MaxTaskDurationSeconds) {
-				return decimal.Zero, false
-			}
-			return price.Mul(decimal.NewFromFloat(n)), true
-		}
+		return decimal.NewFromFloat(n), true
 	}
 	return decimal.Zero, false
 }

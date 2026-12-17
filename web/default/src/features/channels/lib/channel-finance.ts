@@ -9,6 +9,8 @@ export type Statement = {
 }
 export type Summary = {
   label: string
+  partial: boolean
+  covered_sales: string
   sales: string
   cost: string | null
   profit: string | null
@@ -40,6 +42,37 @@ export async function financeReport(
     message: string
     data: Report
   }>(`/api/channel/${id}/finance`, { params: { month, dimension } })
+  if (!data.success) throw new Error(data.message)
+  return data.data
+}
+
+type FinanceIssue = {
+  id: string
+  channel_id: number
+  model: string
+  day: string
+  customer: string
+  group: string
+  task_id?: string
+  request_id?: string
+  reason: string
+  count: number
+}
+
+export async function financeIssues(
+  id: number,
+  month: string,
+  dimension: string,
+  label: string | undefined,
+  offset: number
+) {
+  const { data } = await api.get<{
+    success: boolean
+    message: string
+    data: { rows: FinanceIssue[]; more: boolean }
+  }>(`/api/channel/${id}/finance`, {
+    params: { month, dimension, label, issues: 1, offset },
+  })
   if (!data.success) throw new Error(data.message)
   return data.data
 }

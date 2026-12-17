@@ -22,6 +22,7 @@ import {
   financeReport,
   type Summary,
 } from '../../lib/channel-finance'
+import { ChannelFinanceIssues } from './channel-finance-issues'
 import { StatementEditor } from './channel-statement'
 
 function valueText(value: string | null, unit: string) {
@@ -41,6 +42,10 @@ export function ChannelFinance(props: { id: number }) {
   const [month, setMonth] = useState(currentMonth)
   const [dimension, setDimension] = useState(props.id ? 'model' : 'channel')
   const [limit, setLimit] = useState(50)
+  const [issues, setIssues] = useState<{
+    month: string
+    label?: string
+  } | null>(null)
   const query = useQuery({
     queryKey: ['channel-finance', props.id, month, dimension],
     queryFn: () => financeReport(props.id, month, dimension),
@@ -98,6 +103,8 @@ export function ChannelFinance(props: { id: number }) {
         t('Currency'),
         dimensions[dimension],
         ...headers,
+        t('Sales included in profit'),
+        t('Partial estimate'),
         t('Missing costs'),
         t('Pending tasks'),
         t('Historical estimates'),
@@ -112,6 +119,8 @@ export function ChannelFinance(props: { id: number }) {
         unit,
         row.label,
         ...estimates(row),
+        row.covered_sales,
+        row.partial ? t('Yes') : t('No'),
         row.missing,
         row.pending,
         row.historical,
@@ -130,6 +139,28 @@ export function ChannelFinance(props: { id: number }) {
       {valueText(value, percent ? '%' : unit)}
     </span>
   )
+  function issueButton(row: Summary, isTotal = false) {
+    if (!row.missing && !row.pending) return null
+    return (
+      <button
+        type='button'
+        className='cursor-pointer text-left text-xs font-medium text-amber-800 underline underline-offset-2 dark:text-amber-300'
+        onClick={() =>
+          setIssues({
+            month: dimension === 'month' ? row.label : month,
+            label: isTotal || dimension === 'month' ? undefined : row.label,
+          })
+        }
+      >
+        {[
+          row.missing > 0 && `${t('Missing costs')} ${row.missing}`,
+          row.pending > 0 && `${t('Pending tasks')} ${row.pending}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </button>
+    )
+  }
   return (
     <div className='flex min-h-0 flex-col gap-4 overflow-y-auto'>
       <div className='flex flex-wrap items-center gap-2'>
@@ -203,15 +234,43 @@ export function ChannelFinance(props: { id: number }) {
           {(total.missing > 0 ||
             total.pending !== 0 ||
             total.historical > 0) && (
-            <p role='status' className='text-muted-foreground text-xs'>
-              {t('Missing costs')} {total.missing} · {t('Pending tasks')}{' '}
-              {Math.abs(total.pending)} · {t('Historical estimates')}{' '}
-              {total.historical} ·{' '}
-              {(total.missing > 0 || total.pending !== 0) &&
-                t('Incomplete costs hide estimated profit.')}
-              {total.historical > 0 &&
-                t('Estimated from retained usage at current purchase prices.')}
-            </p>
+            <div
+              role='status'
+              className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs'
+            >
+              {total.partial && (
+                <strong className='text-foreground'>
+                  {total.cost === null
+                    ? t('Unpriced costs')
+                    : t('Partial estimate')}
+                </strong>
+              )}
+              {issueButton(total, true)}
+              {total.partial && (
+                <span>
+                  {t('Sales included in profit')} {money(total.covered_sales)}
+                </span>
+              )}
+              {total.historical > 0 && (
+                <span>
+                  {t('Historical estimates')} {total.historical}
+                </span>
+              )}
+              {total.partial && (
+                <p className='w-full'>
+                  {t(
+                    'Profit and margin use only sales with matched purchase costs.'
+                  )}
+                </p>
+              )}
+              {total.historical > 0 && (
+                <p>
+                  {t(
+                    'Estimates use retained usage and the purchase price in effect at submission.'
+                  )}
+                </p>
+              )}
+            </div>
           )}
           <div className='rounded-lg border'>
             <Table>
@@ -259,10 +318,26 @@ export function ChannelFinance(props: { id: number }) {
                           {t('Historical estimates')}
                         </span>
                       )}
+                      {row.partial && (
+                        <div className='mt-1 flex flex-wrap items-center gap-x-2 text-xs'>
+                          <span>
+                            {row.cost === null
+                              ? t('Unpriced costs')
+                              : t('Partial estimate')}
+                          </span>
+                          {issueButton(row)}
+                        </div>
+                      )}
                     </TableCell>
                     {estimates(row).map((value, i) => (
                       <TableCell className='text-right' key={headers[i]}>
                         {money(value, i === 3)}
+                        {row.partial && i === 0 && (
+                          <div className='text-muted-foreground text-xs'>
+                            {t('Sales included in profit')}{' '}
+                            {money(row.covered_sales)}
+                          </div>
+                        )}
                       </TableCell>
                     ))}
                     {(dimension === 'channel' || dimension === 'month') && (
@@ -298,6 +373,14 @@ export function ChannelFinance(props: { id: number }) {
               </Button>
             )}
           </div>
+          {issues && (
+            <ChannelFinanceIssues
+              id={props.id}
+              dimension={dimension}
+              {...issues}
+              close={() => setIssues(null)}
+            />
+          )}
           {props.id > 0 && (
             <StatementEditor
               key={`${props.id}-${month}-${total.statement?.revision}`}
