@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Keep task details available alongside generated media
+
+- Local request to open successful task details in the default usage logs. Split Result and Details in the desktop task table and mobile cards. Result preserves media preview and full error dialogs. Details opens on every status and retains admin-only polling diagnostics. Legacy successful media URLs in fail_reason stay out of the error section.
+- Verified frontend typecheck, targeted lint and formatting, five media tests and sixteen temporary Vitest component cases using mock task records and artifact responses. Live deployment and real playback were outside this check. Local changes pending commit and push.
+
 ## 2026-12-17 - Extend MAGI-2 official Sand AI requests
 
 - Local request for official native and Ark options alongside DMC. The plugin supports Ark text and reference tasks, adaptive ratios, automatic duration, prompt enhancement, watermark, safety identifiers, Ark inline image/audio and output metadata. Channel constraints filter official-only submissions before dispatch. Existing DMC routes, fixed seconds pricing, refunds and download handling are retained.

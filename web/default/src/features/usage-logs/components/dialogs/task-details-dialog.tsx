@@ -8,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatTimestampToDate } from '@/lib/format'
 
+import { TASK_STATUS } from '../../constants'
 import type { TaskLog } from '../../types'
 
 function stringify(value: unknown): string {
@@ -126,7 +127,7 @@ export function TaskDetailsDialog({
               </pre>
             </div>
           </div>
-          {log.fail_reason && (
+          {log.status !== TASK_STATUS.SUCCESS && log.fail_reason && (
             <div className='space-y-1'>
               <Label className='text-red-600'>{t('Failure Details')}</Label>
               <p className='text-sm break-all whitespace-pre-wrap text-red-600'>

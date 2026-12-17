@@ -299,56 +299,24 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
     createProgressColumn<TaskLog>({ headerLabel: t('Progress') }),
     {
       accessorKey: 'fail_reason',
-      header: t('Details'),
-      cell: function DetailsCell({ row }) {
+      header: t('Result'),
+      cell: function ResultCell({ row }) {
         const log = row.original
-        const failReason = row.getValue('fail_reason') as string
-        const status = log.status
         const [dialogOpen, setDialogOpen] = useState(false)
-        const previewMedia = useMemo(
-          () => getTaskPreviewMedia(log, TASK_STATUS.SUCCESS, isVideoTask(log)),
-          [log]
-        )
+        const previewMedia = useMemo(() => {
+          if (log.status !== TASK_STATUS.SUCCESS) return []
+          return getTaskPreviewMedia(log, TASK_STATUS.SUCCESS, isVideoTask(log))
+        }, [log])
 
-        const isSuccess = status === TASK_STATUS.SUCCESS
-        const hasPreview = isSuccess && previewMedia.length > 0
-        const poll404 = isAdmin && log.poll_404
-
-        if (hasPreview && !poll404) {
+        if (previewMedia.length > 0) {
           return (
             <DashboardTaskMediaPreviewCell log={log} media={previewMedia} />
           )
         }
 
-        if (!failReason || poll404) {
-          return (
-            <div className='flex flex-col items-start gap-1'>
-              {hasPreview && (
-                <DashboardTaskMediaPreviewCell log={log} media={previewMedia} />
-              )}
-              <button
-                type='button'
-                className={cn(
-                  'max-w-[200px] truncate text-left text-xs hover:underline',
-                  failReason
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-foreground'
-                )}
-                onClick={() => setDialogOpen(true)}
-              >
-                {failReason ||
-                  (poll404
-                    ? `${t('Polling')} · HTTP 404 × ${poll404.count}`
-                    : t('View details'))}
-              </button>
-              <TaskDetailsDialog
-                log={log}
-                isAdmin={isAdmin}
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-              />
-            </div>
-          )
+        const failReason = log.fail_reason
+        if (!failReason || log.status === TASK_STATUS.SUCCESS) {
+          return <span className='text-muted-foreground/60 text-xs'>-</span>
         }
 
         return (
@@ -373,6 +341,39 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
       },
       size: 200,
       maxSize: 220,
+    },
+    {
+      id: 'details',
+      header: t('Details'),
+      cell: function DetailsCell({ row }) {
+        const log = row.original
+        const [dialogOpen, setDialogOpen] = useState(false)
+        return (
+          <>
+            <button
+              type='button'
+              className='text-foreground flex flex-col items-start gap-1 text-left text-xs hover:underline'
+              onClick={() => setDialogOpen(true)}
+            >
+              {t('View details')}
+              {isAdmin && log.poll_404 && (
+                <span className='text-muted-foreground'>
+                  {t('Polling')} · HTTP 404 × {log.poll_404.count}
+                </span>
+              )}
+            </button>
+            {dialogOpen && (
+              <TaskDetailsDialog
+                log={log}
+                isAdmin={isAdmin}
+                open={dialogOpen}
+                onOpenChange={setDialogOpen}
+              />
+            )}
+          </>
+        )
+      },
+      size: 100,
     }
   )
 

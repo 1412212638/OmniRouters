@@ -252,11 +252,18 @@ function TaskLogsCard<TData>({
           cell={cells.get('properties')}
           primaryOnly
         />
-        <SummaryField
-          label={t('Result')}
-          cell={cells.get('fail_reason')}
-          className='col-span-2 bg-transparent px-0 py-0'
-        />
+        <div className='col-span-2 grid grid-cols-2 gap-1.5'>
+          <SummaryField
+            label={t('Result')}
+            cell={cells.get('fail_reason')}
+            className='bg-transparent px-0 py-0'
+          />
+          <SummaryField
+            label={t('Details')}
+            cell={cells.get('details')}
+            className='bg-transparent px-0 py-0'
+          />
+        </div>
       </div>
     </div>
   )

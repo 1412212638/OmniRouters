@@ -1,5 +1,9 @@
 # 维护决策与约束
 
+## 任务日志结果和详情
+
+2026-12-17 本地核对。默认前端任务日志的[桌面表格](../../web/default/src/features/usage-logs/components/columns/task-logs-columns.tsx)与[手机卡片](../../web/default/src/features/usage-logs/components/usage-logs-mobile-card.tsx)独立展示结果和详情。所有状态允许查看详情，轮询 404 记录仅管理员可见。[历史视频数据](../../web/default/src/features/usage-logs/lib/task-media.ts)可能用 fail_reason 保存成功视频链接，详情只对未成功任务显示错误信息。模拟数据验证通过，线上显示待核实。
+
 ## MAGI-2 双渠道任务插件
 
 2026-12-17 本地核验。1.1.0 扩展官方原生和 Ark 创建、查询。扩展参数和 Ark 文生、多参等模式通过渠道筛选限定到非 /miga 的 MAGI 任务插件渠道，通用请求按已有分组和优先级选路，分组由管理员决定。按秒定价时自动时长 -1 预扣 30 秒，用任务状态区分自动与固定时长。成功时只接受 4–30 整数秒，异常用量保留预扣。素材入口支持 HTTPS 和 Ark 图片、音频数据 URI，未实现跨账户素材 ID 映射。下列官方文档和源码已复核，真实付费调用及线上部署待验证。
