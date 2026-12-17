@@ -3,12 +3,12 @@
 ## 2026-12-15 - Deliver channel finance, catalog and documentation updates
 
 - Combined the channel purchase costs and supplier reconciliation work, Vidu catalog description fix, Seed3D guide and Agent experience design detailed below. Updated the count limit regression test in `relay/channel/task/jsplugin/usage_validation_test.go` to check `kitdto.MaxImageN + 1` against the existing host limit. Preserved runtime validation and customer pricing.
-- Rechecked the model, channel router and plugin limit tests, both channel finance UI cases and all eight API guides. The controller suite and live deployment limitations in the individual entries still apply. Delivery pending on main.
+- Rechecked the model, channel router and plugin limit tests, both channel finance UI cases and all eight API guides. The controller suite and live deployment limitations in the individual entries still apply. Source commit `20ff78fd8` included in the direct push to `origin/main`.
 
 ## 2026-12-17 - Expand the Seed3D customer API guide
 
 - Compared the supplied preview specification with the Doubao plugin and gateway query handler. Updated `docs/seed3d-model-parameters.md` with mode-specific requirements, views, file limits, face ranges, texture options, response examples, polling, ZIP retrieval and separate token totals. Kept the two public model names and selectable nodes. The user scoped the guide to creation and single-task polling and excluded five general task controls. Documentation only, existing runtime behavior preserved.
-- Verified eight guides with `bun tests/api-docs.mjs`, including three Seed3D requests, seven responses and three Bash examples. Checked Markdown tables and matched each successful response to its request, including the effective options, token breakdown and totals. Focused Seed3D router and plugin tests passed with local fixtures. Live media validation and publication remain unverified. Local edits on main, commit and push pending.
+- Verified eight guides with `bun tests/api-docs.mjs`, including three Seed3D requests, seven responses and three Bash examples. Checked Markdown tables and matched each successful response to its request, including the effective options, token breakdown and totals. Focused Seed3D router and plugin tests passed with local fixtures. Live media validation and publication remain unverified. Included in the main push with `20ff78fd8`.
 
 ## 2026-12-17 - Add Seed3D 3.0 to the Doubao task plugin
 
@@ -90,12 +90,12 @@
 
 - Local request for both phases of channel profitability. Added channel cost settings, selected-channel and private task snapshots, daily finance aggregates, a monthly statement with optimistic concurrency, historical backfill and administrator routes. See `model/channel_cost.go`, `model/channel_finance.go`, `model/channel_statement.go`, the channel usage archiver, relay, polling and accounting hooks. Both migration paths create the finance and statement tables. Customer pricing and wallet settlement remain independent of procurement.
 - Added cost rules to the default channel editor, monthly comparison, customer, group, channel, day and model breakdowns, statement entry and CSV export. Preserved the existing monthly token report, reset semantics, permission checks and catalog changes. Historical estimates require retained usage and use current procurement rules. Missing data suppresses corresponding estimates.
-- Verified SQLite upgrade and duplicate archival, discounts, credit and token units, task completion ordering, statement conflicts, routing permissions, selected Go model and service tests, controller and router builds, frontend component and form tests, typecheck, lint, formatting, production build and diff checks. The full controller test package has pre-existing undefined test symbols such as `common.SupportsResponsesCompact`. No live billing, production migration, MySQL or PostgreSQL run. Local on main, commit and push pending.
+- Verified SQLite upgrade and duplicate archival, discounts, credit and token units, task completion ordering, statement conflicts, routing permissions, selected Go model and service tests, controller and router builds, frontend component and form tests, typecheck, lint, formatting, production build and diff checks. The full controller test package has pre-existing undefined test symbols such as `common.SupportsResponsesCompact`. No live billing, production migration, MySQL or PostgreSQL run. Included in the main push with `20ff78fd8`.
 
 ## 2026-12-15 - Preserve administrator-written video model descriptions
 
 - The public pricing feed omitted the configured description of `viduq4-preview`. Removed descriptions from the provider keyword filter in `controller/pricing.go`. Kept the plugin identity, icon and tag filters, configured suppliers and billing expressions. The existing catalog card and details page consume the returned description.
-- Reproduced the empty field with the reported text before the fix. Both public solution pricing tests in `controller/solution_pricing_test.go` and the controller build passed. Checked the live feed before the change. Post-deployment display verification is pending. Local changes on main, commit and push pending.
+- Reproduced the empty field with the reported text before the fix. Both public solution pricing tests in `controller/solution_pricing_test.go` and the controller build passed. Checked the live feed before the change. Post-deployment display verification is pending. Included in the main push with `20ff78fd8`.
 
 ## 2026-12-15 - Show customers the final relay outcome after retries
 
