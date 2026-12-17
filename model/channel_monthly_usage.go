@@ -81,6 +81,14 @@ func addChannelUsage(db *gorm.DB, key usageBucket, v ChannelUsageTotals) error {
 }
 
 type usageMetadata struct {
+	TaskID        string         `json:"task_id"`
+	GroupRatio    float64        `json:"group_ratio"`
+	OriginalQuota *float64       `json:"original_quota"`
+	IsTask        bool           `json:"is_task"`
+	Facts         map[string]any `json:"usage_facts"`
+	Admin         struct {
+		Purchase *PurchaseFacts `json:"purchase"`
+	} `json:"admin_info"`
 	InputTotal       int64  `json:"input_tokens_total"`
 	Read             *int64 `json:"cache_tokens"`
 	Write            *int64 `json:"cache_write_tokens"`
@@ -95,7 +103,7 @@ type usageMetadata struct {
 	SubscriptionID   int    `json:"subscription_id"`
 }
 
-func usageFromLog(l *Log) (ChannelUsageTotals, bool) {
+func usageFromLog(l *Log, batch *financeBatch) (ChannelUsageTotals, bool) {
 	var v ChannelUsageTotals
 	if l.ChannelId <= 0 || (l.Type != LogTypeConsume && l.Type != LogTypeRefund) || (l.TokenId == 0 && l.TokenName == "模型测试" && l.Content == "模型测试") {
 		return v, false
@@ -111,6 +119,9 @@ func usageFromLog(l *Log) (ChannelUsageTotals, bool) {
 	}
 	if l.Type == LogTypeRefund {
 		v.NetQuota = -v.NetQuota
+		if batch != nil {
+			batch.collect(l, v, m)
+		}
 		return v, true
 	}
 	if m.Read != nil {
@@ -138,13 +149,22 @@ func usageFromLog(l *Log) (ChannelUsageTotals, bool) {
 	if v.InputTokens > 0 || v.OutputTokens > 0 || v.CacheRead > 0 || v.CacheWrite > 0 {
 		v.TokenEvents = 1
 	}
+	if batch != nil {
+		batch.collect(l, v, m)
+	}
 	return v, true
 }
 
 // Requests without a consumption log cannot be picked up by the archive.
 func recordUnloggedChannelUsage(l *Log) {
-	if v, ok := usageFromLog(l); ok {
-		if err := addChannelUsage(DB, usageKey(l.ChannelId, l.CreatedAt, l.ModelName), v); err != nil {
+	var batch financeBatch
+	if v, ok := usageFromLog(l, &batch); ok {
+		if err := DB.Transaction(func(tx *gorm.DB) error {
+			if err := addChannelUsage(tx, usageKey(l.ChannelId, l.CreatedAt, l.ModelName), v); err != nil {
+				return err
+			}
+			return batch.save(tx)
+		}); err != nil {
 			common.SysError(fmt.Sprintf("record unlogged monthly usage for channel %d: %v", l.ChannelId, err))
 		}
 	}
@@ -187,8 +207,9 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 		return nil
 	}
 	totals := map[usageBucket]ChannelUsageTotals{}
+	var batch financeBatch
 	seenConsume := map[usageBucket]bool{}
-	q := LOG_DB.WithContext(ctx).Model(&Log{}).Select("channel_id, created_at, model_name, type, quota, prompt_tokens, completion_tokens, token_id, token_name, content, other").
+	q := LOG_DB.WithContext(ctx).Model(&Log{}).Select([]string{"channel_id", "created_at", "model_name", "type", "quota", "prompt_tokens", "completion_tokens", "token_id", "token_name", "content", "other", "user_id", "organization_id", "group"}).
 		Where("channel_id > 0 AND created_at >= ? AND created_at < ? AND type IN ?", cp.NextAt, end, []int{LogTypeConsume, LogTypeRefund})
 	rows, err := q.Rows()
 	if err != nil {
@@ -204,7 +225,7 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 		if l.Type == LogTypeConsume {
 			seenConsume[key] = true
 		}
-		if v, ok := usageFromLog(&l); ok {
+		if v, ok := usageFromLog(&l, &batch); ok && cp.ID == 1 {
 			value := totals[key]
 			value.add(v)
 			totals[key] = value
@@ -216,7 +237,7 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 	if err := rows.Close(); err != nil {
 		return err
 	}
-	if cp.NextAt%3600 == 0 && end-cp.NextAt == 3600 && end <= cp.StartedAt {
+	if cp.ID == 1 && cp.NextAt%3600 == 0 && end-cp.NextAt == 3600 && end <= cp.StartedAt {
 		var cache []struct {
 			ChannelID             int
 			ModelName             string
@@ -237,9 +258,12 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 		}
 	}
 	return DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		claim := tx.Model(&ChannelUsageCheckpoint{}).Where("id = 1 AND next_at = ?", cp.NextAt).Update("next_at", end)
+		claim := tx.Model(&ChannelUsageCheckpoint{}).Where("id = ? AND next_at = ?", cp.ID, cp.NextAt).Update("next_at", end)
 		if claim.Error != nil || claim.RowsAffected == 0 {
 			return claim.Error
+		}
+		if err := batch.save(tx); err != nil {
+			return err
 		}
 		for key, v := range totals {
 			if err := addChannelUsage(tx, key, v); err != nil {
@@ -251,6 +275,9 @@ func archiveChannelUsageInterval(ctx context.Context, cp ChannelUsageCheckpoint,
 }
 
 func archiveChannelUsageUntil(ctx context.Context, end int64) error {
+	if err := backfillChannelFinance(ctx); err != nil {
+		return err
+	}
 	for {
 		cp, err := channelUsageCheckpoint(ctx, time.Now().Unix())
 		if err != nil || cp.NextAt >= end {

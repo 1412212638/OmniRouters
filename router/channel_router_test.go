@@ -20,6 +20,8 @@ func TestChannelStatusRoutesUseOperatePermission(t *testing.T) {
 
 func TestChannelUsedQuotaResetRouteUsesOperatePermission(t *testing.T) {
 	assertChannelRoutePermission(t, http.MethodGet, "/:id/monthly_usage", authz.ChannelRead, controller.GetChannelMonthlyUsage)
+	assertChannelRoutePermission(t, http.MethodGet, "/:id/finance", authz.ChannelRead, controller.GetChannelFinance)
+	assertChannelRoutePermission(t, http.MethodPut, "/:id/statement", authz.ChannelWrite, controller.SaveChannelStatement)
 	assertChannelRoutePermission(t, http.MethodPost, "/:id/used_quota/reset", authz.ChannelOperate, controller.ResetChannelUsedQuota)
 }
 

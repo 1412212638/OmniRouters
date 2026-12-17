@@ -105,7 +105,8 @@ func hideSolutionProvider(item *model.Pricing) {
 	if item.BillingUsageSchema["credits"].PricingDisplay != "per_video_second" {
 		return
 	}
-	for _, field := range []*string{&item.Icon, &item.Description, &item.Tags} {
+	// Descriptions are public copy written by the catalog administrator.
+	for _, field := range []*string{&item.Icon, &item.Tags} {
 		if strings.Contains(strings.ToLower(*field), "vidu") || strings.Contains(*field, "生数") {
 			*field = ""
 		}

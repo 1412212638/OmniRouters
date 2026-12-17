@@ -47,6 +47,7 @@ import {
   handleUpdateAllBalances,
 } from '../lib'
 import { useChannels } from './channels-provider'
+import { ChannelMonthlyUsageDialog } from './dialogs/channel-monthly-usage-dialog'
 
 export function ChannelsPrimaryButtons() {
   const { t } = useTranslation()
@@ -63,6 +64,7 @@ export function ChannelsPrimaryButtons() {
   } = useChannels()
   const queryClient = useQueryClient()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [financeOpen, setFinanceOpen] = useState(false)
   const [showConsistencyDialog, setShowConsistencyDialog] = useState(false)
   const [isRepairingConsistency, setIsRepairingConsistency] = useState(false)
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -89,6 +91,16 @@ export function ChannelsPrimaryButtons() {
   return (
     <>
       <div className='flex items-center gap-2'>
+        <Button
+          variant='outline'
+          size='sm'
+          onClick={() => setFinanceOpen(true)}
+        >
+          {t('All channel profits')}
+        </Button>
+        {financeOpen && (
+          <ChannelMonthlyUsageDialog onOpenChange={setFinanceOpen} />
+        )}
         {/* Desktop: Toggle switches visible */}
         <div className='hidden items-center gap-2 rounded-md border px-3 py-1.5 sm:flex'>
           <ListChecks className='text-muted-foreground h-4 w-4' />

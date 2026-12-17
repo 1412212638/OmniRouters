@@ -484,6 +484,9 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 		return fmt.Errorf("channel cannot be empty")
 	}
 	const maxTaskExtendPluginKeys = 32
+	if _, err := channel.PurchaseConfig(); err != nil {
+		return err
+	}
 	// 校验 channel settings
 	if err := channel.ValidateSettings(); err != nil {
 		return fmt.Errorf("渠道额外设置[channel setting] 格式错误：%s", err.Error())
@@ -1192,10 +1195,14 @@ func UpdateChannel(c *gin.Context) {
 	changes := map[string]model.AuditChange{}
 	for _, field := range changedFields {
 		switch field {
-		case "models": changes[field] = model.AuditChange{Before: originChannel.Models, After: channel.Models}
-		case "group": changes[field] = model.AuditChange{Before: originChannel.Group, After: channel.Group}
-		case "type": changes[field] = model.AuditChange{Before: originChannel.Type, After: channel.Type}
-		default: changes[field] = model.AuditChange{Before: "[REDACTED]", After: "[REDACTED]"}
+		case "models":
+			changes[field] = model.AuditChange{Before: originChannel.Models, After: channel.Models}
+		case "group":
+			changes[field] = model.AuditChange{Before: originChannel.Group, After: channel.Group}
+		case "type":
+			changes[field] = model.AuditChange{Before: originChannel.Type, After: channel.Type}
+		default:
+			changes[field] = model.AuditChange{Before: "[REDACTED]", After: "[REDACTED]"}
 		}
 	}
 	c.Set("audit_changes", changes)
@@ -1234,6 +1241,43 @@ func UpdateChannelStatus(c *gin.Context) {
 		"message": "",
 		"data":    changed,
 	})
+}
+
+func financePeriod(c *gin.Context) (int, time.Time, bool) {
+	id, err := strconv.Atoi(c.Param("id"))
+	now := time.Now().In(billexport.Timezone)
+	month, parseErr := time.ParseInLocation("2006-01", c.Query("month"), billexport.Timezone)
+	return id, month, err == nil && id >= 0 && parseErr == nil && month.Year() >= 2000 && !month.After(now)
+}
+
+func GetChannelFinance(c *gin.Context) {
+	id, month, ok := financePeriod(c)
+	dim := c.Query("dimension")
+	if !ok || !slices.Contains([]string{"channel", "model", "day", "customer", "group", "month"}, dim) {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	report, err := model.GetFinanceReport(c.Request.Context(), id, month, dim)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, report)
+}
+
+func SaveChannelStatement(c *gin.Context) {
+	id, month, ok := financePeriod(c)
+	var bill model.ChannelStatement
+	if !ok || id == 0 || common.DecodeJson(c.Request.Body, &bill) != nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
+	}
+	bill.ChannelID, bill.Month, bill.EditorID = id, month.Format("2006-01"), c.GetInt("id")
+	if err := bill.Save(c.Request.Context()); err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, bill)
 }
 
 func GetChannelMonthlyUsage(c *gin.Context) {

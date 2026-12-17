@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- 补充 [Seed3D 单图白模实测](decisions/maintenance.md#seed3d-30-原生任务与计费)的用量、扣费与 GLB 校验结果。
+
+- 按用户提供的提前接入说明补充 [Seed3D 客户指南](../docs/seed3d-model-parameters.md)的参数组合、素材规格、分场景响应和用量核对，记录[客户文档范围](decisions/maintenance.md#seed3d-30-原生任务与计费)。
+
 - 记录 [Seed3D 3.0 原生任务与计费](decisions/maintenance.md#seed3d-30-原生任务与计费)的双名称、三种生成方式、两项 Token 定价和本地验证范围。
 
 - 建立 [OmniRouters API 文档源文件](decisions/maintenance.md#omnirouters-api-文档源文件)的 Git 维护规则、插件对照索引和本地示例检查。
@@ -31,6 +35,10 @@
 
 - 核对 [MAGI-2 成片秒价](decisions/maintenance.md#magi-2-双渠道任务插件)及默认广场任务插件的价格来源。
 
+- 记录[渠道采购成本及供应商月账](decisions/maintenance.md#渠道月度用量)的独立定价、异步终态、历史回填、利润维度和验证范围。
+
+- 记录 [Vidu 模型广场说明](decisions/maintenance.md#vidu-任务模型统一按积分定价)的展示规则及 Q4 公开价格接口回归验证。
+
 - 核对中继重试的客户与管理员日志可见性、错误筛选和请求统计。见[重试日志](decisions/maintenance.md#重试日志)。
 
 ## 2026-12-14
@@ -39,6 +47,7 @@
 
 ## 2026-12-11
 
+- 新增 Agent 模型外部体验站技术方案，第一期范围限定为当前八个视频 Agent 模型，统一通过主 API 的 `/v1/videos` 创建、轮询和成片接口，体验站不暴露上游供应商，也不重复实现计费和任务插件。见[技术方案](../docs/agent-experience-site-technical-design.md)。
 - 修复 GHCR 工作流 #827 的后续插件预检错误：通用成片定价示例缺少 schema 必需的 `compose_recorded` 字段，已在预扣示例中补为 `false`。该字段仅用于合成记录审计，不参与计费。GHCR 工作流 #829 已通过。详见[改动日志](../../docs/upstream-sync-log.md)。
 - 修复 Vidu 插件元数据预检失败，将通用成片数值型合成计数审计字段改为布尔型 `compose_recorded`，并调整完成用量及回归断言。根因是 usageSchema 的 audit 展示仅支持布尔字段。见[维护决策](decisions/maintenance.md#vidu-通用成片实际积分结算)。
 - 将 Vidu 客户参数文档统一整理为 `/v1/videos` JSON 接口，补充八个模型的字段表、限制、请求示例及通用创建/轮询/下载响应说明，并记录实测边界。见[参数说明](../docs/vidu-model-parameters.md)。

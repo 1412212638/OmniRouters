@@ -165,6 +165,7 @@ type TaskPluginAuthorSnapshot struct {
 }
 
 type TaskBillingContext struct {
+	Purchase        *PurchaseSnapshot            `json:"purchase,omitempty"`
 	ModelPrice      float64                      `json:"model_price,omitempty"`       // 模型单价
 	GroupRatio      float64                      `json:"group_ratio,omitempty"`       // 分组倍率
 	ModelRatio      float64                      `json:"model_ratio,omitempty"`       // 模型倍率

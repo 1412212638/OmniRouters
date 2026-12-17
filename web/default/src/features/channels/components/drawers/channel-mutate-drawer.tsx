@@ -171,6 +171,7 @@ import {
 import { ParamOverrideEditorDialog } from '../dialogs/param-override-editor-dialog'
 import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
 import { ModelMappingEditor } from '../model-mapping-editor'
+import { ChannelCostEditor } from './channel-cost-editor'
 import {
   ChannelAdvancedSection,
   ChannelApiAccessSection,
@@ -233,12 +234,14 @@ const CHANNEL_EDITOR_SECTION_IDS = {
   identity: 'channel-section-identity',
   credentials: 'channel-section-credentials',
   models: 'channel-section-models',
+  cost: 'channel-section-cost',
   advanced: 'channel-section-advanced',
 } as const
 const CHANNEL_EDITOR_MAIN_SECTION_IDS = [
   CHANNEL_EDITOR_SECTION_IDS.identity,
   CHANNEL_EDITOR_SECTION_IDS.credentials,
   CHANNEL_EDITOR_SECTION_IDS.models,
+  CHANNEL_EDITOR_SECTION_IDS.cost,
   CHANNEL_EDITOR_SECTION_IDS.advanced,
 ]
 const ADVANCED_SETTINGS_SECTION_IDS = {
@@ -1139,6 +1142,11 @@ export function ChannelMutateDrawer({
       configured: upstreamModelDetectionConfigured,
     })
   }
+  const costEnabled = form.watch('cost_config.enabled')
+  let costStatus: ChannelEditorSectionStatus = costEnabled
+    ? 'configured'
+    : 'idle'
+  if (formErrors.cost_config) costStatus = 'error'
   const editorNavItems: ChannelEditorNavItem[] = [
     {
       id: CHANNEL_EDITOR_SECTION_IDS.identity,
@@ -1163,6 +1171,13 @@ export function ChannelMutateDrawer({
       statusLabel: getSectionStatusLabel(modelsStatus, t),
       status: modelsStatus,
       icon: <Boxes className='h-4 w-4' aria-hidden='true' />,
+    },
+    {
+      id: CHANNEL_EDITOR_SECTION_IDS.cost,
+      title: t('Purchase costs'),
+      status: costStatus,
+      statusLabel: getSectionStatusLabel(costStatus, t),
+      icon: <Settings aria-hidden='true' className='size-4' />,
     },
     {
       id: CHANNEL_EDITOR_SECTION_IDS.advanced,
@@ -2307,7 +2322,7 @@ export function ChannelMutateDrawer({
                                 </div>
                                 <FormDescription>
                                   {t(
-                                    'Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.',
+                                    'Automatic mode uses the provider address. In custom mode, select the operations supported alongside generation.'
                                   )}
                                 </FormDescription>
                                 {Array.isArray(field.value) && (
@@ -4028,6 +4043,15 @@ export function ChannelMutateDrawer({
                       </ChannelModelsSection>
                     </div>
 
+                    <div
+                      id={CHANNEL_EDITOR_SECTION_IDS.cost}
+                      className='scroll-mt-4'
+                    >
+                      <ChannelCostEditor
+                        form={form}
+                        models={currentModelsArray}
+                      />
+                    </div>
                     <div
                       id={CHANNEL_EDITOR_SECTION_IDS.advanced}
                       className='scroll-mt-4'

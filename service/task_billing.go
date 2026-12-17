@@ -78,6 +78,14 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, task *model
 		}
 	}
 	appendTaskLogInfo(task, other)
+	if task != nil && task.PrivateData.BillingContext != nil {
+		if purchase := task.PrivateData.BillingContext.Purchase; purchase != nil {
+			other.SetPurchase(model.PurchaseFacts{Snapshot: purchase, Pending: true})
+			if task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure {
+				recordTerminalPurchase(c, task, &relaycommon.TaskInfo{})
+			}
+		}
+	}
 	attachQuotaSaturation(c, info, other)
 	var taskStatus model.TaskStatus
 	if task != nil {
@@ -279,6 +287,59 @@ func taskBillingContextPriceData(bc *model.TaskBillingContext) *types.PriceData 
 	return priceData
 }
 
+func recordTerminalPurchase(ctx context.Context, task *model.Task, result *relaycommon.TaskInfo) {
+	bc := task.PrivateData.BillingContext
+	if bc == nil || bc.Purchase == nil {
+		return
+	}
+	facts := result.UsageFacts
+	var base *float64
+	if task.Status == model.TaskStatusSuccess {
+		if bc.TieredSnapshot != nil {
+			value, merged, err := EvaluateTaskCompletionUsage(bc.TieredSnapshot, facts)
+			if err == nil && value.Clamp == nil {
+				base = &value.ActualQuotaBeforeGroup
+				facts = merged
+			} else {
+				facts = map[string]any{"reconciliation_pending": true}
+			}
+		} else if bc.GroupRatio > 0 {
+			value := float64(task.Quota) / bc.GroupRatio
+			base = &value
+		}
+		// Some providers price the task in tokens but report the finished
+		// duration separately, outside the expression's usage fields.
+		if bc.Purchase.Rule.Unit == "second" {
+			var body struct {
+				Duration *float64 `json:"duration"`
+				Content  struct {
+					Duration *float64 `json:"duration"`
+				} `json:"content"`
+			}
+			if common.Unmarshal(task.Data, &body) == nil {
+				if body.Content.Duration != nil {
+					body.Duration = body.Content.Duration
+				}
+				if body.Duration != nil && *body.Duration > 0 && *body.Duration <= relaycommon.MaxTaskDurationSeconds {
+					merged := map[string]any{}
+					maps.Copy(merged, facts)
+					merged["billable_seconds"] = *body.Duration
+					facts = merged
+				}
+			}
+		}
+	}
+	var usage model.ChannelUsageTotals
+	if result.TotalTokens > 0 || result.CompletionTokens > 0 {
+		usage.TokenEvents = 1
+		usage.OutputTokens = int64(max(0, result.CompletionTokens))
+		usage.InputTokens = max(0, int64(result.TotalTokens)-usage.OutputTokens)
+	}
+	if err := model.RecordTaskPurchase(task, base, facts, usage); err != nil {
+		logger.LogError(ctx, fmt.Sprintf("task %s purchase: %v", task.TaskID, err))
+	}
+}
+
 // taskModelName 从 BillingContext 或 Properties 中获取模型名称。
 func taskModelName(task *model.Task) string {
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.OriginModelName != "" {
@@ -314,6 +375,7 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 
 	// 4. 记录日志
 	other := taskBillingOther(task)
+	other.SetPurchase(model.PurchaseFacts{RevenueOnly: true})
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("reason", reason)
 	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
@@ -394,6 +456,7 @@ func RecalculateTaskQuota(ctx context.Context, task *model.Task, actualQuota int
 		logQuota = -quotaDelta
 	}
 	other := taskBillingOther(task)
+	other.SetPurchase(model.PurchaseFacts{RevenueOnly: true})
 	other.SetPublic("task_id", task.TaskID)
 	other.SetPublic("pre_consumed_quota", preConsumedQuota)
 	other.SetPublic("actual_quota", actualQuota)

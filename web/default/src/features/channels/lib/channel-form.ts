@@ -16,6 +16,7 @@ import {
   stringifyAdvancedCustomConfig,
   validateAdvancedCustomConfig,
 } from './advanced-custom'
+import { costSchema, readCost } from './channel-cost'
 import { readTaskExtendPluginKeys } from './channel-plugin-extensions'
 
 // ============================================================================
@@ -181,6 +182,7 @@ export const channelFormSchema = z
   .object({
     name: z.string().min(1, ERROR_MESSAGES.REQUIRED_NAME),
     vendor_id: z.number().optional(),
+    cost_config: costSchema.optional(),
     type: z.number().min(0, ERROR_MESSAGES.REQUIRED_TYPE),
     base_url: z.string().optional(),
     task_plugin_key: z.string().optional(),
@@ -407,6 +409,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   models: '',
   group: ['default'],
   model_mapping: '',
+  cost_config: readCost(),
   priority: 0,
   weight: 0,
   test_model: '',
@@ -576,6 +579,7 @@ export function transformChannelToFormDefaults(
     models: channel.models || '',
     group: parseGroups(channel.group || 'default'),
     model_mapping: channel.model_mapping || '',
+    cost_config: readCost(channel.cost_config),
     priority: channel.priority || 0,
     weight: channel.weight || 0,
     test_model: channel.test_model || '',
@@ -691,7 +695,10 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
     delete settingsObj.vertex_project_id
   }
 
-  if ([1, 3].includes(formData.type) && Array.isArray(formData.responses_operations)) {
+  if (
+    [1, 3].includes(formData.type) &&
+    Array.isArray(formData.responses_operations)
+  ) {
     settingsObj.responses_operations = formData.responses_operations
   } else {
     delete settingsObj.responses_operations
@@ -827,6 +834,7 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
     models: formData.models,
     group: formatGroups(formData.group),
     model_mapping: formData.model_mapping || null,
+    cost_config: JSON.stringify(formData.cost_config),
     priority: formData.priority || null,
     weight: formData.weight || null,
     test_model: formData.test_model || null,
@@ -876,6 +884,7 @@ export function transformFormDataToUpdatePayload(
     models: formData.models,
     group: formatGroups(formData.group),
     model_mapping: formData.model_mapping || null,
+    cost_config: JSON.stringify(formData.cost_config),
     priority: formData.priority ?? 0,
     weight: formData.weight ?? 0,
     test_model: formData.test_model || null,

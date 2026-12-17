@@ -2,6 +2,10 @@
 
 ## Seed3D 3.0 原生任务与计费
 
+2026-12-17 在用户指定节点用 `doubao-seed3d-3.0` 和文档正面示例图实测一次。原生创建、单任务查询均返回 HTTP 200，`low`、`texture=false`、`file_format=glb` 用时 17 秒。成功响应的几何和纹理用量分别为 14,000 和 0。按该次几何单价 ¥0.08/千 Token、倍率 1，令牌用量差与该任务消费日志均为 560,000 额度，按节点配置折合 ¥1.12。下载 ZIP 通过 CRC 校验，内含 30 万三角面的 GLB 2.0。核实来源为本次请求响应、令牌用量、消费日志、节点配置及下载文件。带纹理任务、版本名直调和下载有效期仍待实测。
+
+2026-12-17 对照用户提供的提前接入说明、[豆包插件](../../plugins/tasks/doubao/plugin.js)和[单任务查询](../../middleware/task_plugin.go)复核[客户指南](../../docs/seed3d-model-parameters.md)。按用户指定范围，指南聚焦三类生成任务、单任务查询、ZIP 交付与分项计费，省略任务列表、取消与删除接口，以及回调地址、超时时间、优先级、服务等级和终端用户标识五项通用设置。7 天为参考查询窗口，网关按本地任务记录查询。真实素材限制和文件有效期仍以服务实际表现为准。
+
 2026-12-17 根据用户要求和[字节跳动接口说明](https://bytedance.larkoffice.com/wiki/I2TGwtVv4iILRPkq0XBcS0Mgnue)核实。[豆包插件](../../plugins/tasks/doubao/plugin.js) 1.8.0 在原生 `/api/v3/contents/generations/tasks` 路径支持创建和单任务查询，范围为图生白模、图生带纹理模型和 GLB 白模贴纹理。渠道按需要启用 `doubao-seed3d-3.0` 与 `doubao-seed3d-3-0-261128`，短名默认转发到版本名，查询展示请求名。成功结果通过 `content.file_url` 获取 ZIP。[客户指南](../../docs/seed3d-model-parameters.md)与[文档检查](../../tests/api-docs.mjs)同步维护。
 
 文档参考价为几何和纹理各 ¥0.08/千 Token。[后台](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.tsx)分别配置两项站点币种的千 Token 售价，内部沿用美元每百万 Token 表达式。插件档位预估同时用于预扣和广场展示。成功按 `usage.completion_tokens_details` 中的 `geometry_tokens` 与 `texture_tokens` 和提交快照结算，明确零值有效。缺项、越界或与返回总量不符时[保留预扣待核账](../../service/task_polling.go)，失败退款。[路由模拟](../../router/seed3d_test.go)和[插件测试](../../plugins/seed3d_test.go)覆盖三种模式、两种名称、差额结算与 ZIP 下载，真实任务的用量回报、文件有效期及渠道价格待实测。
@@ -180,6 +184,10 @@ Auto 按用户可用分组及额外授权选渠，并遵守密钥指定的候选
 
 ## 渠道月度用量
 
+2026-12-15 新增[渠道采购配置](../../model/channel_cost.go)、[经营归档](../../model/channel_finance.go)和[月度对账](../../model/channel_statement.go)。[渠道选路](../../middleware/distributor.go)按渠道和请求模型 ID 取得成本快照。倍率采购使用分组前基价 × 采购汇率 × 独立或默认折扣。按次、秒、积分及四项每百万 Token 采购单价使用结算币种，已经包含折扣和汇率。销售金额按原客户净扣费折算。成本仅用于管理员经营报表。客户退款和供应商退款独立入账。异步任务提交和终态通过任务 ID 合并，终态结算与预扣相同时也归档实际用量。留存明细通过独立历史进度回填，新归档和既有月报共用事务。缺少快照的可恢复基价或 Token 明细按当前规则估算。成本不完整时隐藏对应预估毛利。供应商净账单按退款前金额减退款，全渠道实际毛利要求相关渠道均已录入。
+
+入口为默认前端的[渠道编辑](../../web/default/src/features/channels/components/drawers/channel-cost-editor.tsx)、[经营分析与对账](../../web/default/src/features/channels/components/dialogs/channel-finance.tsx)和渠道页全渠道利润。核实依据为[本地 SQLite 回归](../../model/channel_finance_test.go)和[前端模拟测试](../../web/default/src/features/channels/__tests__/channel-finance.test.tsx)。存量数据完整性取决于保留日志，生产规模回填、真实供应商对账和其他数据库待实测。
+
 管理员在渠道列表点击「已使用」可按北京时间自然月查看净消耗和模型 Token 明细。退款冲减入账月份。输入包含缓存，缓存命中和创建供单独查看。渠道测试不计入，Token 订阅的原始 Token 也不折算成金额。重置渠道累计值独立于月报。主节点按时间归档留存用量日志，保存汇总时一并持久化进度。关闭消费日志后的新请求直接写汇总。旧月份优先使用逐笔记录，同一渠道、模型及小时缺少消费明细时可用历史看板补充缓存统计。由应用发起的日志清理先归档再删除，数据库外部清理及 ClickHouse TTL 仍取决于归档进度。2026-12-08 已用独立 SQLite 日志库及本地界面测试核实，生产历史留存覆盖范围待实际部署核对。来源：[月度汇总](../../model/channel_monthly_usage.go)、[日志记录与清理](../../model/log.go)、[渠道月报弹窗](../../web/default/src/features/channels/components/dialogs/channel-monthly-usage-dialog.tsx)。
 
 ## 个人余额预警
@@ -334,6 +342,8 @@ Sources: [dashboard session handling](../../controller/auth_session.go), [scoped
 2026-12-10 在既有 Vidu 插件中增加 `agent-video-replicate-1.0` 和 `agent-general-film-1.0`。复刻请求直接传 Vidu 可访问的 HTTP(S) 视频 URL，网关不接收 Base64 源视频；按秒定价时固定按 60 秒预扣，旧调用方传入的 `video_seconds` 被忽略。成功后按有效的上游 credits 多退少补，缺少有效积分则保留预扣，任务失败退回预扣。复刻预估积分率按 540p/720p/1080p 为 12/16/20 credits/秒。通用成片通过一键生成接口创建并轮询，不调用片段编辑或独立重新合成接口；预扣按 40 credits/秒估算，不另计合成费，成功后按有效上游 credits 结算。两个模型复用 Vidu 渠道凭据、任务轮询和 artifact 交付。通用成片签名视频 URL 有效期不足 3 分钟，当前网关代理交付但不持久化视频副本。参数、URL-only 输入、货币/秒配置和预扣/结算口径见[参数说明](../../docs/vidu-model-parameters.md)。来源：[Vidu 复刻 API](https://platform.vidu.cn/docs/api-reference/solutions/general/one-click-trending-replicate)、[Vidu 价格页](https://platform.vidu.cn/pricing)、[插件](../../plugins/tasks/vidu/plugin.js)和[插件回归测试](../../plugins/vidu_narrative_test.go)。该实现截至 2026-12-10 未对真实 Vidu 渠道发起付费任务，官方返回体的实际字段差异及生产端签名 URL 可用性仍需部署后验证。
 
 ## Vidu 任务模型统一按积分定价
+
+2026-12-15 按用户反馈核对 [公开价格接口](../../controller/pricing.go) 和 [广场卡片](../../web/default/src/features/pricing/index.tsx)。管理员填写的模型说明属于公开文案，即使含 Vidu 或“生数”也完整返回。插件标识、图标和标签沿用原过滤规则。修复前线上 `viduq4-preview` 的描述为空，[定向测试](../../controller/solution_pricing_test.go)已复现并验证修复，部署后的线上展示待核实。
 
 2026-12-10 按用户确认的方式，将八个 Vidu 解决方案任务模型的默认表达式统一为 `credits × 0.05`。任务插件定价表对每个模型只提供一个每积分售价输入；分辨率、品质和模式仅保留为用量及请求事实。提交时按请求档位估算积分预扣，成功后使用任务快照里的客户积分单价和倍率按实际 `credits` 结算。原有秒价表达式仍可由运行时处理，已保存的线上价格需要运营方在模型定价页逐模型改为积分单价。模型广场和详情按任务示例积分/秒折算客户货币/秒显示，不展示上游插件品牌和积分字段，同时保留管理员在模型基本信息中配置的供应商名称、图标及可用供应商数量。八个模型的标题沿用模型广场通用命名规则，使用配置的开发者/供应商名称加模型 ID。2026-12-10 核对插件 schema、默认表达式、前端定价渲染、公开用量过滤及模拟 catalog；前端定向测试与 typecheck 通过。已用缓存的 Go 1.26.10 验证 Vidu 插件、服务、公开价格投影和控制器构建。未执行线上配置、真实付费调用或部署。来源：[插件](../../plugins/tasks/vidu/plugin.js)、[内置表达式](../../setting/billing_setting/builtin_billing.go)、[定价编辑器](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.tsx)、[价格展示](../../web/default/src/features/pricing/lib/dynamic-price.ts)和[参数说明](../../docs/vidu-model-parameters.md)。
 

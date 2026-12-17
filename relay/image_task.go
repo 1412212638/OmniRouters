@@ -63,6 +63,7 @@ func ImageTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo, requestBody io
 	task.PrivateData.SubscriptionId = info.SubscriptionId
 	task.PrivateData.TokenId = info.TokenId
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
+		Purchase:        model.SelectedPurchase(c),
 		ModelPrice:      info.PriceData.ModelPrice,
 		GroupRatio:      info.PriceData.GroupRatioInfo.GroupRatio,
 		ModelRatio:      info.PriceData.ModelRatio,

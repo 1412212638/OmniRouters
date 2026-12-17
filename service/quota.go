@@ -169,6 +169,26 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	return nil
 }
 
+func recordAudioPurchase(ctx *gin.Context, other *model.LogOther, info QuotaInfo, tiered *billingexpr.TieredResult) {
+	snap := model.SelectedPurchase(ctx)
+	if snap == nil {
+		return
+	}
+	var raw float64
+	if tiered != nil {
+		raw = tiered.ActualQuotaBeforeGroup
+	} else {
+		info.GroupRatio = 1
+		base, clamp := calculateAudioQuota(info)
+		if clamp != nil {
+			other.SetPurchase(model.PurchaseFacts{Snapshot: snap, Unknown: true})
+			return
+		}
+		raw = float64(base)
+	}
+	other.SetPurchase(model.PurchaseFacts{Snapshot: snap, BaseQuota: &raw})
+}
+
 func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelName string,
 	usage *dto.RealtimeUsage, extraContent string) {
 
@@ -255,6 +275,8 @@ func PostWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, mod
 	if tieredResult != nil {
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 	}
+	quotaInfo.ModelPrice = modelPrice
+	recordAudioPurchase(ctx, other, quotaInfo, tieredResult)
 	attachQuotaSaturation(ctx, relayInfo, other)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
 		ChannelId:        relayInfo.ChannelId,
@@ -400,6 +422,8 @@ func PostAudioConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, u
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 	}
 	attachQuotaSaturation(ctx, relayInfo, other)
+	quotaInfo.ModelPrice = modelPrice
+	recordAudioPurchase(ctx, other, quotaInfo, tieredResult)
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
 		ChannelId:        relayInfo.ChannelId,
 		PromptTokens:     usage.PromptTokens,

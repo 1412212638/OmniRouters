@@ -1,5 +1,15 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Deliver channel finance, catalog and documentation updates
+
+- Combined the channel purchase costs and supplier reconciliation work, Vidu catalog description fix, Seed3D guide and Agent experience design detailed below. Updated the count limit regression test in `relay/channel/task/jsplugin/usage_validation_test.go` to check `kitdto.MaxImageN + 1` against the existing host limit. Preserved runtime validation and customer pricing.
+- Rechecked the model, channel router and plugin limit tests, both channel finance UI cases and all eight API guides. The controller suite and live deployment limitations in the individual entries still apply. Delivery pending on main.
+
+## 2026-12-17 - Expand the Seed3D customer API guide
+
+- Compared the supplied preview specification with the Doubao plugin and gateway query handler. Updated `docs/seed3d-model-parameters.md` with mode-specific requirements, views, file limits, face ranges, texture options, response examples, polling, ZIP retrieval and separate token totals. Kept the two public model names and selectable nodes. The user scoped the guide to creation and single-task polling and excluded five general task controls. Documentation only, existing runtime behavior preserved.
+- Verified eight guides with `bun tests/api-docs.mjs`, including three Seed3D requests, seven responses and three Bash examples. Checked Markdown tables and matched each successful response to its request, including the effective options, token breakdown and totals. Focused Seed3D router and plugin tests passed with local fixtures. Live media validation and publication remain unverified. Local edits on main, commit and push pending.
+
 ## 2026-12-17 - Add Seed3D 3.0 to the Doubao task plugin
 
 - Local request for native creation and single-task polling using either the short or versioned model ID. Added mesh generation, textured models and GLB texturing in `plugins/tasks/doubao/plugin.js`. The gateway serves ZIP artifacts and flags missing or inconsistent usage for admin reconciliation. Retained the existing Doubao video, audio and image paths, Vidu settlement and channel selection.
@@ -76,6 +86,17 @@
 - Local correction in the default pricing catalog. A task priced solely by seconds now displays one localized duration price. Shared plugin selection keeps ordinary channel tool fees out of task pricing in the table and details. Preserved configured rates, discounts, explicit reference pricing, model metadata, and gateway settlement.
 - Verified the catalog card and table using local React rendering with public pricing data. Each showed one ¥0.5 per second price. All 41 pricing tests, TypeScript check and production build passed. Existing formatting issues and model-details lint findings remain. No paid generation. Source commit `bb64d6313` included in the direct push to `origin/main`. Production rollout requires separate verification.
 
+## 2026-12-15 - Channel purchase costs and supplier reconciliation
+
+- Local request for both phases of channel profitability. Added channel cost settings, selected-channel and private task snapshots, daily finance aggregates, a monthly statement with optimistic concurrency, historical backfill and administrator routes. See `model/channel_cost.go`, `model/channel_finance.go`, `model/channel_statement.go`, the channel usage archiver, relay, polling and accounting hooks. Both migration paths create the finance and statement tables. Customer pricing and wallet settlement remain independent of procurement.
+- Added cost rules to the default channel editor, monthly comparison, customer, group, channel, day and model breakdowns, statement entry and CSV export. Preserved the existing monthly token report, reset semantics, permission checks and catalog changes. Historical estimates require retained usage and use current procurement rules. Missing data suppresses corresponding estimates.
+- Verified SQLite upgrade and duplicate archival, discounts, credit and token units, task completion ordering, statement conflicts, routing permissions, selected Go model and service tests, controller and router builds, frontend component and form tests, typecheck, lint, formatting, production build and diff checks. The full controller test package has pre-existing undefined test symbols such as `common.SupportsResponsesCompact`. No live billing, production migration, MySQL or PostgreSQL run. Local on main, commit and push pending.
+
+## 2026-12-15 - Preserve administrator-written video model descriptions
+
+- The public pricing feed omitted the configured description of `viduq4-preview`. Removed descriptions from the provider keyword filter in `controller/pricing.go`. Kept the plugin identity, icon and tag filters, configured suppliers and billing expressions. The existing catalog card and details page consume the returned description.
+- Reproduced the empty field with the reported text before the fix. Both public solution pricing tests in `controller/solution_pricing_test.go` and the controller build passed. Checked the live feed before the change. Post-deployment display verification is pending. Local changes on main, commit and push pending.
+
 ## 2026-12-15 - Show customers the final relay outcome after retries
 
 - Local fix for duplicate customer errors during gateway retries. Synchronous relay, legacy task submission and plugin submission snapshot each loggable channel failure. Dispatching another attempt stores the preceding error as internal type 8. If selection runs out, the last captured error remains visible.
@@ -89,6 +110,12 @@
 - The default UI uses account-specific status queries and refreshes after preset or gateway edits. Preset links wait for the current response. The chat route uses the shared external frame with form, storage, popup and download support. Ordinary users follow site settings even with old preferences. Editable admin preferences, the independent header switch, existing routes and generation permissions are preserved.
 - Verified the Go controller build and focused status/role tests, seven Studio navigation tests, TypeScript, scoped lint and formatting, and a production frontend build. The controller suite is blocked by unrelated test compilation errors. The two failing UI tests (organization model rates and ticket internal notes) also failed on the unmodified 4befda7da baseline. Live rollout and third-party embedded sign-in remain unverified.
 - Delivery: source commit `08333f5e0` pushed to `codex/studio-navigation-presets` and verified on origin. Merge into main and live rollout pending.
+
+## 2026-12-11 - Define the Agent model external experience site
+
+- Added `docs/agent-experience-site-technical-design.md` for a standalone first-party experience site focused on the eight currently integrated Agent video models. The document defines scope, model IDs, browser-to-gateway architecture, API-key handling, `/v1/videos` task flow, model-specific forms, session history, security, observability, implementation stages and acceptance criteria.
+- Preserved the existing OmniRouters API gateway as the source of truth for authentication, validation, billing, task polling, provider routing and artifact delivery. The experience site does not expose upstream provider names or duplicate provider integrations.
+- Validation: reviewed the current Vidu model parameter guide and plugin model registrations. Documentation-only change, no runtime behavior changed and no deployment performed.
 
 ## 2026-12-11 - Complete the Vidu composition audit pricing example
 

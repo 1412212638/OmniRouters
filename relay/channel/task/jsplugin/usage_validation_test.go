@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	pluginruntime "github.com/QuantumNous/new-api/pkg/jsplugin"
+	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/stretchr/testify/require"
 )
 
@@ -39,7 +40,7 @@ func TestUsageValueUsesFieldSpecificMaximum(t *testing.T) {
 	_, err = validateUsageValue(float64(10001), schema, false)
 	require.ErrorContains(t, err, "exceeds the host limit")
 
-	_, err = validateUsageValue(float64(17), pluginruntime.UsageFieldSchema{Type: "number", Unit: "count"}, false)
+	_, err = validateUsageValue(float64(kitdto.MaxImageN+1), pluginruntime.UsageFieldSchema{Type: "number", Unit: "count"}, false)
 	require.ErrorContains(t, err, "exceeds the host limit")
 }
 

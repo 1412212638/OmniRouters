@@ -25,7 +25,7 @@ func TestChannelMonthlyUsageArchive(t *testing.T) {
 		return db
 	}
 	DB, LOG_DB = open("main"), open("logs")
-	require.NoError(t, DB.AutoMigrate(&Channel{}, &QuotaData{}, &ChannelMonthlyUsage{}, &ChannelUsageCheckpoint{}))
+	require.NoError(t, DB.AutoMigrate(&Channel{}, &QuotaData{}, &ChannelMonthlyUsage{}, &ChannelUsageCheckpoint{}, &ChannelFinance{}, &ChannelStatement{}))
 	require.NoError(t, LOG_DB.AutoMigrate(&Log{}))
 	require.NoError(t, DB.Create(&Channel{Id: 1, Key: "test", UsedQuota: 99}).Error)
 	dec := time.Date(2025, 12, 1, 0, 0, 0, 0, billexport.Timezone)

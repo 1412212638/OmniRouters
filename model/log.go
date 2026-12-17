@@ -468,8 +468,16 @@ func quotaCacheTokens(other *LogOther) (int64, int64) {
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
+	if snapshot := SelectedPurchase(c); snapshot != nil {
+		if params.Other == nil {
+			params.Other = NewLogOther()
+		}
+		if _, ok := params.Other.adminInfo["purchase"]; !ok {
+			params.Other.SetPurchase(PurchaseFacts{Snapshot: snapshot})
+		}
+	}
 	if !common.LogConsumeEnabled {
-		recordUnloggedChannelUsage(&Log{CreatedAt: common.GetTimestamp(), Type: LogTypeConsume, ChannelId: params.ChannelId,
+		recordUnloggedChannelUsage(&Log{UserId: userId, OrganizationId: params.OrganizationId, Group: params.Group, CreatedAt: common.GetTimestamp(), Type: LogTypeConsume, ChannelId: params.ChannelId,
 			ModelName: params.ModelName, TokenId: params.TokenId, TokenName: params.TokenName, Content: params.Content,
 			Quota: params.Quota, PromptTokens: params.PromptTokens, CompletionTokens: params.CompletionTokens, Other: params.Other.JSONString()})
 		return
@@ -556,7 +564,7 @@ type RecordTaskBillingLogParams struct {
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if params.LogType == LogTypeConsume && !common.LogConsumeEnabled {
-		recordUnloggedChannelUsage(&Log{CreatedAt: common.GetTimestamp(), Type: params.LogType, ChannelId: params.ChannelId,
+		recordUnloggedChannelUsage(&Log{UserId: params.UserId, OrganizationId: params.OrganizationId, Group: params.Group, CreatedAt: common.GetTimestamp(), Type: params.LogType, ChannelId: params.ChannelId,
 			ModelName: params.ModelName, Quota: params.Quota, Other: params.Other.JSONString()})
 		return
 	}
