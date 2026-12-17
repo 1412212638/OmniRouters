@@ -45,6 +45,66 @@ await i18n.init({ lng: 'en', resources: {} })
 
 after(() => dom.close())
 
+test('Seed3D edits per thousand tokens and quotes combined and standalone tasks', async () => {
+  const { meta } = await import(
+    new URL('../../../../../../plugins/tasks/doubao/plugin.js', import.meta.url).href
+  )
+  const { schema, examples } = meta.usageProfiles.find((profile: { models: string[] }) =>
+    profile.models.includes('doubao-seed3d-3.0')
+  )
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  let expression = ''
+  async function render() {
+    await act(async () => {
+      root.render(
+        <I18nextProvider i18n={i18n}>
+          <TaskUsagePricingEditor schema={schema} expression={expression}
+            onExpressionChange={(value) => { expression = value }} />
+        </I18nextProvider>
+      )
+    })
+  }
+  try {
+    await render()
+    assert.equal(host.querySelectorAll('input').length, 2)
+    const setter = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set
+    assert.ok(setter)
+    for (const [field, price] of [['geometry_tokens', '0.08'], ['texture_tokens', '0.1']]) {
+      const input = host.querySelector<HTMLInputElement>(`input[aria-label="${field}"]`)
+      assert.ok(input)
+      await act(async () => {
+        input.focus()
+        setter.call(input, price)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => input.blur())
+      await render()
+      assert.equal(input.value, price)
+    }
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <TaskPricingSection
+          model={{
+            id: 0, model_name: 'doubao-seed3d-3.0', quota_type: 0, model_ratio: 1,
+            completion_ratio: 1, enable_groups: [], billing_expr: expression,
+            billing_usage_schema: schema, billing_usage_examples: examples,
+          }}
+          priceRate={1} usdExchangeRate={1} groupRatio={0.5}
+        />
+      </I18nextProvider>
+    )
+    assert.ok(html.includes('Mesh texturing'))
+    assert.ok(html.includes('$2.56'), html)
+    assert.ok(html.includes('$1.2'))
+    assert.ok(html.includes('$7.28'))
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})
+
 test('speech model details render output per 10K characters with customer discounts', () => {
   for (const [ratio, expected] of [
     [1, '$3.5'],

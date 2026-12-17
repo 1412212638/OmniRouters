@@ -123,6 +123,7 @@ import {
   isTokenBasedModel,
 } from './lib/model-helpers'
 import { getSeedAudioMinuteRates } from './lib/seed-audio-pricing'
+import { getSeed3DPrices } from './lib/seed3d-pricing'
 import { withPluginPricing } from './lib/plugin-pricing'
 import {
   formatPrice,
@@ -196,6 +197,7 @@ const MODALITY_OPTIONS: ModalityOption[] = [
   { value: 'file', label: 'File', icon: ZENMUX_MODALITY_ICONS.file },
   { value: 'audio', label: 'Audio', icon: ZENMUX_MODALITY_ICONS.audio },
   { value: 'video', label: 'Video', icon: ZENMUX_MODALITY_ICONS.video },
+  { value: '3d', label: '3D generation', icon: ZENMUX_MODALITY_ICONS['3d'] },
   {
     value: 'embedding',
     label: 'Embedding',
@@ -892,6 +894,23 @@ function usePriceRows(props: {
   const effectivePricingModel = taskPricingVariant
     ? withPluginPricing(pricingModel, taskPricingVariant)
     : pricingModel
+  const modelPrices = getSeed3DPrices(effectivePricingModel)
+  if (modelPrices) {
+    const geometry = modelPrices.geometry.map((item) => item.price)
+    const textures = modelPrices.textures.map((item) => item.price)
+    const format = (price: number) => formatTaskUnitPrice(price, 'count', {
+      tokenUnit: props.tokenUnit,
+      groupRatioMultiplier: getDynamicDisplayGroupRatio(pricingModel, props.selectedGroup, props.usableGroup),
+    })
+    const low = format(Math.min(...geometry, ...textures))
+    const high = format(Math.max(...geometry) + Math.max(...textures))
+    return {
+      kind: 'single',
+      label: t('3D generation'),
+      value: low === high ? low : `${low}–${high}`,
+      unit: t('request'),
+    }
+  }
   const audioRates = getSeedAudioMinuteRates(effectivePricingModel)
   if (audioRates) {
     const rates = audioRates.map(({ rate }) => rate)
@@ -2616,7 +2635,6 @@ function CatalogPricing() {
     priceFilter,
     searchQuery,
     sortBy,
-    t,
     usableGroup,
     vendorFilter,
   ])

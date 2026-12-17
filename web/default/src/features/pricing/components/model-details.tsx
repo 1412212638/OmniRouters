@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   AudioLines,
+  Box,
   Code2,
   FileText,
   HeartPulse,
@@ -88,6 +89,7 @@ import { TaskPricingSection } from './task-pricing-section'
 
 const MODALITY_LABEL_KEYS: Record<string, string> = {
   decisions: 'Decisions',
+  '3d': '3D generation',
   text: 'Text',
   image: 'Image',
   audio: 'Audio',
@@ -100,6 +102,7 @@ const MODALITY_ICON_MAP: Record<
   React.ComponentType<{ className?: string }>
 > = {
   decisions: Type,
+  '3d': Box,
   text: Type,
   image: ImageIcon,
   audio: AudioLines,

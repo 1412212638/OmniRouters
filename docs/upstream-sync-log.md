@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Add Seed3D 3.0 to the Doubao task plugin
+
+- Local request for native creation and single-task polling using either the short or versioned model ID. Added mesh generation, textured models and GLB texturing in `plugins/tasks/doubao/plugin.js`. The gateway serves ZIP artifacts and flags missing or inconsistent usage for admin reconciliation. Retained the existing Doubao video, audio and image paths, Vidu settlement and channel selection.
+- Added separate geometry and texture prices per 1K tokens, catalog estimates, 3D modalities and task downloads to the default UI. Added `docs/seed3d-model-parameters.md`, indexed it and extended `tests/api-docs.mjs`. Customer prices are configurable.
+- Verified all three modes with mock HTTP and SQLite, including price snapshots, wallet deltas, refunds, zero and missing usage, and signed ZIP retrieval. Focused router, plugin, service and model tests passed, along with frontend pricing tests, targeted lint, typecheck, production build and eight guide checks (51 requests, 39 responses, 30 shell examples). Broader tests have baseline failures in controller test compilation, numeric type assertions for Seedance and Seedream, and `TestTypeSafeMissingPluginReturnsJSON`. Live generation, provider invoices and deployment remain unverified. Local changes on main, commit and push pending.
+
 ## 2026-12-17 - Version the OmniRouters model API documentation
 
 - At the user's request, registered seven customer Markdown guides in `docs/api-index.md` and made guide maintenance and request/response verification part of plugin changes in `AGENTS.md` Rule 3.4. Kept existing guide paths, selectable nodes, protocol-specific fields and the current Q4 plugin implementation together in Git. The maintenance rules add no production dependencies.

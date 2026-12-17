@@ -82,14 +82,14 @@ func writeTaskArtifacts(c *gin.Context, task *model.Task, dashboard bool) {
 		return
 	}
 	if task != nil && task.Status == model.TaskStatusSuccess && task.GetResultURL() != "" {
-		hasVideo := false
+		hasPrimaryArtifact := false
 		for _, artifact := range artifacts {
-			if artifact.Type == "video" {
-				hasVideo = true
+			if artifact.Type == "video" || (artifact.Type == "file" && artifact.Key == "model") {
+				hasPrimaryArtifact = true
 				break
 			}
 		}
-		if !hasVideo {
+		if !hasPrimaryArtifact {
 			artifacts = append(artifacts, relaychannel.TaskArtifact{Key: "video", Type: "video"})
 		}
 	}
@@ -150,6 +150,14 @@ func TaskArtifactContent(c *gin.Context) {
 		}
 		serveMagiContent(c, task)
 		return
+	}
+	if task.Platform == "doubao" && (task.Action == "image_to_3d" || task.Action == "image_to_textured_3d" || task.Action == "mesh_to_texture") {
+		if artifactKey != "model" {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		c.Header("Content-Disposition", `attachment; filename="model.zip"`)
+		c.Header("X-Content-Type-Options", "nosniff")
 	}
 	if artifactKey == "video" && isHailuoFileTask(task) {
 		serveHailuoFileTaskContent(c, task)

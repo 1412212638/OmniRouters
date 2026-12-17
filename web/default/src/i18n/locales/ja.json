@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "精算確認待ち",
+    "3D generation": "3D 生成",
+    "3D model files": "3D モデルファイル",
+    "Image to mesh": "画像からメッシュを生成",
+    "Image to textured model": "画像からテクスチャ付きモデルを生成",
+    "Mesh texturing": "メッシュのテクスチャ生成",
+    "Price per 1K tokens": "1,000 トークンあたりの価格",
+    "Estimated cost per 3D model": "3D モデルあたりの推定料金",
+    "Geometry quality": "形状品質",
+    "Mesh only": "メッシュのみ",
+    "Final charges use actual geometry and texture tokens.": "形状とテクスチャの実際のトークン使用量に基づいて精算します。",
+    "Download 3D model": "3D モデルをダウンロード",
+    "Failed to get download link": "ダウンロードリンクの取得に失敗しました",
     "Invoice": "請求書",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "ウォレットへのチャージには、本番環境の Webhook で order.completed と checkout.expired を購読してください。",
     "Payment under verification": "支払い確認中",

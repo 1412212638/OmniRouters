@@ -329,6 +329,7 @@ export interface TaskLog {
     last_at: number
     response: string
   }
+  reconciliation_pending?: boolean
   admin_info?: {
     request_id?: string
     request_path?: string

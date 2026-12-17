@@ -1,5 +1,11 @@
 # 维护决策与约束
 
+## Seed3D 3.0 原生任务与计费
+
+2026-12-17 根据用户要求和[字节跳动接口说明](https://bytedance.larkoffice.com/wiki/I2TGwtVv4iILRPkq0XBcS0Mgnue)核实。[豆包插件](../../plugins/tasks/doubao/plugin.js) 1.8.0 在原生 `/api/v3/contents/generations/tasks` 路径支持创建和单任务查询，范围为图生白模、图生带纹理模型和 GLB 白模贴纹理。渠道按需要启用 `doubao-seed3d-3.0` 与 `doubao-seed3d-3-0-261128`，短名默认转发到版本名，查询展示请求名。成功结果通过 `content.file_url` 获取 ZIP。[客户指南](../../docs/seed3d-model-parameters.md)与[文档检查](../../tests/api-docs.mjs)同步维护。
+
+文档参考价为几何和纹理各 ¥0.08/千 Token。[后台](../../web/default/src/features/system-settings/models/task-usage-pricing-editor.tsx)分别配置两项站点币种的千 Token 售价，内部沿用美元每百万 Token 表达式。插件档位预估同时用于预扣和广场展示。成功按 `usage.completion_tokens_details` 中的 `geometry_tokens` 与 `texture_tokens` 和提交快照结算，明确零值有效。缺项、越界或与返回总量不符时[保留预扣待核账](../../service/task_polling.go)，失败退款。[路由模拟](../../router/seed3d_test.go)和[插件测试](../../plugins/seed3d_test.go)覆盖三种模式、两种名称、差额结算与 ZIP 下载，真实任务的用量回报、文件有效期及渠道价格待实测。
+
 ## OmniRouters API 文档源文件
 
 2026-12-17 按用户要求，将[文档索引](../../docs/api-index.md)列出的七份 Markdown 作为客户 API 文档的 Git 维护源。[AGENTS.md 第 3.4 条](../../AGENTS.md#rule-34-maintain-omnirouters-customer-api-documentation-with-model-plugins)规定新增或修改模型插件时同步维护对应协议的客户文档，并验证请求和响应示例。新增指南要补充索引和[本地检查程序](../../tests/api-docs.mjs)。运行 `bun tests/api-docs.mjs`，按改动补充路由或插件验证，在[变更日志](../../docs/upstream-sync-log.md)记录结果。示例检查使用本地模拟数据，Apifox 发布状态、真实计费和各节点版本需单独核实。

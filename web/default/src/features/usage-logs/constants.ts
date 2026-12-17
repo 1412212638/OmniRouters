@@ -266,6 +266,9 @@ export const MJ_SUBMIT_RESULT_MAPPINGS: Record<string, StatusMapping> = {
  * Task action type mappings
  */
 export const TASK_ACTION_MAPPINGS: Record<string, StatusMapping> = {
+  image_to_3d: { label: 'Image to mesh', variant: 'blue' },
+  image_to_textured_3d: { label: 'Image to textured model', variant: 'blue' },
+  mesh_to_texture: { label: 'Mesh texturing', variant: 'blue' },
   [TASK_ACTIONS.MUSIC]: { label: 'Generate Music', variant: 'neutral' },
   [TASK_ACTIONS.LYRICS]: { label: 'Generate Lyrics', variant: 'pink' },
   [TASK_ACTIONS.GENERATE]: { label: 'Image to Video', variant: 'blue' },

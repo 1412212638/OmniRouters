@@ -103,6 +103,7 @@ export type PricingModel = {
 
 /** Input/output modalities supported by a model. */
 export type Modality =
+  | '3d'
   | 'text'
   | 'image'
   | 'audio'

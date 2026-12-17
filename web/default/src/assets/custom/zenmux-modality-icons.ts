@@ -1,4 +1,5 @@
-import { type ComponentType, type SVGProps } from 'react'
+import { Box } from 'lucide-react'
+import type { ComponentType, SVGProps } from 'react'
 
 import {
   ZenMuxAudioIcon,
@@ -16,6 +17,7 @@ import {
 export type ZenMuxIconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
 export const ZENMUX_MODALITY_ICONS = {
+  '3d': Box,
   text: ZenMuxTextIcon,
   image: ZenMuxImageIcon,
   file: ZenMuxFileIcon,

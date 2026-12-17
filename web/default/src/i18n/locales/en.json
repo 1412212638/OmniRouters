@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "Pending reconciliation",
+    "3D generation": "3D generation",
+    "3D model files": "3D model files",
+    "Image to mesh": "Image to mesh",
+    "Image to textured model": "Image to textured model",
+    "Mesh texturing": "Mesh texturing",
+    "Price per 1K tokens": "Price per 1K tokens",
+    "Estimated cost per 3D model": "Estimated cost per 3D model",
+    "Geometry quality": "Geometry quality",
+    "Mesh only": "Mesh only",
+    "Final charges use actual geometry and texture tokens.": "Final charges use actual geometry and texture tokens.",
+    "Download 3D model": "Download 3D model",
+    "Failed to get download link": "Failed to get download link",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

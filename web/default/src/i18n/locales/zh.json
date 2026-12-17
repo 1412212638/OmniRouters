@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "待核账",
+    "3D generation": "3D 生成",
+    "3D model files": "三维模型文件",
+    "Image to mesh": "图生白模",
+    "Image to textured model": "图生带纹理模型",
+    "Mesh texturing": "白模贴纹理",
+    "Price per 1K tokens": "每千 Token 售价",
+    "Estimated cost per 3D model": "单个 3D 模型预估费用",
+    "Geometry quality": "几何质量",
+    "Mesh only": "纯白模",
+    "Final charges use actual geometry and texture tokens.": "最终费用按实际使用的几何与纹理 Token 分别计算。",
+    "Download 3D model": "下载 3D 模型",
+    "Failed to get download link": "获取下载链接失败",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

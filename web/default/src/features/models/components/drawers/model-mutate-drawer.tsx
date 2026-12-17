@@ -206,6 +206,12 @@ const MODEL_MODALITY_OPTIONS: Array<{
     icon: ZENMUX_MODALITY_ICONS.video,
   },
   {
+    value: '3d',
+    label: '3D generation',
+    description: '3D model files',
+    icon: ZENMUX_MODALITY_ICONS['3d'],
+  },
+  {
     value: 'embedding',
     label: 'Embedding',
     description: 'Vector embeddings',

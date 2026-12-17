@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
+import { getCurrencyDisplay } from '@/lib/currency'
 import {
   isTaskCharacterField,
   taskCharacterPriceScale,
@@ -186,6 +187,36 @@ function TaskMatrixPricingEditor({
         index === rowIndex ? { ...row, constant: safeValue } : row
       ),
     })
+  }
+
+  if (schema.geometry_tokens?.unit === 'token' && schema.texture_tokens?.unit === 'token' &&
+      numberFields.length === 2 && config.rows.length === 1 && config.rows[0].constant === 0) {
+    const { meta } = getCurrencyDisplay()
+    const rate = meta.kind === 'tokens' ? 1 : meta.exchangeRate
+    const symbol = meta.kind === 'tokens' ? '$' : meta.symbol
+    const row = config.rows[0]
+    return (
+      <Field className='rounded-lg border p-4'>
+        <FieldLabel>{t('Price per 1K tokens')} ({symbol})</FieldLabel>
+        <div className='grid grid-cols-2 gap-3'>
+          {numberFields.map(([field, definition]) => (
+            <label key={field} className='space-y-2 text-sm'>
+              <span>{taskPriceLabel(definition.description, field, i18n.language)}</span>
+              <DraftNumberInput
+                type='text'
+                inputMode='decimal'
+                aria-label={field}
+                value={Number(((row.unitPrices[field] || 0) * rate / 1000).toPrecision(12))}
+                onValueChange={(amount) => updatePrice(0, field, amount * 1000 / rate)}
+              />
+            </label>
+          ))}
+        </div>
+        {inheritedExpression !== undefined && expression && (
+          <Button type='button' variant='ghost' size='sm' onClick={() => onExpressionChange('')}>{t('Reset')}</Button>
+        )}
+      </Field>
+    )
   }
 
   return (

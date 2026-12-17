@@ -12,6 +12,7 @@ import {
   TASK_CHARACTER_PRICE_UNIT,
 } from '../lib/task-character-pricing'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
+import { getSeed3DPrices } from '../lib/seed3d-pricing'
 import {
   taskPriceLabel,
   taskPricingConditions,
@@ -89,6 +90,33 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
     )
   }, [schema, tiers])
 
+  const prices = getSeed3DPrices(props.model)
+  if (prices) {
+    const format = (price: number) =>
+      formatTaskPrice(price * (props.groupRatio ?? 1), props)
+    const rows = [...prices.geometry, { label: t('Mesh texturing'), price: 0 }]
+    return (
+      <section className='space-y-3'>
+        <h3 className='text-sm font-semibold'>{t('Estimated cost per 3D model')}</h3>
+        <StaticDataTable
+          className='rounded-lg border'
+          tableClassName='text-xs'
+          data={rows}
+          getRowKey={(row) => row.label}
+          columns={[
+            { id: 'geometry', header: t('Geometry quality'), cell: (row) => row.label },
+            { id: 'mesh', header: t('Mesh only'), cell: (row) => prices.geometry.includes(row) ? format(row.price) : '—' },
+            ...prices.textures.map((texture) => ({
+              id: texture.label,
+              header: texture.label.toUpperCase(),
+              cell: (row: (typeof rows)[number]) => format(row.price + texture.price),
+            })),
+          ]}
+        />
+        <p className='text-muted-foreground text-xs'>{t('Final charges use actual geometry and texture tokens.')}</p>
+      </section>
+    )
+  }
   if (
     !schema ||
     !expression ||
@@ -106,6 +134,12 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
   const ratio = props.groupRatio ?? 1
   const discountedPriceClassName = (props.discountRatio ?? ratio) < 1 ? 'text-success' : undefined
   const title = props.title || t('Task pricing')
+  let description = t('Prices are charged according to the task usage fields shown below.')
+  if (schema.credits?.pricingDisplay === 'per_video_second') {
+    description = t('Video prices are estimates based on output duration. Final charges follow actual generation usage.')
+  } else if (combinedVideoSecondsField) {
+    description = t('With a reference video, its duration and the generated video duration are billed together.')
+  }
   return (
     <section className='space-y-3'>
       <div className='flex items-center justify-between gap-3'>
@@ -113,15 +147,7 @@ export function TaskPricingSection(props: TaskPricingSectionProps) {
         <Badge variant='secondary'>{t('Usage based')}</Badge>
       </div>
       <p className='text-muted-foreground text-xs leading-5'>
-        {schema.credits?.pricingDisplay === 'per_video_second'
-          ? t('Video prices are estimates based on output duration. Final charges follow actual generation usage.')
-          : combinedVideoSecondsField
-          ? t(
-              'With a reference video, its duration and the generated video duration are billed together.'
-            )
-          : t(
-              'Prices are charged according to the task usage fields shown below.'
-            )}
+        {description}
       </p>
       <StaticDataTable
         className='rounded-lg border'

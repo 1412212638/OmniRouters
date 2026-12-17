@@ -36,6 +36,13 @@ function checkRequest(plugin, path, body) {
   })
   assert.equal(request.method, 'POST')
   assert.ok(request.body)
+  if (body.model.startsWith('doubao-seed3d-')) {
+    assert.deepEqual(request.body, { ...body, model: 'doubao-seed3d-3-0-261128' })
+    assert.equal(request.url, 'https://mock.example' + path)
+    const facts = plugin.extractUsage(intent)
+    assert.equal(facts.geometry_tokens > 0, !body.content.some(item => item.type === 'file_url'))
+    assert.equal(facts.texture_tokens > 0, body.texture !== false)
+  }
 }
 
 // Use the public task identifiers and fixture data to exercise native renderers.
@@ -93,9 +100,22 @@ function checkResponse(plugin, key, body, unified) {
     vidu: created ? 'created' : 'status',
   }[key]
   assert.deepEqual(plugin.native[render]({ body: { value: {} } }, task), body)
+  if (data.model?.startsWith('doubao-seed3d-')) {
+    const result = plugin.parseTaskResult(task, data)
+    assert.equal(result.status, status)
+    if (status === 'SUCCESS') {
+      assert.equal(result.url, data.content.file_url)
+      assert.deepEqual(plugin.extractUsageOnComplete(task, result, body), data.usage.completion_tokens_details)
+      assert.equal(result.completionTokens, data.usage.completion_tokens)
+      const [archive] = plugin.listArtifacts(task)
+      assert.equal(archive.mimeType, 'application/zip')
+      const download = plugin.buildContentRequest({ ...task, artifactKey: archive.key, clientRequest: { method: 'GET' } })
+      assert.deepEqual(download, { url: result.url, method: 'GET', credentialless: true })
+    }
+  }
   if (status === 'FAILURE') assert.ok(data.err_code || data.error?.code || data.output?.code)
   if (status === 'SUCCESS') {
-    const media = data.creations?.[0]?.url ?? data.content?.url ?? data.content?.video_url ??
+    const media = data.creations?.[0]?.url ?? data.content?.url ?? data.content?.video_url ?? data.content?.file_url ??
       data.output?.videoUrl ?? data.output?.video_url ??
       data.steps?.find(step => step.type === 'model_output')?.content.find(item => item.type === 'video')?.data
     assert.ok(media, 'Missing result media')

@@ -15,6 +15,7 @@ export const MODEL_MODALITIES = [
   'speech',
   'transcription',
   'decisions',
+  '3d',
 ] as const
 
 export type ModelModality = (typeof MODEL_MODALITIES)[number]

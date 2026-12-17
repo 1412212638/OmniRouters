@@ -609,6 +609,14 @@ func updatePricing() {
 			usageSchema, usageExamples := plugin.Meta.UsageForModel(usageModel)
 			pricing.BillingUsageSchema = jsplugin.CloneUsageSchema(usageSchema)
 			pricing.BillingUsageExamples = jsplugin.CloneUsageExamples(usageExamples)
+			if _, is3D := usageSchema["geometry_tokens"]; is3D && plugin.Meta.Key == "doubao" {
+				if len(pricing.InputModalities) == 0 {
+					pricing.InputModalities = []string{"image", "file"}
+				}
+				if len(pricing.OutputModalities) == 0 {
+					pricing.OutputModalities = []string{"3d"}
+				}
+			}
 		}
 		providers := pluginGeneration.PluginsByModel(model)
 		hasProviderOverride := false

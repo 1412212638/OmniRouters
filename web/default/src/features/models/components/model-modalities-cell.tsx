@@ -16,6 +16,7 @@ const MODEL_MODALITY_LABELS = {
   speech: 'Speech',
   transcription: 'Transcription',
   decisions: 'Decisions',
+  '3d': '3D generation',
 } satisfies Record<ModelModality, string>
 
 function normalizeModalities(

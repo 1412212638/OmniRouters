@@ -88,6 +88,16 @@ func tasksToDto(tasks []*model.Task, isAdmin bool) []*dto.TaskDto {
 		result[i] = relay.TaskModel2Dto(task)
 		if isAdmin {
 			result[i].Poll404 = task.PrivateData.Poll404
+			if task.Platform == "doubao" && len(task.PrivateData.PluginState) > 0 {
+				var state struct {
+					Billing struct {
+						Pending bool `json:"reconciliation_pending"`
+					} `json:"billing"`
+				}
+				if common.Unmarshal(task.PrivateData.PluginState, &state) == nil {
+					result[i].ReconciliationPending = state.Billing.Pending
+				}
+			}
 		} else {
 			properties := task.Properties
 			properties.UpstreamModelName = ""

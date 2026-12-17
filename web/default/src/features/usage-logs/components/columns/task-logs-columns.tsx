@@ -1,5 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { FileImage, Music, Video } from 'lucide-react'
+import { Download, FileImage, Music, Video } from 'lucide-react'
+import { toast } from 'sonner'
 /* eslint-disable react-refresh/only-export-components */
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -77,6 +78,36 @@ function getTaskModelInfo(log: TaskLog): {
         ? upstreamModel
         : undefined,
   }
+}
+
+function ModelDownload({ taskId }: { taskId: string }) {
+  const { t } = useTranslation()
+  const [loading, setLoading] = useState(false)
+  const download = async () => {
+    setLoading(true)
+    try {
+      const response = await api.get(getDashboardTaskArtifactsURL(taskId))
+      const artifacts: { key: string; type: string; content_url: string }[] =
+        response.data?.data?.artifacts ?? []
+      const file = artifacts.find((item) => item.key === 'model' && item.type === 'file')
+      if (!file?.content_url) throw new Error('Missing model archive')
+      const link = document.createElement('a')
+      link.href = file.content_url
+      link.download = `${taskId}.zip`
+      link.rel = 'noreferrer'
+      link.click()
+    } catch {
+      toast.error(t('Failed to get download link'))
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <button className='flex items-center gap-1 text-xs hover:underline' type='button' disabled={loading} onClick={download}>
+      <Download className='size-3' />
+      {loading ? t('Loading') : t('Download 3D model')}
+    </button>
+  )
 }
 
 function DashboardTaskMediaPreviewCell({
@@ -308,6 +339,9 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
           return getTaskPreviewMedia(log, TASK_STATUS.SUCCESS, isVideoTask(log))
         }, [log])
 
+        if (log.status === TASK_STATUS.SUCCESS && ['image_to_3d', 'image_to_textured_3d', 'mesh_to_texture'].includes(log.action)) {
+          return <ModelDownload taskId={log.task_id} />
+        }
         if (previewMedia.length > 0) {
           return (
             <DashboardTaskMediaPreviewCell log={log} media={previewMedia} />
@@ -356,6 +390,9 @@ export function useTaskLogsColumns(isAdmin: boolean): ColumnDef<TaskLog>[] {
               onClick={() => setDialogOpen(true)}
             >
               {t('View details')}
+              {isAdmin && log.reconciliation_pending && (
+                <span className='text-amber-600'>{t('Pending reconciliation')}</span>
+              )}
               {isAdmin && log.poll_404 && (
                 <span className='text-muted-foreground'>
                   {t('Polling')} · HTTP 404 × {log.poll_404.count}

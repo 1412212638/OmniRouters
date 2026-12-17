@@ -397,29 +397,55 @@ const AUDIO_USAGE_PROFILE = {
   })).concat([{ label: "reference video · 10s", facts: { audio_seconds: 10, audio_task: "reference_to_audio", has_reference_video: true } }]),
 };
 
+const SEED3D_ALIAS = "doubao-seed3d-3.0";
+const SEED3D_VERSION = "doubao-seed3d-3-0-261128";
+const SEED3D_MODELS = [SEED3D_ALIAS, SEED3D_VERSION];
+const SEED3D_GEOMETRY = {
+  low: { tokens: 14000, min: 10000, max: 500000 },
+  medium: { tokens: 18000, min: 30000, max: 1000000 },
+  high: { tokens: 34000, min: 30000, max: 2000000 },
+  xhigh: { tokens: 42000, min: 1500000, max: 2500000 },
+  ultra: { tokens: 182000, min: 2000000, max: 3500000 },
+};
+const SEED3D_TEXTURE = { "4k": 24000, "8k": 36000 };
+const SEED3D_VIEWS = ["front_view", "back_view", "left_view", "right_view", "top_view", "bottom_view"];
+const SEED3D_PROFILE = {
+  models: SEED3D_MODELS,
+  schema: {
+    geometry_tokens: { type: "number", unit: "token", max: SEED3D_GEOMETRY.ultra.tokens, description: { en: "Geometry", zh: "几何生成" } },
+    texture_tokens: { type: "number", unit: "token", max: SEED3D_TEXTURE["8k"], description: { en: "Texture", zh: "纹理生成" } },
+    reconciliation_pending: { type: "boolean", pricingDisplay: "audit", description: { en: "Pending reconciliation", zh: "待核账" } },
+  },
+  examples: Object.keys(SEED3D_GEOMETRY).map(label => ({
+    label, facts: { geometry_tokens: SEED3D_GEOMETRY[label].tokens, texture_tokens: 0, reconciliation_pending: false },
+  })).concat(Object.keys(SEED3D_TEXTURE).map(label => ({
+    label, facts: { geometry_tokens: 0, texture_tokens: SEED3D_TEXTURE[label], reconciliation_pending: false },
+  }))),
+};
+
 export const meta = {
   apiVersion: 1,
   key: "doubao",
   name: "Doubao",
   icon: "Doubao.Color",
   description: {
-    en: "Volcengine Doubao Seedance video, Seedream image and SeedAudio audio generation",
-    zh: "火山引擎豆包 Seedance 视频生成、Seedream 图片生成与 SeedAudio 音频生成",
+    en: "Volcengine Doubao Seedance video, Seedream image, SeedAudio audio and Seed3D model generation",
+    zh: "火山引擎豆包 Seedance 视频生成、Seedream 图片生成、SeedAudio 音频生成与 Seed3D 三维模型生成",
   },
-  version: "1.7.1",
+  version: "1.8.0",
   author: { name: "QuantumNous" },
   channelTypes: [54, 45], // VolcEngine-type channels serve Ark video models with the same wire format
-  models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS), AUDIO_MODELS),
+  models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS), AUDIO_MODELS, SEED3D_MODELS),
   fetchMode: "per_task",
   upstreams: ["vendor", "new_api"],
   usageSchema: seedanceUsageSchema(DEFAULT_VIDEO_PROFILE),
   usageExamples: seedanceUsageExamples(DEFAULT_VIDEO_PROFILE),
   usageProfiles: capabilityUsageProfiles(VIDEO_MODELS, seedanceUsageSchema, seedanceUsageExamples).concat(
-    capabilityUsageProfiles(IMAGE_MODELS, seedreamUsageSchema, seedreamUsageExamples), AUDIO_USAGE_PROFILE
+    capabilityUsageProfiles(IMAGE_MODELS, seedreamUsageSchema, seedreamUsageExamples), AUDIO_USAGE_PROFILE, SEED3D_PROFILE
   ),
   routes: [
     { method: "POST", path: "/doubao/api/v3/contents/generations", type: "submit", models: AUDIO_MODELS, decode: "createAudio", render: "generationResult" },
-    { method: "POST", path: "/doubao/api/v3/contents/generations/tasks", type: "submit", models: Object.keys(VIDEO_MODELS), decode: "createTask", render: "taskCreated" },
+    { method: "POST", path: "/doubao/api/v3/contents/generations/tasks", type: "submit", models: Object.keys(VIDEO_MODELS).concat(SEED3D_MODELS), decode: "createTask", render: "taskCreated" },
     { method: "GET", path: "/doubao/api/v3/contents/generations/tasks/:task_id", type: "query", render: "taskStatus" },
     // The vendor image API answers synchronously and has no task to re-query;
     // the complete response is delivered once and never persisted.
@@ -886,6 +912,83 @@ function responsesOutputText(ctx, task) {
   return parts.join("\n\n");
 }
 
+function isSeed3D(ctx) {
+  return SEED3D_MODELS.includes(ctx.model) || SEED3D_MODELS.includes(ctx.upstreamModel);
+}
+
+function seed3DInputs(content) {
+  if (!Array.isArray(content) || !content.length || content.length > 7) throw new Error("expected 1-6 images and at most one GLB");
+  const views = new Set();
+  let mesh = false;
+  for (const item of content) {
+    if (!item || !["image_url", "file_url"].includes(item.type)) throw new Error("expected image_url or file_url");
+    const url = item[item.type]?.url;
+    const image = item.type === "image_url";
+    if (typeof url !== "string" || !/^https?:\/\/[^/\s?#]+[^\s]*$/i.test(url)) {
+      if (!image || typeof url !== "string" || !/^data:image\/(jpeg|png|webp|bmp|tiff|gif);base64,[a-zA-Z0-9+/]+={0,2}$/.test(url))
+        throw new Error("invalid " + item.type + ".url");
+      const payload = url.slice(url.indexOf(",") + 1);
+      const bytes = payload.length * 0.75 - (payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0);
+      if (payload.length % 4 || bytes >= 30 * 1024 * 1024) throw new Error("invalid or oversized image");
+    }
+    if (!image) {
+      if (mesh || item.role !== "mesh_to_texture") throw new Error("expected a single mesh_to_texture file");
+      mesh = true;
+      continue;
+    }
+    const view = item.role === undefined ? "front_view" : item.role;
+    if (!SEED3D_VIEWS.includes(view) || views.has(view)) throw new Error("invalid or duplicate image view");
+    views.add(view);
+  }
+  if (!views.has("front_view")) throw new Error("front_view is required");
+  return mesh;
+}
+
+function seed3DRequest(body) {
+  const mesh = seed3DInputs(body.content);
+  if (body.subdivision_level !== undefined) throw new Error("use face instead of subdivision_level");
+  if (body.texture !== undefined && (mesh || typeof body.texture !== "boolean")) throw new Error("invalid texture");
+  if (body.preserve_uv !== undefined && (!mesh || typeof body.preserve_uv !== "boolean")) throw new Error("invalid preserve_uv");
+  const textured = body.texture !== false;
+  const formats = ["glb", "usdz", "usd", "fbx", "obj", "3mf"];
+  if (!textured) formats.push("stl");
+  if (body.file_format !== undefined && !formats.includes(body.file_format)) throw new Error("invalid file_format");
+
+  let geometry = 0;
+  if (mesh) {
+    if (body.geometry_quality !== undefined || body.geometry_detail !== undefined || body.face !== undefined)
+      throw new Error("geometry parameters are invalid for mesh_to_texture");
+  } else {
+    const quality = body.geometry_quality;
+    if (typeof quality !== "string" || !Object.prototype.hasOwnProperty.call(SEED3D_GEOMETRY, quality))
+      throw new Error("geometry_quality must be low, medium, high, xhigh or ultra");
+    const tier = SEED3D_GEOMETRY[quality];
+    geometry = tier.tokens;
+    if (body.face !== undefined && (!Number.isInteger(body.face) || body.face < tier.min || body.face > tier.max))
+      throw new Error("face must be an integer between " + tier.min + " and " + tier.max);
+    if (body.geometry_detail !== undefined && (!["high", "xhigh", "ultra"].includes(quality) || !["smooth", "micro"].includes(body.geometry_detail)))
+      throw new Error("invalid geometry_detail for selected geometry_quality");
+  }
+  const resolution = body.texture_resolution === undefined ? "4k" : body.texture_resolution;
+  if ((!textured && body.texture_resolution !== undefined) || !["4k", "8k"].includes(resolution))
+    throw new Error("invalid texture_resolution");
+  let action = textured ? "image_to_textured_3d" : "image_to_3d";
+  if (mesh) action = "mesh_to_texture";
+  return { action, facts: { geometry_tokens: geometry, texture_tokens: textured ? SEED3D_TEXTURE[resolution] : 0, reconciliation_pending: false } };
+}
+
+function seed3DUsage(body) {
+  const details = body.usage?.completion_tokens_details;
+  const geometry = details?.geometry_tokens;
+  const texture = details?.texture_tokens;
+  if (!Number.isSafeInteger(geometry) || geometry < 0 || geometry > SEED3D_PROFILE.schema.geometry_tokens.max ||
+      !Number.isSafeInteger(texture) || texture < 0 || texture > SEED3D_PROFILE.schema.texture_tokens.max ||
+      (body.usage.completion_tokens !== undefined && body.usage.completion_tokens !== geometry + texture)) {
+    return { reconciliation_pending: true };
+  }
+  return { geometry_tokens: geometry, texture_tokens: texture };
+}
+
 function isAudioTask(ctx) {
   return AUDIO_MODELS.includes(ctx.model) || AUDIO_MODELS.includes(ctx.upstreamModel);
 }
@@ -962,6 +1065,9 @@ export const native = {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("request body must be an object");
     const model = trimmed(body.model);
     if (!model) throw new Error("model is required");
+    if (SEED3D_MODELS.includes(model)) {
+      return { kind: "submit", model, action: seed3DRequest(body).action, requestBody: body };
+    }
     if (body.content !== undefined && !Array.isArray(body.content)) throw new Error("content must be an array");
     validateNativeDuration(body.duration, "duration");
     validateNativeDuration(body.seconds, "seconds");
@@ -1003,13 +1109,22 @@ export const native = {
     return output;
   },
   taskStatus: function (ctx, task) {
+    const statusMap = { NOT_START: "queued", SUBMITTED: "queued", QUEUED: "queued", IN_PROGRESS: "running", SUCCESS: "succeeded", FAILURE: "failed" };
     if (task.data && typeof task.data === "object" && !Array.isArray(task.data)) {
       const output = Object.assign({}, task.data, { id: task.task_id });
+      if (SEED3D_MODELS.includes(task.model)) {
+        output.model = task.model;
+        if (!output.status) output.status = statusMap[task.status] || "queued";
+        if (task.status === "FAILURE" && !["failed", "expired", "cancelled"].includes(output.status)) {
+          output.status = "failed";
+        }
+        if (output.status === "failed" && !output.error && task.fail_reason) output.error = { message: task.fail_reason };
+      }
       delete output.callback_url;
       return output;
     }
-    const statusMap = { NOT_START: "queued", SUBMITTED: "queued", QUEUED: "queued", IN_PROGRESS: "running", SUCCESS: "succeeded", FAILURE: "failed" };
     const output = { id: task.task_id, status: statusMap[task.status] || "queued" };
+    if (SEED3D_MODELS.includes(task.model)) output.model = task.model;
     if (task.fail_reason) output.error = { message: task.fail_reason };
     return output;
   },
@@ -1035,6 +1150,16 @@ export const native = {
 };
 
 export function buildSubmitRequest(ctx) {
+  if (isSeed3D(ctx)) {
+    const model = ctx.upstreamModel || ctx.model;
+    const body = Object.assign({}, ctx.requestBody, { model: model === SEED3D_ALIAS ? SEED3D_VERSION : model });
+    return {
+      url: apiRoot(ctx) + "/api/v3/contents/generations/tasks",
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer " + ctx.apiKey },
+      body, action: seed3DRequest(body).action, rewriteModel: body.model,
+    };
+  }
   if (isAudioTask(ctx)) {
     const req = ctx.requestBody;
     const model = ctx.upstreamModel || ctx.model;
@@ -1127,10 +1252,15 @@ export function parseSubmitResponse(ctx, resp) {
     return { taskId: taskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%", url: trimmed(urls[0].url) } };
   }
   if (!resp.body || !resp.body.id) throw new Error("task_id is empty");
+  if (isSeed3D(ctx)) return { taskId: resp.body.id, taskData: resp.body };
   return { taskId: resp.body.id, taskData: resp.body, state: { seedance_video_input: videoBillingInput(ctx) } };
 }
 
 export function extractUsage(ctx) {
+  if (isSeed3D(ctx)) {
+    const request = seed3DRequest(ctx.requestBody);
+    return ctx.usagePurpose === "billing_ratios" ? null : request.facts;
+  }
   if (isAudioTask(ctx)) {
     // Ark accepts no requested output duration. Reserve its maximum, then settle actual milliseconds.
     const action = audioAction(ctx.requestBody);
@@ -1199,6 +1329,12 @@ export function parseTaskResult(ctx, body) {
   if (body.status === "pending" || body.status === "queued") return { status: "QUEUED", progress: "10%" };
   if (body.status === "processing" || body.status === "running") return { status: "IN_PROGRESS", progress: "50%" };
   if (body.status === "succeeded") {
+    if (isSeed3D(ctx)) {
+      const billing = seed3DUsage(body);
+      const result = { status: "SUCCESS", progress: "100%", url: trimmed(body.content?.file_url), state: { billing } };
+      if (!billing.reconciliation_pending) result.completionTokens = billing.geometry_tokens + billing.texture_tokens;
+      return result;
+    }
     const result = { status: "SUCCESS", progress: "100%", url: body.content && body.content.video_url ? body.content.video_url : "" };
     const usage = body.usage || {};
     const completionTokens = Number(usage.completion_tokens || 0);
@@ -1233,6 +1369,7 @@ export function listArtifacts(task) {
   }
   const content = data.content || {};
   const artifacts = [];
+  if (trimmed(content.file_url)) artifacts.push({ key: "model", type: "file", mimeType: "application/zip" });
   if (trimmed(content.video_url)) artifacts.push({ key: "video", type: "video" });
   if (trimmed(content.last_frame_url)) artifacts.push({ key: "last_frame", type: "image", mimeType: "image/jpeg" });
   return artifacts;
@@ -1249,7 +1386,7 @@ export function buildContentRequest(ctx) {
     url = index >= 0 ? trimmed(entries[index].url) : "";
   } else {
     const content = data.content || {};
-    const urls = { video: content.video_url, last_frame: content.last_frame_url };
+    const urls = { video: content.video_url, last_frame: content.last_frame_url, model: content.file_url };
     url = trimmed(urls[ctx.artifactKey]);
   }
   if (!url) throw new Error("artifact_not_found");
@@ -1260,6 +1397,7 @@ export function extractUsageOnComplete(task, taskResult, body) {
   if (isAudioTask(task)) return { audio_seconds: actualAudioSeconds(task.action, body) };
   if (imageTask(task)) return imageUsage(body || {}, imageProfile(task));
   if (!body || body.status !== "succeeded") return {};
+  if (isSeed3D(task)) return seed3DUsage(body);
   const facts = {};
   const usage = body.usage || {};
   let tokens = Number(usage.completion_tokens);

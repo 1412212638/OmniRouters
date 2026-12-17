@@ -60,6 +60,8 @@ type TaskDto struct {
 	Username   string          `json:"username,omitempty"`
 	Poll404    *TaskPoll404    `json:"poll_404,omitempty"`
 	Data       json.RawMessage `json:"data"`
+
+	ReconciliationPending bool `json:"reconciliation_pending,omitempty"`
 }
 
 // PublicVideoTask is the allowlist for client-facing video task queries.

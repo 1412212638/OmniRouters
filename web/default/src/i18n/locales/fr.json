@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "En attente de rapprochement",
+    "3D generation": "Génération 3D",
+    "3D model files": "Fichiers de modèle 3D",
+    "Image to mesh": "Image vers maillage",
+    "Image to textured model": "Image vers modèle texturé",
+    "Mesh texturing": "Texturage du maillage",
+    "Price per 1K tokens": "Prix pour 1 000 jetons",
+    "Estimated cost per 3D model": "Coût estimé par modèle 3D",
+    "Geometry quality": "Qualité géométrique",
+    "Mesh only": "Maillage seul",
+    "Final charges use actual geometry and texture tokens.": "La facturation repose sur les jetons de géométrie et de texture réellement utilisés.",
+    "Download 3D model": "Télécharger le modèle 3D",
+    "Failed to get download link": "Impossible d’obtenir le lien de téléchargement",
     "Invoice": "Facture",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "Pour les recharges, abonnez le webhook de production aux événements order.completed et checkout.expired.",
     "Payment under verification": "Paiement en cours de vérification",

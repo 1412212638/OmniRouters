@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+- 记录 [Seed3D 3.0 原生任务与计费](decisions/maintenance.md#seed3d-30-原生任务与计费)的双名称、三种生成方式、两项 Token 定价和本地验证范围。
+
 - 建立 [OmniRouters API 文档源文件](decisions/maintenance.md#omnirouters-api-文档源文件)的 Git 维护规则、插件对照索引和本地示例检查。
 
 - 补充 [Q4 原生协议](decisions/maintenance.md#vidu-q4-preview-积分结算)的鉴权、任务 ID、积分字段、客户文档和本地验证范围。

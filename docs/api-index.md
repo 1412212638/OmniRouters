@@ -9,6 +9,7 @@
 | Vidu Q4 Preview 与八款 Agent · 统一接口 | [视频生成 API](vidu-model-parameters.md) | [vidu](../plugins/tasks/vidu/plugin.js) |
 | Q4 Preview · 原生格式 | [Q4 Preview](vidu-q4-native-api.md) | [vidu](../plugins/tasks/vidu/plugin.js) |
 | Seedance · 原生格式 | [Seedance](seedance-model-parameters.md) | [doubao](../plugins/tasks/doubao/plugin.js) |
+| Seed3D 3.0 · 原生格式 | [Seed3D 3.0](seed3d-model-parameters.md) | [doubao](../plugins/tasks/doubao/plugin.js) |
 | MAGI-2 · 原生与 Ark 兼容格式 | [MAGI-2](magi-model-parameters.md) | [magi](../plugins/tasks/magi/plugin.js) |
 | MiniMax H3 · 原生格式 | [MiniMax H3](minimax-h3-model-parameters.md) | [hailuo](../plugins/tasks/hailuo/plugin.js) |
 | HappyWan · 原生格式 | [HappyWan](happywan-model-parameters.md) | [alibaba](../plugins/tasks/alibaba/plugin.js) |

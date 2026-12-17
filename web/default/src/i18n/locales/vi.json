@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "Chờ đối soát",
+    "3D generation": "Tạo 3D",
+    "3D model files": "Tệp mô hình 3D",
+    "Image to mesh": "Tạo lưới từ ảnh",
+    "Image to textured model": "Tạo mô hình có kết cấu từ ảnh",
+    "Mesh texturing": "Tạo kết cấu cho lưới",
+    "Price per 1K tokens": "Giá mỗi 1.000 token",
+    "Estimated cost per 3D model": "Chi phí ước tính mỗi mô hình 3D",
+    "Geometry quality": "Chất lượng hình học",
+    "Mesh only": "Chỉ lưới",
+    "Final charges use actual geometry and texture tokens.": "Phí cuối cùng dựa trên số token hình học và kết cấu thực tế.",
+    "Download 3D model": "Tải mô hình 3D",
+    "Failed to get download link": "Không lấy được liên kết tải xuống",
     "Invoice": "Hóa đơn",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "Để nạp ví, hãy đăng ký hai sự kiện order.completed và checkout.expired cho webhook môi trường chính thức.",
     "Payment under verification": "Đang xác minh thanh toán",

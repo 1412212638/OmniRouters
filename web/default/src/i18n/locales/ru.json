@@ -1,5 +1,18 @@
 {
   "translation": {
+    "Pending reconciliation": "Ожидает сверки",
+    "3D generation": "Генерация 3D",
+    "3D model files": "Файлы 3D-моделей",
+    "Image to mesh": "Сетка по изображению",
+    "Image to textured model": "Модель с текстурой по изображению",
+    "Mesh texturing": "Текстурирование сетки",
+    "Price per 1K tokens": "Цена за 1 000 токенов",
+    "Estimated cost per 3D model": "Примерная стоимость 3D-модели",
+    "Geometry quality": "Качество геометрии",
+    "Mesh only": "Только сетка",
+    "Final charges use actual geometry and texture tokens.": "Стоимость рассчитывается по фактическому расходу токенов геометрии и текстур.",
+    "Download 3D model": "Скачать 3D-модель",
+    "Failed to get download link": "Не удалось получить ссылку для скачивания",
     "Invoice": "Счёт",
     "For wallet top-ups, subscribe the production webhook to order.completed and checkout.expired.": "Для пополнения кошелька подпишите вебхук рабочей среды на события order.completed и checkout.expired.",
     "Payment under verification": "Платёж на проверке",
