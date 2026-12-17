@@ -186,6 +186,7 @@ test('factory Vidu price tables contain only supported selling conditions', asyn
       .href
   )
   const counts: Record<string, number> = {
+    'viduq4-preview': 5,
     'agent-mv-1.0': 10, 'agent-mv-2.0': 8, 'agent-explain-comic-1.0': 2,
     'agent-short-play-1.0': 2, 'agent-video-replicate-1.0': 3,
     'agent-general-film-1.0': 1, 'agent-ecommerce-ad-1.0': 1, 'agent-drama-ad-1.0': 3,
@@ -197,7 +198,11 @@ test('factory Vidu price tables contain only supported selling conditions', asyn
     const tiers = getTaskPricingDisplayTiers('tier("usage", u("credits") * 0.05)', schema, examples)
     assert.equal(tiers.length, count, model)
     assert.ok(tiers.every((tier) => !Object.hasOwn(tier.unitPrices, 'credits')))
-    if (model === 'agent-general-film-1.0') assert.deepEqual(tiers[0].unitPrices, { video_seconds: 2, compose_count: 0.05 })
+    if (model === 'viduq4-preview') {
+      assert.deepEqual(tiers.map(t => t.label), ['540p', '720p', '1080p', '2K', '4K'])
+      assert.deepEqual(tiers.map(t => t.unitPrices.billable_seconds.toFixed(2)), ['0.45', '0.80', '0.80', '1.60', '3.20'])
+    }
+    if (model === 'agent-general-film-1.0') assert.deepEqual(tiers[0].unitPrices, { video_seconds: 2 })
     if (model === 'agent-drama-ad-1.0') assert.deepEqual(tiers.map(t => t.unitPrices.billable_seconds.toFixed(2)), ['1.70', '1.05', '4.25'])
   }
 })

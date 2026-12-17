@@ -1,9 +1,48 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Version the OmniRouters model API documentation
+
+- At the user's request, registered seven customer Markdown guides in `docs/api-index.md` and made guide maintenance and request/response verification part of plugin changes in `AGENTS.md` Rule 3.4. Kept existing guide paths, selectable nodes, protocol-specific fields and the current Q4 plugin implementation together in Git. The maintenance rules add no production dependencies.
+- Ran `bun tests/api-docs.mjs` with local plugin decoders, request builders, response renderers and field checks. Verified 48 requests, 34 responses and 27 Bash syntax blocks. Gemini media placeholders use a Base64 fixture. Focused gateway and plugin Go tests passed. Paid generation, callbacks and Apifox publication remain unverified. Local commit pending, push pending.
+
+## 2026-12-17 - Expose Q4 Preview native creation and polling
+
+- Aligned the Q4 native customer guide with the MiniMax H3 and HappyWan layout. Grouped creation, polling and download under Quick Start, listed per-mode requirements, response fields, callbacks and troubleshooting. Examples use Bearer and document Token compatibility. Rechecked the five paths, four request and four response examples against the local plugin, Markdown table widths and three Bash blocks. Documentation only, pending commit and push.
+- Customer request for Q4's native API. Added the four POST paths and GET creations under `/ent/v2` in `router/task-plugin-protocol-router.go`, with route-local Token and Bearer support. `middleware/task_plugin.go` restricts the query to Q4 tasks in the caller's workspace. `plugins/tasks/vidu/plugin.js` uses the path to select the action, shares validation and credit settlement with the existing protocols and returns native fields with public task IDs. Native responses include valid reported credits. Existing unified responses and admin log visibility are preserved.
+- Added `docs/vidu-q4-native-api.md` and `router/vidu_q4_test.go`. Verified four submissions, five states, user and model isolation, wallet deltas, zero and missing usage, and failure refunds with SQLite and mock HTTP. Targeted Go suites, plugin registry, billing settings, 30 pricing tests, all 8 native JSON examples and 3 Bash syntax checks passed. Callback delivery, live generation and deployment remain unverified. Local changes pending commit and push.
+
+## 2026-12-17 - Add Q4 Preview to the Vidu plugin and refresh the customer guide
+
+- Local request for Q4 via the existing video API and credit-based settlement. Updated `plugins/tasks/vidu/plugin.js` to 1.3.0, `setting/billing_setting/builtin_billing.go` and `service/task_billing.go`. One credit price covers text, single-frame, first/last-frame and image/audio references. Five resolution estimates feed the reservation and catalog. Successful tasks use reported credits including zero. Invalid or missing usage retains the reservation for reconciliation. Existing agent prices, admin-only usage details and delivery paths are preserved.
+- Updated `docs/vidu-model-parameters.md` with selectable nodes, Q4 and the eight prior agents. Checked 17 JSON examples including 13 submissions and 3 Bash blocks with mock requests. The video editing page duplicates the image/audio reference request. Source video editing awaits a confirmed contract. Text and first/last-frame estimates reuse published image/reference rates.
+- Added `plugins/vidu_q4_test.go` and Q4 catalog checks. Updated stale expectations for the composition fee and the shared count boundary. Moved the admin defaults test to the pricing snapshot used by the current editor, covering Q4 and GPT-6 Astra. Targeted Go plugin, service, registry, adaptor, model and billing tests and 30 pricing tests passed. No paid Q4 generation or deployment. Local changes pending commit and push.
+- Applied the user's Q4 pricing screenshot to reservations and catalog estimates. The five rates are 9, 16, 16, 32 and 64 credits per second in ascending resolution order. Kept the existing 1,248-credit settlement limit independent of these estimates. Targeted Go tests covered the new reservations, higher actual usage, zero and invalid reports. All 30 frontend pricing tests passed locally. Pending commit and push.
+- Broader Go suites encountered Doubao Seedream and native video numeric-type failures and a zero-duration validation assertion. Reproduced these failures with a Go overlay using the original HEAD sources.
+
+## 2026-12-17 - Document three native video APIs
+
+- Added customer guides in `docs/minimax-h3-model-parameters.md`, `docs/happywan-model-parameters.md` and `docs/gemini-omni-model-parameters.md`. Documented the existing native routes, customer-selected nodes, media inputs, polling, usage and result handling. Preserved existing plugin behavior, pricing and prior guides.
+- Checked 14 example requests and 11 response objects with local plugins, 12 Bash blocks with Git Bash and the Omni decoding and follow-up scripts with simulated media. Live model availability, paid calls and Apifox publication remain unverified. Local documentation, pending commit and push.
+
+## 2026-12-17 - Use customer-selected API nodes in video guides
+
+- Updated `docs/seedance-model-parameters.md` and `docs/magi-model-parameters.md` at the user's request. Both use the dashboard API Info URL or the customer's dedicated node as the Apifox environment base and Bash `BASE_URL`. Preserved endpoint paths, complete signed URLs and MAGI-2 relative downloads.
+- Parsed 32 JSON examples and checked 9 Bash blocks with Git Bash and a mock curl for a root URL and a dedicated URL with a path and trailing slash. Local documentation only, pending commit and push. Live requests and Apifox publication remain unverified.
+
+## 2026-12-17 - Document Seedance native video API
+
+- Added `docs/seedance-model-parameters.md` for the five requested Seedance 2.0 and 2.5 aliases. Covers native creation, media and duration constraints, draft reuse, task queries, downloads, callbacks and token usage. Preserved the existing relay, prices and routes.
+- Checked the public API references and local plugin with 16 JSON payloads, including ten creation requests and five status/notification examples, plus syntax checks on three Bash blocks. Documentation only. No live generation, Apifox publication, commit or push.
+
 ## 2026-12-17 - Keep task details available alongside generated media
 
 - Local request to open successful task details in the default usage logs. Split Result and Details in the desktop task table and mobile cards. Result preserves media preview and full error dialogs. Details opens on every status and retains admin-only polling diagnostics. Legacy successful media URLs in fail_reason stay out of the error section.
 - Verified frontend typecheck, targeted lint and formatting, production build, five media tests and sixteen temporary Vitest component cases using mock task records and artifact responses. Live deployment and real playback were outside this check. Source commit `1ffecbb7f` included in the authorized push to `origin/main`.
+
+## 2026-12-17 - Refresh the MAGI-2 customer guide for Apifox
+
+- Rewrote `docs/magi-model-parameters.md` for the native and Ark interfaces in plugin 1.1.0. Customer examples use the registered prefix-free paths and describe parameters, polling, signed playback, idempotency and settlement. Internal channel selection belongs in maintenance notes. Existing routing and compatibility aliases are preserved.
+- Local verification covered 16 JSON examples, 6 Bash syntax checks, 7 creation examples against plugin routing and 5 task status examples against the response renderer. Documentation only, pending commit and push. Apifox publication, production channel availability and live generation were outside this check.
 
 ## 2026-12-17 - Extend MAGI-2 official Sand AI requests
 

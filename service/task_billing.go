@@ -214,7 +214,7 @@ func viduAuditModel(origin, upstream string) string {
 
 func hasViduCreditAudit(modelName string) bool {
 	switch modelName {
-	case "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0":
+	case "viduq4-preview", "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0":
 		return true
 	}
 	return false

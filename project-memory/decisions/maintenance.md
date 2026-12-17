@@ -1,10 +1,36 @@
 # 维护决策与约束
 
+## OmniRouters API 文档源文件
+
+2026-12-17 按用户要求，将[文档索引](../../docs/api-index.md)列出的七份 Markdown 作为客户 API 文档的 Git 维护源。[AGENTS.md 第 3.4 条](../../AGENTS.md#rule-34-maintain-omnirouters-customer-api-documentation-with-model-plugins)规定新增或修改模型插件时同步维护对应协议的客户文档，并验证请求和响应示例。新增指南要补充索引和[本地检查程序](../../tests/api-docs.mjs)。运行 `bun tests/api-docs.mjs`，按改动补充路由或插件验证，在[变更日志](../../docs/upstream-sync-log.md)记录结果。示例检查使用本地模拟数据，Apifox 发布状态、真实计费和各节点版本需单独核实。
+
+## Vidu Q4 Preview 积分结算
+
+2026-12-17 核实。[原生接入文档](../../docs/vidu-q4-native-api.md)使用 `/ent/v2` 下的 text2video、img2video、start-end2video、reference2video 和 GET tasks/{task_id}/creations。[路由](../../router/task-plugin-protocol-router.go)在这些路径兼容 Token 和 Bearer 网关密钥。[Vidu 插件](../../plugins/tasks/vidu/plugin.js)按路径确定生成方式，共用积分预扣和结算。原生创建返回公开 task_id，查询返回同值 id、state、creations 及有效的可选 credits。callback_url 直接透传，建议使用 payload 关联业务单。统一 API 的客户展示继续隐藏积分。[本地模拟](../../router/vidu_q4_test.go)已覆盖四个入口、账号与模型隔离、状态和余额。真实生成、回调与线上发布待验。协议来源见下方四种模式的官方说明。
+
+2026-12-17 按用户决定，[Vidu 插件](../../plugins/tasks/vidu/plugin.js) 1.3.0 的 `viduq4-preview` 与八款 Agent 共用积分定价方式。[默认单价](../../setting/billing_setting/builtin_billing.go)为每积分 0.05，按提交快照和成功查询中的有效 `credits` 结算，零值有效，缺失或异常保留预扣待核账。按用户提供的 Q4 Preview 图生／参考生成计价截图，540p、720p、1080p、2K、4K 预扣与广场估价分别采用每秒 9、16、16、32、64 积分。实际用量校验沿用原上限 1248 积分，超过预估的有效积分正常结算。文生和首尾帧暂用相同估值。参考[图生](https://platform.vidu.cn/docs/api-reference/video-models/vidu-q4-preview/image-to-video)、[文生](https://platform.vidu.cn/docs/api-reference/video-models/vidu-q4-preview/text-to-video)、[首尾帧](https://platform.vidu.cn/docs/api-reference/video-models/vidu-q4-preview/start-end-to-video)及[参考生成](https://platform.vidu.cn/docs/api-reference/video-models/vidu-q4-preview/reference-to-video)。[视频参考编辑](https://platform.vidu.cn/docs/api-reference/video-models/vidu-q4-preview/reference-to-vi)仅列图、音频参考字段，源视频编辑待确认。[客户文档](../../docs/vidu-model-parameters.md)统一以可选节点和 `/v1/videos` 为准。[插件测试](../../plugins/vidu_q4_test.go)为本地模拟，实际 Q4 扣费与生成待实测。
+
+## 三种视频原生接口的客户文档
+
+2026-12-17 按用户指定，Google 视频客户文档使用 [Gemini Omni](../../docs/gemini-omni-model-parameters.md) 的交互接口，按 [插件](../../plugins/tasks/astraflow/plugin.js) 从模型输出步骤提取 Base64 视频。[MiniMax H3](../../docs/minimax-h3-model-parameters.md) 和 [HappyWan](../../docs/happywan-model-parameters.md) 分别读取 `task.content.url` 和 `output.video_url`。沿用控制台节点或专属节点。核对 [H3 创建](https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md)、[查询](https://platform.minimax.io/docs/api-reference/video-generation-v2-query.md)、[H3 插件](../../plugins/tasks/hailuo/plugin.js)、[HappyWan 参数](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)、[插件](../../plugins/tasks/alibaba/plugin.js)及[路由](../../router/alibaba-native-router.go)。本地模拟通过，H3 Fast 和 Mini 的实际档位及各模型线上生成待核实。
+
+## 客户文档的 API 节点
+
+2026-12-17 按用户要求，[Q4 原生文档](../../docs/vidu-q4-native-api.md)沿用 [MiniMax H3](../../docs/minimax-h3-model-parameters.md) 和 [HappyWan](../../docs/happywan-model-parameters.md) 的格式。先列接口与鉴权，快速开始集中展示创建、查询、下载，再说明参数、分场景示例、响应与用量、可选回调和常见问题。示例统一使用 Bearer，Q4 另注明兼容 Token。示例已按本地插件核对，在线请求和回调待实测。
+
+2026-12-17 按用户要求，[Seedance](../../docs/seedance-model-parameters.md) 和 [MAGI-2](../../docs/magi-model-parameters.md) 的客户示例用 `BASE_URL` 表示「控制台 → API 信息」中的节点 URL 或分配给客户的专属节点 URL。已核对[面板](../../web/default/src/features/dashboard/components/overview/api-info-panel.tsx)和[复制操作](../../web/default/src/features/dashboard/components/overview/api-info-item.tsx)。仅对相对路径拼接节点地址，完整签名链接原样使用。已模拟验证 URL 拼接，实际节点以客户控制台或专属配置为准。
+
+## Seedance 原生视频客户文档
+
+2026-12-17 核对。[接入文档](../../docs/seedance-model-parameters.md)使用 `/api/v3/contents/generations/tasks` 创建和按 ID 查询，覆盖 2.0、2.0 Mini、2.0 Fast、2.5 和 2.5 Flash。核对[创建参数](https://www.volcengine.com/docs/82379/1520757)、[查询响应](https://www.volcengine.com/docs/82379/1521309)、[网关路由](../../router/api-router.go)、[插件](../../plugins/tasks/doubao/plugin.js)及[回调](../../service/doubao_callback.go)。2.5 系列的首帧、首尾帧、编辑和延长使用 adaptive，编辑时长为 -1。样片仅限 2.5 标准版 480p。示例通过本地插件检查，生产可用性和真实生成待核验。
+
 ## 任务日志结果和详情
 
 2026-12-17 本地核对。默认前端任务日志的[桌面表格](../../web/default/src/features/usage-logs/components/columns/task-logs-columns.tsx)与[手机卡片](../../web/default/src/features/usage-logs/components/usage-logs-mobile-card.tsx)独立展示结果和详情。所有状态允许查看详情，轮询 404 记录仅管理员可见。[历史视频数据](../../web/default/src/features/usage-logs/lib/task-media.ts)可能用 fail_reason 保存成功视频链接，详情只对未成功任务显示错误信息。模拟数据验证通过，线上显示待核实。
 
 ## MAGI-2 双渠道任务插件
+
+2026-12-17 用户选定同组优先使用 DMC，官方扩展请求在选路前排除 DMC。用户要求对客[接入文档](../../docs/magi-model-parameters.md)统一使用无前缀的原生和 Ark 路径，只说明客户可见的协议及参数，供应商、分组和选路逻辑限内部维护记录。已核对[路由](../../router/task-plugin-protocol-router.go)、[参数校验与响应](../../plugins/tasks/magi/plugin.js)及[选路过滤](../../model/channel_constraint.go)。实际分组、线上版本与 [Apifox 页面](https://apifox.omnirouters.com.cn/9828218m0)更新状态待确认。
 
 2026-12-17 本地核验。1.1.0 扩展官方原生和 Ark 创建、查询。扩展参数和 Ark 文生、多参等模式通过渠道筛选限定到非 /miga 的 MAGI 任务插件渠道，通用请求按已有分组和优先级选路，分组由管理员决定。按秒定价时自动时长 -1 预扣 30 秒，用任务状态区分自动与固定时长。成功时只接受 4–30 整数秒，异常用量保留预扣。素材入口支持 HTTPS 和 Ark 图片、音频数据 URI，未实现跨账户素材 ID 映射。下列官方文档和源码已复核，真实付费调用及线上部署待验证。
 

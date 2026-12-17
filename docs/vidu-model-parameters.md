@@ -1,143 +1,238 @@
-# Vidu 视频模型 API 参数说明
+# Vidu 视频生成 API · Q4 Preview 与八款 Agent
 
-本文面向 OmniRouters API 使用方，说明当前开放的八个 Vidu 视频模型如何通过统一的 OpenAI Video 接口调用。本文中的参数、请求与响应均以 OmniRouters 网关当前实现为准。
+通过 OmniRouters 的 `POST /v1/videos` 创建异步任务，保存返回的 `id`，轮询 `status`。当状态为 `completed` 时下载 MP4 成片。
 
-## 接口概览
+## 接口与鉴权
 
-所有模型使用相同的异步任务流程：
+登录 OmniRouters，进入 **控制台 → API 信息**，选择节点并复制完整 URL。已开通专属节点的客户，请使用分配给您的专属节点 URL。在 Apifox 中将其设为当前环境的**前置 URL**，去掉末尾的 `/`。下表路径已包含 `/v1`。
 
-1. 使用 OmniRouters API Key 调用创建接口。
-2. 保存响应中的任务 ID。
-3. 使用任务 ID 轮询状态，直到任务完成或失败。
-4. 任务成功后使用网关代理地址获取 MP4 成片。
+| 操作 | 方法 | 路径 |
+| --- | --- | --- |
+| 创建视频 | POST | `/v1/videos` |
+| 查询进度 | GET | `/v1/videos/{id}` |
+| 下载成片 | GET | `/v1/videos/{id}/content` |
 
-创建接口：
+三种请求均携带 `Authorization: Bearer <API_KEY>`。使用 OmniRouters API Key 替换占位符。创建时还需设置 `Content-Type: application/json`，查询和下载时请求体留空。
 
-    POST /v1/videos
+## 选择模型
 
-查询接口：
+| 任务 | `model` | 主要输入 |
+| --- | --- | --- |
+| Q4 Preview | `viduq4-preview` | 文字、首帧、首尾帧，或多张参考图与可选音频 |
+| AI MV 1.0 | `agent-mv-1.0` | 歌曲和参考图 |
+| AI MV 2.0 | `agent-mv-2.0` | 歌曲，按模式提供参考图或人脸图 |
+| 解说剧 | `agent-explain-comic-1.0` | 剧本及角色、场景素材 |
+| 短剧 | `agent-short-play-1.0` | 剧本、素材和可选目标时长 |
+| 视频复刻 | `agent-video-replicate-1.0` | 源视频，可附提示词和参考图 |
+| 通用成片 | `agent-general-film-1.0` | 参考图和目标时长 |
+| 电商成片 | `agent-ecommerce-ad-1.0` | 商品图片，可设置旁白语言和创意片段 |
+| 剧集广告 | `agent-drama-ad-1.0` | 剧情、时长，可附图片和参考视频 |
 
-    GET /v1/videos/{video_id}
+## 快速开始 · 生成一段 3 秒视频
 
-获取成片：
-
-    GET /v1/videos/{video_id}/content
-
-请求使用 JSON：
-
-    Authorization: Bearer YOUR_OMNIROUTERS_API_KEY
-    Content-Type: application/json
-
-请求体中的 model 填写下表中的 OmniRouters 模型 ID。本文示例中的参考图片、音频、参考视频和回调地址均使用网关及生成服务能够访问的 HTTP(S) URL。其他素材传输形式不在本文说明范围内。
-
-| 模型名称 | model |
-| --- | --- |
-| AI MV 1.0 | agent-mv-1.0 |
-| AI MV 2.0 | agent-mv-2.0 |
-| 解说剧 | agent-explain-comic-1.0 |
-| 短剧 | agent-short-play-1.0 |
-| 视频复刻 | agent-video-replicate-1.0 |
-| 通用成片 | agent-general-film-1.0 |
-| 电商成片 | agent-ecommerce-ad-1.0 |
-| 剧集广告 | agent-drama-ad-1.0 |
-
-## 通用创建、轮询和下载
+以下示例使用 Bash 和 cURL。在同一终端中设置环境变量 `OMNIROUTERS_API_KEY`，将 `<节点 URL>` 替换为完整节点地址（含 `https://`）。示例任务 ID、时间戳、媒体链接均为示意值。
 
 ### 创建任务
 
-以下是创建任务的通用调用形式。将 JSON 请求体替换为对应模型章节中的示例。
+```bash
+BASE_URL='<节点 URL>'
+VIDEOS_URL="${BASE_URL%/}/v1/videos"
+curl -sS "$VIDEOS_URL" \
+  -H "Authorization: Bearer $OMNIROUTERS_API_KEY" \
+  -H 'Content-Type: application/json' \
+  --data-binary @- <<'JSON'
+{
+  "model": "viduq4-preview",
+  "prompt": "清晨，镜头缓慢推近，一颗露珠从竹叶尖落入水面，泛起一圈涟漪。",
+  "duration": 3,
+  "resolution": "540p",
+  "aspect_ratio": "16:9",
+  "audio": false
+}
+JSON
+```
 
-    curl https://YOUR_GATEWAY_HOST/v1/videos \
-      -H "Authorization: Bearer YOUR_OMNIROUTERS_API_KEY" \
-      -H "Content-Type: application/json" \
-      -d '{
-        "model": "agent-mv-1.0",
-        "audio_url": "https://media.example.com/song.mp3",
-        "images": ["https://media.example.com/reference.jpg"]
-      }'
+创建成功后，保存完整的 `id`。每次发送创建请求都会提交新任务。若创建请求超时，请先在控制台核对任务记录。
 
-创建成功后返回视频任务对象。初始状态通常为 queued，也可能短暂显示 unknown。
-
-    {
-      "id": "video_task_01",
-      "object": "video",
-      "model": "agent-mv-1.0",
-      "status": "queued",
-      "progress": 0,
-      "created_at": 1796918400
-    }
-
-id 是本接口返回的任务 ID，后续查询时使用该值。创建成功表示任务已被网关接受，不代表视频已经生成。
+```json
+{
+  "id": "task_0123456789abcdefghijklmnopqrstuv",
+  "object": "video",
+  "model": "viduq4-preview",
+  "status": "queued",
+  "progress": 0,
+  "created_at": 1796918400
+}
+```
 
 ### 查询任务
 
-    curl https://YOUR_GATEWAY_HOST/v1/videos/video_task_01 \
-      -H "Authorization: Bearer YOUR_OMNIROUTERS_API_KEY"
+把 `TASK_ID` 换成创建时返回的 `id`，建议每隔 10–15 秒查询一次。初次查询若返回 `unknown`，可稍后再查。
 
-处理中响应示例：
+```bash
+TASK_ID='task_0123456789abcdefghijklmnopqrstuv'
+curl -sS "$VIDEOS_URL/$TASK_ID" \
+  -H "Authorization: Bearer $OMNIROUTERS_API_KEY"
+```
 
-    {
-      "id": "video_task_01",
-      "object": "video",
-      "model": "agent-mv-1.0",
-      "status": "in_progress",
-      "progress": 35,
-      "created_at": 1796918400
-    }
+```json
+{
+  "id": "task_0123456789abcdefghijklmnopqrstuv",
+  "object": "video",
+  "model": "viduq4-preview",
+  "status": "in_progress",
+  "progress": 35,
+  "created_at": 1796918400
+}
+```
 
-status 的取值如下：
+| `status` | 含义 | 客户端处理 |
+| --- | --- | --- |
+| `unknown` | 状态暂时未确认 | 稍后再查，持续出现时核对任务日志 |
+| `queued` | 排队中 | 继续查询 |
+| `in_progress` | 生成中 | 继续查询 |
+| `completed` | 已完成 | 停止查询并下载 |
+| `failed` | 已失败 | 停止查询，查看 `error` |
 
-| status | 含义 |
-| --- | --- |
-| unknown | 网关暂时无法将当前任务状态映射为已知状态。可继续查询。 |
-| queued | 任务已排队，等待处理。 |
-| in_progress | 任务正在生成。 |
-| completed | 视频已生成。 |
-| failed | 任务失败。 |
-
-progress 为 0–100 的整数百分比。排队期间进度可能保持不变。completed_at 字段的当前实际语义见下方响应字段说明。
+请根据 `status` 判断是否完成。进度可能长时间停留在同一数值，处理中也可能返回 `completed_at`。
 
 ### 成功响应与下载
 
-任务完成后，响应包含 metadata.proxy_url。建议使用这个网关代理地址下载成片。
+```json
+{
+  "id": "task_0123456789abcdefghijklmnopqrstuv",
+  "object": "video",
+  "model": "viduq4-preview",
+  "status": "completed",
+  "progress": 100,
+  "created_at": 1796918400,
+  "completed_at": 1796918520,
+  "metadata": {
+    "url": "https://media.example.com/result.mp4?signature=EXAMPLE",
+    "proxy_url": "https://node.example.com/v1/videos/task_0123456789abcdefghijklmnopqrstuv/content"
+  }
+}
+```
 
-    {
-      "id": "video_task_01",
-      "object": "video",
-      "model": "agent-mv-1.0",
-      "status": "completed",
-      "progress": 100,
-      "created_at": 1796918400,
-      "completed_at": 1796918520,
-      "metadata": {
-        "url": "https://temporary-media.example.com/result.mp4",
-        "proxy_url": "https://YOUR_GATEWAY_HOST/v1/videos/video_task_01/content"
-      }
-    }
+可使用返回的完整 `metadata.proxy_url`，也可像下面这样在原节点按任务 ID 下载。`metadata.url` 为临时媒体直链，直接使用时保留签名参数，鉴权头仅发送给 OmniRouters 节点。任务完成后请及时保存文件，尤其是通用成片和短剧。
 
-    curl "https://YOUR_GATEWAY_HOST/v1/videos/video_task_01/content" \
-      -H "Authorization: Bearer YOUR_OMNIROUTERS_API_KEY" \
-      --output result.mp4
-
-metadata.url 是生成服务提供的原始媒体地址，可能带有时效限制。metadata.proxy_url 是网关代理下载地址。集成方应优先使用 proxy_url。任务未成功时不会提供可用成片地址。
+```bash
+curl -fLsS "$VIDEOS_URL/$TASK_ID/content" \
+  -H "Authorization: Bearer $OMNIROUTERS_API_KEY" \
+  -o result.mp4
+```
 
 ### 失败响应
 
-    {
-      "id": "video_task_01",
-      "object": "video",
-      "model": "agent-mv-1.0",
-      "status": "failed",
-      "progress": 30,
-      "created_at": 1796918400,
-      "completed_at": 1796918460,
-      "error": {
-        "code": "video_generation_failed",
-        "message": "Video generation failed. Please retry or contact support with the task ID."
-      }
-    }
+```json
+{
+  "id": "task_0123456789abcdefghijklmnopqrstuv",
+  "object": "video",
+  "model": "viduq4-preview",
+  "status": "failed",
+  "progress": 30,
+  "created_at": 1796918400,
+  "completed_at": 1796918460,
+  "error": {
+    "code": "video_generation_failed",
+    "message": "Video generation failed. Please retry or contact support with the task ID."
+  }
+}
+```
 
-失败响应中的 error.code 和 error.message 是网关提供的公开错误信息。常见错误码包括 invalid_request、content_policy_violation、invalid_media_billing 和 video_generation_failed。具体错误以实际响应为准。
+记录 `error.code` 和 `error.message`。常见错误码包括 `invalid_request`、`content_policy_violation`、`invalid_media_billing` 和 `video_generation_failed`。如需协助，请提供任务 ID 和请求时间，并遮盖密钥与签名链接。
+
+## Q4 Preview
+
+模型 ID 为 `viduq4-preview`。支持生成带对白和音效的视频，也可以输出静音画面。所有模式均提交到 `POST /v1/videos`。以下示例可直接粘贴到 Apifox 的 Body → JSON，请将素材地址替换成真实直链。
+
+模型广场展示各分辨率的预估秒价。提交任务时，系统根据请求时长和分辨率预扣费用。生成成功后按实际用量和提交时的价格结算，多退少补。生成失败会退回预扣费用。如果暂时无法确认实际用量，系统会保留预扣金额等待核账。最终金额请在控制台账单中查看。
+
+### 选择生成方式
+
+| `action` | `images` | `prompt` | 生成方式 |
+| --- | --- | --- | --- |
+| `text_to_video` | 省略 | 必填 | 根据文字生成，示例见快速开始 |
+| `image_to_video` | 1 张 | 可选 | 使用图片作为第一帧，提示词控制画面运动 |
+| `first_tail_to_video` | 2 张，依次为首帧、尾帧 | 必填 | 在两张指定画面间生成过渡 |
+| `reference_to_video` | 1–15 张 | 必填 | 参考主体、场景和风格，另可提供 0–3 段音频 |
+
+省略 `action` 时，网关按 0、1、2、3–15 张图片依次选择上表四种模式。传入非空 `sounds` 时自动使用参考模式。**只有一两张参考图时，请显式填写 `"action": "reference_to_video"`**，避免将参考图当作首帧或尾帧。
+
+### 参数表
+
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `model` | string | 必填 | `viduq4-preview` |
+| `action` | string | 自动判断 | 按上表选择生成方式 |
+| `prompt` | string | 按模式 | 最多 20,000 个字符。可写主体、动作、镜头、对白和环境声音 |
+| `images` | string[] | 按模式 | 按顺序提交图片，类型和数量见上表 |
+| `sounds` | string[] | 省略 | 仅参考模式，按顺序传入最多 3 段 MP3，每段 3–12 秒 |
+| `duration` | integer | 5 | 3–16 秒，填整数。兼容 `seconds`，同时传入时数值须相同 |
+| `resolution` | string | `720p` | `540p`、`720p`、`1080p`、`2K`、`4K`，注意大小写 |
+| `aspect_ratio` | string | `16:9` | 文生和参考模式支持 `1:1`、`9:16`、`16:9`、`3:4`、`4:3`。单图和首尾帧模式请省略，画幅由图片决定 |
+| `audio` | boolean | `true` | `true` 同步生成声音，`false` 静音 |
+| `is_rec` | boolean | `true` | 仅单图模式，控制是否扩写提示词 |
+| `seed` | integer | 0 | 省略或传 0 使用随机种子 |
+| `watermark` | boolean | 可选 | 需要明确控制水印时显式填写 `true` 或 `false` |
+| `wm_position` | integer | 3 | 水印位置，1 左上、2 右上、3 右下、4 左下 |
+| `wm_url` | string | 可选 | 自定义水印图片 HTTP(S) 地址 |
+| `payload` | string | 可选 | 自定义业务标记，最多 1,048,576 个字符 |
+| `meta_data` | string | 可选 | JSON 编码的元数据字符串，例如 `"{\"Label\":\"demo\"}"` |
+| `callback_url` | string | 可选 | 接收状态通知的公网 HTTP(S) 地址。以本次创建返回的 `id` 轮询确认结果 |
+
+图片支持 PNG、JPEG、JPG、WebP，单个图片或音频文件最大 50 MB。推荐提供可匿名下载的 HTTPS 文件直链。小图片也可使用 `data:image/png;base64,<编码内容>`。整个请求体应小于 20 MiB，Base64 编码后体积会增加。
+
+### 单张图片生成视频
+
+```json
+{
+  "model": "viduq4-preview",
+  "action": "image_to_video",
+  "images": ["https://media.example.com/lantern.jpg"],
+  "prompt": "让灯笼轻轻摇摆，远处的灯光慢慢亮起。保持镜头固定。",
+  "duration": 5,
+  "resolution": "720p",
+  "audio": true,
+  "is_rec": false,
+  "watermark": false,
+  "seed": 0
+}
+```
+
+### 首尾帧过渡
+
+```json
+{
+  "model": "viduq4-preview",
+  "action": "first_tail_to_video",
+  "images": ["https://media.example.com/dawn.jpg", "https://media.example.com/noon.jpg"],
+  "prompt": "从清晨过渡到正午，云影从山坡缓慢移过，保持地平线稳定。",
+  "duration": 6,
+  "resolution": "1080p",
+  "audio": false
+}
+```
+
+### 多图与音频参考
+
+```json
+{
+  "model": "viduq4-preview",
+  "action": "reference_to_video",
+  "images": ["https://media.example.com/studio.jpg", "https://media.example.com/guide.png"],
+  "sounds": ["https://media.example.com/voice.mp3"],
+  "prompt": "在参考图1的场景中，参考图2的讲解员使用参考音频1的音色说：“欢迎来到我们的陶艺工作室。”",
+  "aspect_ratio": "9:16",
+  "duration": 8,
+  "resolution": "2K",
+  "audio": true
+}
+```
+
+### 用量与下载
+
+提交时按请求时长和分辨率预估费用，成功后按实际用量结算，多退少补。失败时退还预扣，明细可在控制台账单中查看。Q4 成片直链通常有效 24 小时，请及时转存。
 
 ## AI MV 1.0
 
@@ -152,19 +247,21 @@ metadata.url 是生成服务提供的原始媒体地址，可能带有时效限�
 | quality | string | 否 | standard | 生成品质，可选 standard、high。 |
 | lip_sync | boolean | 否 | false | 是否启用对口型。540p 不支持 true。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-mv-1.0",
-      "audio_url": "https://media.example.com/song.mp3",
-      "images": [
-        "https://media.example.com/performer.jpg",
-        "https://media.example.com/stage.jpg"
-      ],
-      "resolution": "720p",
-      "quality": "standard",
-      "lip_sync": false
-    }
+```json
+{
+  "model": "agent-mv-1.0",
+  "audio_url": "https://media.example.com/song.mp3",
+  "images": [
+    "https://media.example.com/performer.jpg",
+    "https://media.example.com/stage.jpg"
+  ],
+  "resolution": "720p",
+  "quality": "standard",
+  "lip_sync": false
+}
+```
 
 ## AI MV 2.0
 
@@ -179,25 +276,29 @@ metadata.url 是生成服务提供的原始媒体地址，可能带有时效限�
 | images | string[] | 按模式 | — | 最多 6 张参考图。perform 和 dance 模式至少提供 1 张。 |
 | lip_ref_urls | string[] | 按模式 | — | sing 和 sing_perform 模式必填 1–2 张人脸参考图。perform 和 dance 模式不能提供此字段。 |
 
-请求示例，演绎模式：
+### 演绎模式
 
-    {
-      "model": "agent-mv-2.0",
-      "audio_url": "https://media.example.com/song.mp3",
-      "resolution": "1080p",
-      "mode": "perform",
-      "images": ["https://media.example.com/performer.jpg"]
-    }
+```json
+{
+  "model": "agent-mv-2.0",
+  "audio_url": "https://media.example.com/song.mp3",
+  "resolution": "1080p",
+  "mode": "perform",
+  "images": ["https://media.example.com/performer.jpg"]
+}
+```
 
-请求示例，演唱并演绎模式：
+### 演唱并演绎模式
 
-    {
-      "model": "agent-mv-2.0",
-      "audio_url": "https://media.example.com/song.mp3",
-      "resolution": "720p",
-      "mode": "sing_perform",
-      "lip_ref_urls": ["https://media.example.com/face.jpg"]
-    }
+```json
+{
+  "model": "agent-mv-2.0",
+  "audio_url": "https://media.example.com/song.mp3",
+  "resolution": "720p",
+  "mode": "sing_perform",
+  "lip_ref_urls": ["https://media.example.com/face.jpg"]
+}
+```
 
 ## 解说剧
 
@@ -229,25 +330,27 @@ metadata.url 是生成服务提供的原始媒体地址，可能带有时效限�
 | type | string | 是 | 素材类型，可选 character、scene、tool。 |
 | name | string | 是 | 素材名称，最多 30 个字符。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-explain-comic-1.0",
-      "script_name": "星海来信",
-      "script_content": "夜色降临，林间亮起一束微光。少女循着光芒走向森林深处。",
-      "assets": [
-        {"id": "character-1", "type": "character", "name": "少女"},
-        {"id": "scene-1", "type": "scene", "name": "夜晚森林"}
-      ],
-      "resolution": "1080p",
-      "aspect_ratio": "9:16",
-      "style": "电影感写实",
-      "quality": "high",
-      "language": "zh",
-      "tts_speed": 1.1,
-      "enable_lipsync": true,
-      "add_subtitle": true
-    }
+```json
+{
+  "model": "agent-explain-comic-1.0",
+  "script_name": "星海来信",
+  "script_content": "夜色降临，林间亮起一束微光。少女循着光芒走向森林深处。",
+  "assets": [
+    {"id": "character-1", "type": "character", "name": "少女"},
+    {"id": "scene-1", "type": "scene", "name": "夜晚森林"}
+  ],
+  "resolution": "1080p",
+  "aspect_ratio": "9:16",
+  "style": "电影感写实",
+  "quality": "high",
+  "language": "zh",
+  "tts_speed": 1.1,
+  "enable_lipsync": true,
+  "add_subtitle": true
+}
+```
 
 ## 短剧
 
@@ -268,24 +371,26 @@ metadata.url 是生成服务提供的原始媒体地址，可能带有时效限�
 | upload_image_url | string | 否 | — | upload 布置模式使用的场景图片 HTTP(S) 地址。 |
 | callback_url | string | 否 | — | 任务回调地址。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-short-play-1.0",
-      "script_name": "雨夜来客",
-      "script_content": "第一幕：雨夜，敲门声突然响起。周然走到门边，透过猫眼看见一位浑身湿透的陌生人。",
-      "assets": [
-        {"id": "character-1", "type": "character", "name": "周然"},
-        {"id": "scene-1", "type": "scene", "name": "公寓门厅"}
-      ],
-      "resolution": "720p",
-      "aspect_ratio": "9:16",
-      "style": "电影感写实",
-      "quality": "standard",
-      "duration": 0,
-      "placement": "upload",
-      "upload_image_url": "https://media.example.com/apartment-lobby.jpg"
-    }
+```json
+{
+  "model": "agent-short-play-1.0",
+  "script_name": "雨夜来客",
+  "script_content": "第一幕：雨夜，敲门声突然响起。周然走到门边，透过猫眼看见一位浑身湿透的陌生人。",
+  "assets": [
+    {"id": "character-1", "type": "character", "name": "周然"},
+    {"id": "scene-1", "type": "scene", "name": "公寓门厅"}
+  ],
+  "resolution": "720p",
+  "aspect_ratio": "9:16",
+  "style": "电影感写实",
+  "quality": "standard",
+  "duration": 0,
+  "placement": "upload",
+  "upload_image_url": "https://media.example.com/apartment-lobby.jpg"
+}
+```
 
 ## 视频复刻
 
@@ -311,18 +416,20 @@ quality 允许值按分辨率区分：
 | 720p | fast、standard、plus、medium、high |
 | 1080p | fast、standard、plus、high |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-video-replicate-1.0",
-      "video_url": "https://media.example.com/source-video.mp4",
-      "resolution": "720p",
-      "quality": "standard",
-      "aspect_ratio": "9:16",
-      "images": ["https://media.example.com/reference.jpg"],
-      "prompt": "保留主体动作，参考原视频的镜头节奏。",
-      "remove_audio": false
-    }
+```json
+{
+  "model": "agent-video-replicate-1.0",
+  "video_url": "https://media.example.com/source-video.mp4",
+  "resolution": "720p",
+  "quality": "standard",
+  "aspect_ratio": "9:16",
+  "images": ["https://media.example.com/reference.jpg"],
+  "prompt": "保留主体动作，参考原视频的镜头节奏。",
+  "remove_audio": false
+}
+```
 
 ## 通用成片
 
@@ -338,18 +445,20 @@ quality 允许值按分辨率区分：
 | payload | string | 否 | — | 传递给模型的附加参数字符串，最多 1,048,576 个字符。 |
 | callback_url | string | 否 | — | 任务回调地址。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-general-film-1.0",
-      "images": [
-        "https://media.example.com/scene-1.jpg",
-        "https://media.example.com/scene-2.jpg"
-      ],
-      "duration": 10,
-      "aspect_ratio": "16:9",
-      "prompt": "制作一段连贯的城市旅行短片。"
-    }
+```json
+{
+  "model": "agent-general-film-1.0",
+  "images": [
+    "https://media.example.com/scene-1.jpg",
+    "https://media.example.com/scene-2.jpg"
+  ],
+  "duration": 10,
+  "aspect_ratio": "16:9",
+  "prompt": "制作一段连贯的城市旅行短片。"
+}
+```
 
 ## 电商成片
 
@@ -368,17 +477,19 @@ quality 允许值按分辨率区分：
 | resolution | string | 否 | 1080p | 输出固定为 1080p。显式提供时只接受 1080p。 |
 | callback_url | string | 否 | — | 任务回调地址。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-ecommerce-ad-1.0",
-      "images": ["https://media.example.com/product-front.jpg"],
-      "prompt": "展示保温杯外观、杯盖细节和倒水效果，突出便携与保温。",
-      "duration": 15,
-      "aspect_ratio": "9:16",
-      "language": "zh",
-      "creative": false
-    }
+```json
+{
+  "model": "agent-ecommerce-ad-1.0",
+  "images": ["https://media.example.com/product-front.jpg"],
+  "prompt": "展示保温杯外观、杯盖细节和倒水效果，突出便携与保温。",
+  "duration": 15,
+  "aspect_ratio": "9:16",
+  "language": "zh",
+  "creative": false
+}
+```
 
 ## 剧集广告
 
@@ -402,20 +513,22 @@ quality 允许值按分辨率区分：
 | wm_url | string | 否 | — | 自定义水印图片 HTTP(S) URL。 |
 | callback_url | string | 否 | — | 任务回调地址。 |
 
-请求示例：
+### 创建请求
 
-    {
-      "model": "agent-drama-ad-1.0",
-      "prompt": "客人走进咖啡馆点了一杯冰咖啡，店主制作饮品并将新品递给客人，最后展示杯身标识。",
-      "duration": 15,
-      "resolution": "720p",
-      "mode": "fast",
-      "aspect_ratio": "9:16",
-      "images": ["https://media.example.com/cafe.jpg"],
-      "video_urls": ["https://media.example.com/reference.mp4"],
-      "bgm": true,
-      "watermark": false
-    }
+```json
+{
+  "model": "agent-drama-ad-1.0",
+  "prompt": "客人走进咖啡馆点了一杯冰咖啡，店主制作饮品并将新品递给客人，最后展示杯身标识。",
+  "duration": 15,
+  "resolution": "720p",
+  "mode": "fast",
+  "aspect_ratio": "9:16",
+  "images": ["https://media.example.com/cafe.jpg"],
+  "video_urls": ["https://media.example.com/reference.mp4"],
+  "bgm": true,
+  "watermark": false
+}
+```
 
 ## 响应字段说明
 
@@ -441,8 +554,8 @@ quality 允许值按分辨率区分：
 - 每次请求最多可携带 20 MiB 序列化后的模型参数。超出限制时请求会被拒绝。
 - 脚本及素材内容仍需符合生成服务的内容要求。通过网关参数校验不代表素材一定能被生成服务读取或接受。
 - 解说剧和短剧的 assets 可以省略，网关会按空数组处理。为避免上游因没有素材而拒绝请求，建议至少提供一个角色或场景素材。短剧空素材曾在实测中被上游拒绝。
-- 任务查询响应不会返回供应商侧计费明细。任务成功后可通过 metadata.proxy_url 下载成片。
+- 任务成功后可通过 `metadata.proxy_url` 下载成片。计费明细请查看控制台账单。
 
-## 实测记录
+## 八款 Agent 的历史实测记录
 
-2026-12-11 在本地网关使用该接口完成了八个模型的真实任务验证。任务状态均到达 completed。七个模型的代理地址检查返回 200 video/mp4。短剧任务查询成功，但延迟检查其代理地址时收到 403，未能确认该次视频内容可通过代理下载。该记录用于说明实测范围，不代表所有请求的结果保证。
+2026-12-11 在本地网关使用该接口完成了八款 Agent 模型的真实任务验证。任务状态均到达 completed。七个模型的代理地址检查返回 200 video/mp4。短剧任务查询成功，但延迟检查其代理地址时收到 403，未能确认该次视频内容可通过代理下载。该记录用于说明实测范围，不代表所有请求的结果保证。

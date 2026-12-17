@@ -1254,6 +1254,10 @@ func renderTaskPluginQuery(
 	views := make([]map[string]any, 0, len(taskIDs))
 	for _, taskID := range taskIDs {
 		task := tasksByID[taskID]
+		if task != nil && pinned.Plugin.Meta.Key == "vidu" && pinned.Route.Path == "/ent/v2/tasks/:task_id/creations" &&
+			task.Properties.OriginModelName != "viduq4-preview" {
+			task = nil
+		}
 		if task != nil && pinned.Plugin.Meta.Key == "magi" {
 			arkTask := task.Action == "first_frame" || task.Action == "first_last_frame" ||
 				task.Action == "ark_text_to_video" || task.Action == "ark_reference_to_video"

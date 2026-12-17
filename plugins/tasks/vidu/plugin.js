@@ -1,3 +1,15 @@
+const Q4_MODEL = "viduq4-preview";
+const Q4_NATIVE_ACTIONS = {
+  "/ent/v2/text2video": "text_to_video",
+  "/ent/v2/img2video": "image_to_video",
+  "/ent/v2/start-end2video": "first_tail_to_video",
+  "/ent/v2/reference2video": "reference_to_video",
+};
+// Use the account's image/reference estimates for all four generation modes.
+const Q4_CREDITS_PER_SECOND = { "540p": 9, "720p": 16, "1080p": 16, "2K": 32, "4K": 64 };
+// Keep the existing settlement guard independent of the reservation estimate.
+const Q4_MAX_CREDITS = 16 * 78;
+
 const REPLICATE_QUALITY_BY_RESOLUTION = {
   "540p": ["fast", "standard"],
   "720p": ["fast", "standard", "plus", "medium", "high"],
@@ -13,10 +25,10 @@ export const meta = {
     en: "Shengshu Vidu video generation, AI music videos, narrated dramas, short plays, and one-click video solutions",
     zh: "生数 Vidu 视频生成、AI MV、解说剧、短剧和一键视频方案",
   },
-  version: "1.2.0",
+  version: "1.3.0",
   author: { name: "QuantumNous" },
   channelTypes: [52],
-  models: ["viduq2", "viduq1", "vidu2.0", "vidu1.5", "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0"],
+  models: [Q4_MODEL, "viduq2", "viduq1", "vidu2.0", "vidu1.5", "agent-mv-1.0", "agent-mv-2.0", "agent-explain-comic-1.0", "agent-short-play-1.0", "agent-video-replicate-1.0", "agent-general-film-1.0", "agent-ecommerce-ad-1.0", "agent-drama-ad-1.0"],
   fetchMode: "per_task",
   usageSchema: {
     credits: {
@@ -44,6 +56,18 @@ export const meta = {
     { label: "2.0 8s 720p", facts: { credits: 0, duration: 8, resolution: "720p" } },
   ],
   usageProfiles: [
+    {
+      models: [Q4_MODEL],
+      schema: {
+        credits: { type: "number", unit: "credit", max: Q4_MAX_CREDITS, pricingDisplay: "per_video_second", description: { en: "Billable usage credits", zh: "计费积分" } },
+        billable_seconds: { type: "number", unit: "second", max: 16, description: { en: "Requested duration", zh: "请求时长" } },
+        resolution: { enum: Object.keys(Q4_CREDITS_PER_SECOND), description: { en: "Resolution", zh: "分辨率" } },
+        credits_actual: { type: "boolean", pricingDisplay: "audit", description: { en: "Final usage received", zh: "已收到实际用量" } },
+      },
+      examples: Object.entries(Q4_CREDITS_PER_SECOND).map(([resolution, rate]) => ({
+        label: resolution, facts: { resolution, billable_seconds: 5, credits: 5 * rate, credits_actual: false },
+      })),
+    },
     {
       models: ["agent-mv-1.0"],
       schema: {
@@ -179,6 +203,12 @@ export const meta = {
     },
   ],
   protocols: [{ name: "openai_responses", supports: ["stream", "sync", "background"] }, "openai_video"],
+  routes: [
+    ...Object.keys(Q4_NATIVE_ACTIONS).map(path => ({
+      method: "POST", path, type: "submit", models: [Q4_MODEL], decode: "create", render: "created",
+    })),
+    { method: "GET", path: "/ent/v2/tasks/:task_id/creations", type: "query", render: "status" },
+  ],
 };
 
 const RESOLUTIONS = ["360p", "540p", "720p", "1080p"];
@@ -365,6 +395,165 @@ function pathFor(action) {
   if (action === "reference_to_video") return "/reference2video";
   return "/text2video";
 }
+
+function q4Media(items, field, limit, pattern) {
+  if (items === undefined) return [];
+  if (!Array.isArray(items) || items.length > limit) throw new Error(field + " must be an array of at most " + limit + " items");
+  return items.map(item => {
+    if (typeof item !== "string") throw new Error("invalid " + field + " item");
+    if (pattern.test(item)) return item;
+    return validatePublicURL(item, field);
+  });
+}
+
+function q4Request(ctx, req) {
+  const metadata = req.metadata ?? {};
+  if (typeof metadata !== "object" || Array.isArray(metadata)) throw new Error("metadata must be an object");
+  const options = { ...metadata, ...req };
+  if (metadata.model !== undefined && metadata.model !== Q4_MODEL) throw new Error("cannot override Q4 model");
+  if (options.videos !== undefined || options.video_url !== undefined || options.video_urls !== undefined) {
+    throw new Error("Q4 accepts image and audio references only");
+  }
+  const duration = options.duration ?? options.seconds ?? 5;
+  for (const value of [req.duration, req.seconds, metadata.duration, metadata.seconds]) {
+    if (value !== undefined && value !== duration) throw new Error("duration and seconds must agree");
+  }
+  if (!Number.isInteger(duration) || duration < 3 || duration > 16) throw new Error("Q4 duration must be 3 to 16 seconds");
+  const resolution = options.resolution ?? "720p";
+  if (typeof resolution !== "string" || !Object.prototype.hasOwnProperty.call(Q4_CREDITS_PER_SECOND, resolution)) {
+    throw new Error("unsupported Q4 resolution");
+  }
+  const images = q4Media(options.images, "images", 15, /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+={0,2}$/i);
+  const sounds = q4Media(options.sounds, "sounds", 3, /^data:(audio\/(mpeg|mp3)|video\/mp3);base64,[A-Za-z0-9+/]+={0,2}$/i);
+  if (options.action !== undefined && (typeof options.action !== "string" || !options.action.trim())) {
+    throw new Error("invalid Q4 action");
+  }
+  const requestedAction = options.action ?? (sounds.length ? "reference_to_video" : undefined);
+  const action = actionFor({ images, metadata: { action: requestedAction } });
+  const reference = action === "reference_to_video";
+  const expectedImages = { text_to_video: 0, image_to_video: 1, first_tail_to_video: 2 };
+  if (reference ? !images.length : images.length !== expectedImages[action]) {
+    throw new Error("invalid Q4 action or image count");
+  }
+  if (!reference && sounds.length) throw new Error("sounds require reference_to_video");
+  const body = { model: Q4_MODEL, duration, resolution };
+  if (images.length) body.images = images;
+  if (sounds.length) body.sounds = sounds;
+  if (options.prompt !== undefined || action !== "image_to_video") {
+    if (typeof options.prompt !== "string" || !options.prompt.trim() || [...options.prompt].length > 20000) throw new Error("invalid Q4 prompt");
+    body.prompt = options.prompt;
+  }
+  if (reference || action === "text_to_video") {
+    body.aspect_ratio = options.aspect_ratio ?? "16:9";
+    if (!["16:9", "9:16", "1:1", "3:4", "4:3"].includes(body.aspect_ratio)) throw new Error("invalid Q4 aspect_ratio");
+  } else if (options.aspect_ratio !== undefined) throw new Error("frame inputs determine the aspect ratio");
+  if (options.is_rec !== undefined && action !== "image_to_video") throw new Error("is_rec requires image_to_video");
+  for (const key of ["audio", "watermark", "is_rec"]) {
+    if (options[key] === undefined) continue;
+    if (typeof options[key] !== "boolean") throw new Error(key + " must be a boolean");
+    body[key] = options[key];
+  }
+  if (options.seed !== undefined) {
+    if (!Number.isSafeInteger(options.seed)) throw new Error("seed must be an integer");
+    body.seed = options.seed;
+  }
+  if (options.wm_position !== undefined) {
+    if (![1, 2, 3, 4].includes(options.wm_position)) throw new Error("invalid wm_position");
+    body.wm_position = options.wm_position;
+  }
+  for (const key of ["wm_url", "callback_url"]) {
+    if (options[key] !== undefined) body[key] = validatePublicURL(options[key], key);
+  }
+  if (options.payload !== undefined) {
+    if (typeof options.payload !== "string" || [...options.payload].length > 1048576) throw new Error("invalid payload");
+    body.payload = options.payload;
+  }
+  if (options.meta_data !== undefined) {
+    if (typeof options.meta_data !== "string") throw new Error("meta_data must be a JSON string");
+    JSON.parse(options.meta_data);
+    body.meta_data = options.meta_data;
+  }
+  validateViduTaskBodySize(body);
+  return {
+    url: ctx.baseUrl + "/ent/v2" + pathFor(action), method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Token " + ctx.apiKey },
+    body, action,
+    usageFacts: { resolution, billable_seconds: duration, credits: duration * Q4_CREDITS_PER_SECOND[resolution], credits_actual: false },
+  };
+}
+
+function decodeQ4(ctx, req, model) {
+  const request = { ...req, model };
+  const input = responsesInput(req);
+  if (!request.prompt && input.prompt) request.prompt = input.prompt;
+  const image = req.image ?? req.input_reference;
+  if (image !== undefined || input.images.length) {
+    if (req.images !== undefined || req.metadata?.images !== undefined) throw new Error("specify images only once");
+    request.images = image === undefined ? input.images : [image, ...input.images];
+  }
+  const { action } = q4Request(ctx, request);
+  return { kind: "submit", model, action, requestBody: request };
+}
+
+function q4NativeState(task) {
+  if (task.status === "SUCCESS") return "success";
+  if (task.status === "FAILURE") return "failed";
+  if (task.status === "IN_PROGRESS") return "processing";
+  if (task.status === "QUEUED") return "queueing";
+  const state = task.data?.state;
+  return ["queueing", "processing"].includes(state) ? state : "created";
+}
+
+function validQ4Credits(credits) {
+  return Number.isSafeInteger(credits) && credits >= 0 && credits <= Q4_MAX_CREDITS;
+}
+
+export const native = {
+  create(ctx) {
+    const req = ctx.body.value;
+    const action = Q4_NATIVE_ACTIONS[ctx.path];
+    if (!action || req.model !== Q4_MODEL) throw new Error("invalid Q4 route or model");
+    if (req.action !== undefined || req.metadata !== undefined) throw new Error("use native Q4 fields and select the mode by path");
+    const requestBody = { ...req, action };
+    q4Request(ctx, requestBody);
+    return { kind: "submit", model: Q4_MODEL, action, requestBody };
+  },
+  created(ctx, task) {
+    const data = task.data || {};
+    const result = {
+      task_id: task.task_id, state: q4NativeState(task), model: task.model,
+      created_at: data.created_at || new Date(task.created_at * 1000).toISOString(),
+    };
+    for (const field of ["prompt", "images", "sounds", "duration", "resolution", "seed", "watermark", "payload"]) {
+      const value = data[field] ?? ctx.body.value[field];
+      if (value !== undefined) result[field] = value;
+    }
+    if (validQ4Credits(data.credits)) result.credits = data.credits;
+    return result;
+  },
+  status(_ctx, task) {
+    const data = task.data || {};
+    const state = q4NativeState(task);
+    const result = {
+      id: task.task_id, state, err_code: state === "failed" ? data.err_code || "task_failed" : "",
+      payload: data.payload ?? "", creations: [],
+    };
+    if (validQ4Credits(data.credits)) result.credits = data.credits;
+    if (state === "success" && Array.isArray(data.creations)) {
+      result.creations = data.creations.map(creation => {
+        const item = {};
+        for (const field of ["id", "url", "cover_url", "watermarked_url"]) {
+          if (typeof creation?.[field] === "string") item[field] = creation[field];
+        }
+        return item;
+      });
+    }
+    return result;
+  },
+  error(_ctx, err) {
+    return { code: err.code, message: err.message };
+  },
+};
 
 function isAgentMv(model) {
   return model === "agent-mv-1.0" || model === "agent-mv-2.0";
@@ -830,6 +1019,8 @@ function agentMvRequest(ctx, req, model) {
 export function buildSubmitRequest(ctx) {
   const req = ctx.requestBody;
   const requestedModel = ctx.upstreamModel || req.model;
+  if (requestedModel === Q4_MODEL) return q4Request(ctx, req);
+  if (trimmed(req.metadata?.model).toLowerCase() === Q4_MODEL) throw new Error("cannot select Q4 via metadata");
   if (isAdvertising(requestedModel)) return advertisingRequest(ctx, req, requestedModel);
   if (isAgentMv(requestedModel)) return agentMvRequest(ctx, req, requestedModel);
   if (isNarrativeDrama(requestedModel)) return narrativeDramaRequest(ctx, req, requestedModel);
@@ -876,6 +1067,7 @@ export function extractUsage(ctx) {
   if (ctx.usagePurpose === "billing_ratios") return null;
   const req = ctx.requestBody || {};
   const model = ctx.upstreamModel || req.model;
+  if (model === Q4_MODEL) return q4Request(ctx, req).usageFacts;
   if (isAdvertising(model)) return advertisingRequest(ctx, req, model).usageFacts;
   if (isAgentMv(model)) {
     const built = agentMvRequest({ baseUrl: "", apiKey: "" }, req, model);
@@ -888,7 +1080,7 @@ export function extractUsage(ctx) {
 
 export function buildQueryRequest(ctx) {
   const model = ctx.upstreamModel || ctx.model;
-  if (isVideoReplicate(model) || isAdvertising(model)) {
+  if (model === Q4_MODEL || isVideoReplicate(model) || isAdvertising(model)) {
     return {
       url: ctx.baseUrl + "/ent/v2/tasks/" + encodeURIComponent(ctx.taskId) + "/creations",
       method: "GET",
@@ -918,7 +1110,7 @@ export function buildQueryRequest(ctx) {
 }
 
 function isCreditPricedSolution(model) {
-  return isAgentMv(model) || isNarrativeDrama(model) || isViduOneClick(model) || isAdvertising(model);
+  return model === Q4_MODEL || isAgentMv(model) || isNarrativeDrama(model) || isViduOneClick(model) || isAdvertising(model);
 }
 
 export function parseTaskResult(ctx, body) {
@@ -962,7 +1154,7 @@ function parseVideoTaskStatus(ctx, body) {
   if (!status) return { status: "UNKNOWN", reason: "unknown task state: " + String(body.state || "") };
   const url = body.creations && body.creations.length ? body.creations[0].url || "" : "";
   const result = { status: status, reason: body.state === "failed" ? body.err_code || "" : "" };
-  if (isAdvertising(ctx.upstreamModel || ctx.model)) {
+  if ((ctx.upstreamModel || ctx.model) === Q4_MODEL || isAdvertising(ctx.upstreamModel || ctx.model)) {
     if (status === "IN_PROGRESS" && Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100) result.progress = body.progress + "%";
     if (status === "FAILURE") result.reason = body.err_msg || result.reason || "task failed";
 
@@ -1020,6 +1212,13 @@ export function extractUsageOnComplete(ctx, taskResult, body) {
 
 function completedVideoUsage(ctx, taskResult, body, model) {
   if (!body) return null;
+  if (model === Q4_MODEL) {
+    if (body.state !== "success") return null;
+    if (!validQ4Credits(body.credits)) {
+      return { reconciliation_pending: true };
+    }
+    return { credits: body.credits, credits_actual: true };
+  }
   if (isAdvertising(model)) {
     if (body.state !== "success") return null;
     return advertisingCompletionUsage(ctx, body) || { reconciliation_pending: true };
@@ -1085,6 +1284,7 @@ export const protocols = {
       const model = trimmed(req.model);
       if (!model) throw new Error("model is required");
       if (req.input !== undefined && typeof req.input !== "string" && !Array.isArray(req.input)) throw new Error("input must be a string or array");
+      if ((ctx.upstreamModel || model) === Q4_MODEL) return decodeQ4(ctx, req, model);
       if (isAdvertising(ctx.upstreamModel || model)) {
         const input = responsesInput(req);
         const requestBody = Object.assign({}, req);
@@ -1220,6 +1420,15 @@ protocols.openai_video = {
       else if (req.duration !== undefined) req.seconds = Number(req.duration);
     }
     const model = ctx.upstreamModel || ctx.model || req.model;
+    if (model === Q4_MODEL) {
+      if (hasInputReferenceFile) throw new Error("use an image URL or data URI for Q4");
+      if (ctx.body.kind === "multipart") {
+        for (const key of ["duration", "images", "sounds", "audio", "is_rec", "seed", "watermark", "wm_position"]) {
+          if (req[key] !== undefined) req[key] = JSON.parse(req[key]);
+        }
+      }
+      return decodeQ4(ctx, req, ctx.model || model);
+    }
     if (isAdvertising(model)) {
       if (ctx.body.kind === "multipart") {
         if (hasInputReferenceFile) throw new Error("ads accept URL references only");

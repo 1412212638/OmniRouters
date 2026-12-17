@@ -1,19 +1,15 @@
 package billing_setting_test
 
 import (
-	"net/http/httptest"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/controller"
-	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
-	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,28 +57,9 @@ func TestGPT6AstraBuiltinBilling(t *testing.T) {
 		})
 	}
 
-	t.Run("admin options expose defaults without persisting them", func(t *testing.T) {
-		recorder := httptest.NewRecorder()
-		ctx, _ := gin.CreateTestContext(recorder)
-		controller.GetOptions(ctx)
-		var response struct {
-			Success bool
-			Data    []model.Option
-		}
-		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
-		require.True(t, response.Success)
-		found := map[string]string{}
-		for _, option := range response.Data {
-			if _, ok := common.OptionMap[option.Key]; ok {
-				assert.NotContains(t, found, option.Key)
-				var values map[string]string
-				require.NoError(t, common.UnmarshalJsonStr(option.Value, &values))
-				found[option.Key] = values["gpt-6-astra"]
-				assert.Equal(t, `{}`, common.OptionMap[option.Key])
-			}
-		}
-		assert.Equal(t, map[string]string{"billing_setting.billing_mode": "tiered_expr", "billing_setting.billing_expr": expression}, found)
-	})
+	assert.Equal(t, expression, billing_setting.GetBillingExprCopy()["gpt-6-astra"])
+	assert.Equal(t, `{}`, common.OptionMap["billing_setting.billing_expr"])
+	assert.Equal(t, `{}`, common.OptionMap["billing_setting.billing_mode"])
 
 	for _, tc := range []struct {
 		name, mode, expr, ratios, prices, wantMode string

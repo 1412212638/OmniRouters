@@ -13,6 +13,7 @@ const deepSeekFlashExpr = deepSeekPeak + ` ? tier("peak", p * 0.3 + cr * 0.006 +
 // defaults here instead of splitting them across the legacy ratio tables.
 var builtinBillingExpr = map[string]string{
 	// Task-video defaults use one customer price per billable usage credit.
+	"viduq4-preview":            `tier("usage", u("credits") * 0.05)`,
 	"agent-mv-1.0":              `tier("usage", u("credits") * 0.05)`,
 	"agent-mv-2.0":              `tier("usage", u("credits") * 0.05)`,
 	"agent-explain-comic-1.0":   `tier("usage", u("credits") * 0.05)`,

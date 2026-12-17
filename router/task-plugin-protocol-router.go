@@ -3,6 +3,7 @@ package router
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
@@ -33,6 +34,24 @@ func SetTaskPluginProtocolRouter(router *gin.Engine) {
 	registerDoubaoNativeRoutes(router)
 	registerHailuoNativeRoutes(router)
 	registerMagiNativeRoutes(router)
+	registerViduNativeRoutes(router)
+}
+
+func registerViduNativeRoutes(router *gin.Engine) {
+	vidu := router.Group("/ent/v2", middleware.RouteTag("relay"), func(c *gin.Context) {
+		// Accept Vidu's Token scheme only on these routes. TokenAuth still
+		// validates the gateway key and applies the usual access controls.
+		scheme, key, ok := strings.Cut(c.GetHeader("Authorization"), " ")
+		if ok && strings.EqualFold(scheme, "Token") {
+			c.Request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(key))
+		}
+	}, middleware.TokenAuth(), middleware.SystemPerformanceCheck())
+	for _, path := range []string{"/text2video", "/img2video", "/start-end2video", "/reference2video"} {
+		vidu.POST(path, pinDeclaredTaskPluginRoute(http.MethodPost, vidu.BasePath()+path),
+			middleware.ModelRequestRateLimit(), middleware.PrepareTaskPluginRoute(), middleware.Distribute(), controller.RelayTask)
+	}
+	const query = "/tasks/:task_id/creations"
+	vidu.GET(query, pinDeclaredTaskPluginRoute(http.MethodGet, vidu.BasePath()+query), middleware.PrepareTaskPluginRoute())
 }
 
 func registerMagiNativeRoutes(router *gin.Engine) {

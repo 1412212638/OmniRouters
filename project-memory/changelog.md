@@ -2,7 +2,21 @@
 
 ## 2026-12-17
 
+- 建立 [OmniRouters API 文档源文件](decisions/maintenance.md#omnirouters-api-文档源文件)的 Git 维护规则、插件对照索引和本地示例检查。
+
+- 补充 [Q4 原生协议](decisions/maintenance.md#vidu-q4-preview-积分结算)的鉴权、任务 ID、积分字段、客户文档和本地验证范围。
+
+- 记录 [Vidu Q4 Preview 积分结算](decisions/maintenance.md#vidu-q4-preview-积分结算)、四种输入方式和可选节点示例。按用户截图校正五档预估费率，单独保留实际用量校验上限。
+
+- 记录 [MiniMax H3、HappyWan 和 Gemini Omni 的原生接口客户文档](decisions/maintenance.md#三种视频原生接口的客户文档)及结果读取方式。
+
+- 记录 [Seedance 和 MAGI-2 客户文档的 API 节点](decisions/maintenance.md#客户文档的-api-节点)填写方式和下载链接处理规则。
+
+- 新增 [Seedance 原生视频客户文档](decisions/maintenance.md#seedance-原生视频客户文档)及模型适用范围。
+
 - 记录[任务日志结果和详情](decisions/maintenance.md#任务日志结果和详情)分列展示与旧视频记录兼容处理。
+
+- 记录 [MAGI-2 同组渠道优先级与客户文档](decisions/maintenance.md#magi-2-双渠道任务插件)的约定。
 
 - 扩展 [MAGI-2 官方渠道](decisions/maintenance.md#magi-2-双渠道任务插件)，增加 Ark 文生和多参、官方参数筛选、自动时长预扣与结算规则。
 

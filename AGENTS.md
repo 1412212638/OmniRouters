@@ -139,6 +139,14 @@ The maintained UI is the default frontend (`web/default/`) with the catalog mode
 
 Do not implement or mirror routine UI changes in `web/classic/` or the classic model plaza unless the user explicitly requests work on them or a shared-code dependency requires it. Preserve shared backend and frontend behavior needed by the maintained surface. Check actual runtime settings when relevant; repository defaults and deployment settings can differ.
 
+### Rule 3.4: Maintain OmniRouters customer API documentation with model plugins
+
+The Git-tracked Markdown guides in [the OmniRouters API index](docs/api-index.md) are the source of truth for customer documentation, including Apifox copies.
+
+- When adding or modifying a model plugin, review every affected public protocol. Create or update the corresponding guides and index in the same change. Include shared gateway changes that affect a model's public behavior. Keep implementation details in project memory.
+- Check model IDs, methods, routes, authentication, input requirements, defaults, limits, results, errors and billing against the gateway. For async tasks include creation, polling, terminal states and result retrieval. Use configurable node URLs and sanitized examples.
+- Validate request **and** response examples before committing. Run `bun tests/api-docs.mjs` from the repository root and extend coverage for new guides or formats. Exercise affected routes with local fixtures or focused tests, including success and failure paths. Record checks and any remaining uncertainty in `docs/upstream-sync-log.md`. Distinguish mock verification from live calls.
+
 ### Rule 4: New Channel StreamOptions Support
 
 When implementing a new channel:
