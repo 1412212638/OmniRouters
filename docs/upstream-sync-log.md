@@ -5,7 +5,7 @@
 - Local request for official native and Ark options alongside DMC. The plugin supports Ark text and reference tasks, adaptive ratios, automatic duration, prompt enhancement, watermark, safety identifiers, Ark inline image/audio and output metadata. Channel constraints filter official-only submissions before dispatch. Existing DMC routes, fixed seconds pricing, refunds and download handling are retained.
 - Automatic duration reserves 30 seconds. Successful tasks settle valid integer seconds using the shared pricing snapshot. Missing or invalid duration retains the reservation. Updated the API guide and project memory.
 - Verified mock mixed-channel routing, automatic and fixed billing, missing/invalid duration safeguards, native and Ark downloads, targeted router, service and plugin tests, controller build and 22/22 preflight fixtures. Two JS adaptor usage validation failures reproduced on d13453142. Live generation, upstream asset IDs and rollout are unverified.
-- Delivery pending on main.
+- Source commit `32dc722c4` included in the push to `origin/main`. Image rollout requires separate verification.
 
 ## 2026-12-16 - Add MAGI-2 video tasks for Sand AI and DMC
 
