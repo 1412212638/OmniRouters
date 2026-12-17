@@ -33,6 +33,8 @@
 
 ## 2026-12-15
 
+- 记录 [Seedance 与 Seed3D 原生任务批量轮询](decisions/maintenance.md#原生任务批量轮询)的适用路径和限流范围。
+
 - 更新[渠道经营分析](decisions/maintenance.md#渠道月度用量)的已核算收入、部分估算、明细筛选和旧日汇总拆分规则。
 
 - 记录[采购价生效时段](decisions/maintenance.md#渠道月度用量)、北京时间补录、跨日结算与历史成本重算边界。

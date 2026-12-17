@@ -20,14 +20,19 @@ func SetApiRouter(router *gin.Engine) {
 	apiRouter.Use(gzip.Gzip(gzip.DefaultCompression))
 	apiRouter.Use(middleware.AuditRequests())
 	apiRouter.Use(middleware.BodyStorageCleanup()) // 清理请求体存储
+
+	// Register relay tasks before the shared IP limiter so batch polling
+	// cannot exhaust the console's request budget.
+	tasks := apiRouter.Group("/v3/contents/generations/tasks", middleware.CORS())
+	tasks.POST("", doubaoNativeSubmitHandlers(http.MethodPost, "/doubao/api/v3/contents/generations/tasks")...)
+	tasks.GET("/:task_id", doubaoNativeQueryHandlers(http.MethodGet, "/doubao/api/v3/contents/generations/tasks/:task_id")...)
+
 	apiRouter.Use(middleware.GlobalAPIRateLimit())
 	// Referrer-Policy can give the public unsubscribe form an opaque origin.
 	// The POST is authorized by its signed link and does not use a session.
 	apiRouter.POST("/marketing_email/unsubscribe", controller.ApplyMarketingEmailUnsubscribe)
 	apiRouter.Use(middleware.CORS())
 	apiRouter.POST("/v3/contents/generations", doubaoNativeSubmitHandlers(http.MethodPost, doubaoAudioPath)...)
-	apiRouter.POST("/v3/contents/generations/tasks", doubaoNativeSubmitHandlers(http.MethodPost, "/doubao/api/v3/contents/generations/tasks")...)
-	apiRouter.GET("/v3/contents/generations/tasks/:task_id", doubaoNativeQueryHandlers(http.MethodGet, "/doubao/api/v3/contents/generations/tasks/:task_id")...)
 	apiRouter.POST("/v3/task-notifications/:task_id", controller.DoubaoTaskNotification)
 	registerAlibabaNativeAPIRoutes(apiRouter)
 	anonymousRequestBodyLimit := middleware.AnonymousRequestBodyLimit()

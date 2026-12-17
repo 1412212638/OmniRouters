@@ -1,5 +1,9 @@
 # 维护决策与约束
 
+## 原生任务批量轮询
+
+2026-12-15 根据批量生成反馈核实，[API 路由](../../router/api-router.go)在全局 IP 限流 `GA` 前注册 Seedance 和 Seed3D 共用的 `POST /api/v3/contents/generations/tasks` 和 `GET /api/v3/contents/generations/tasks/:task_id`。[任务处理链](../../router/task-plugin-protocol-router.go)对两者执行令牌鉴权和系统负载检查，创建时执行已启用的模型请求限额。[单任务查询](../../middleware/task_plugin.go)按用户、组织和插件读取本地记录，沿用独立的后台进度同步。管理 API、音频和通知回调继续使用原有限流。[路由测试](../../router/doubao_native_test.go)验证限流隔离。线上并发容量及上游限额待实测。
+
 ## Seed3D 3.0 原生任务与计费
 
 2026-12-17 在用户指定节点用 `doubao-seed3d-3.0` 和文档正面示例图实测一次。原生创建、单任务查询均返回 HTTP 200，`low`、`texture=false`、`file_format=glb` 用时 17 秒。成功响应的几何和纹理用量分别为 14,000 和 0。按该次几何单价 ¥0.08/千 Token、倍率 1，令牌用量差与该任务消费日志均为 560,000 额度，按节点配置折合 ¥1.12。下载 ZIP 通过 CRC 校验，内含 30 万三角面的 GLB 2.0。核实来源为本次请求响应、令牌用量、消费日志、节点配置及下载文件。带纹理任务、版本名直调和下载有效期仍待实测。

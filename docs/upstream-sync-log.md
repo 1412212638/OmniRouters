@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Exempt native Seedance and Seed3D tasks from the shared IP limit
+
+- Local report of `429 RATE_LIMITED` with scope `GA` during bulk video generation. Registered the native task POST and single-task GET in `router/api-router.go` before the global API limiter. Preserved token and ownership checks, system load checks, configured creation limits, audit and CORS. Console, audio and notification routes retain the shared IP budget. Updated the API index, both customer guides and project memory.
+- Reproduced GA before the change. `router/doubao_native_test.go` verifies isolation, authorization, request validation and local polling. Separate SQLite runs with an exhausted GA budget passed 1,000 sequential reads of one task and 1,000 distinct task queries from one IP. Local fixtures only. Production concurrency and upstream quotas are unverified.
+- Doubao, Seed3D and Alibaba native route tests, Go builds for model/service/controller/router and `bun tests/api-docs.mjs` passed. The full router suite has four failures also reproduced at `5b34021be` using a Go overlay (missing TypeSafe plugin, canonical SEO metadata, About and sitemap nil option maps). All other router tests passed. Local commit and push status pending.
+
 ## 2026-12-15 - Partial channel estimates and reconciliation details
 
 - A single unresolved purchase hid the estimates for an entire model and channel. Updated the channel finance controller, monthly archive, finance calculations, statement and issue reporting. Preserve all customer sales, match costs to covered sales for estimates, and calculate actual profit from the supplier bill. Withhold bill differences while coverage is incomplete. Old mixed daily rows use retained logs only when they reconcile. Otherwise the unresolved group stays outside profit estimates.

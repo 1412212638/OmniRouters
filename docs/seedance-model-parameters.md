@@ -68,7 +68,9 @@ curl -sS "$TASKS_URL/$TASK_ID" \
   -H "Authorization: Bearer $OMNIROUTERS_API_KEY"
 ```
 
-建议每隔 10–15 秒查询一次。若首次查询只返回 `id`，可等待几秒再查。收到 `succeeded`、`failed`、`cancelled` 或 `expired` 后停止轮询。第 7 节列出了各状态的响应示例。
+建议每个任务每隔 10–15 秒查询一次，批量任务请错开查询时间。若首次查询只返回 `id`，可等待几秒再查。收到 `succeeded`、`failed`、`cancelled` 或 `expired` 后停止轮询。第 7 节列出了各状态的响应示例。
+
+创建和查询任务均不占用控制台的 IP 请求额度。查询没有单独的次数上限，也不消耗创建额度。创建时适用账号或分组已配置的模型请求限额。
 
 ### 第三步 · 下载视频
 

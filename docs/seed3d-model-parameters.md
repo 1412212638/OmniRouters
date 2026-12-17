@@ -73,7 +73,9 @@ curl -sS "${BASE_URL%/}/api/v3/contents/generations/tasks/$TASK_ID" \
 {"id": "task_example3d", "model": "doubao-seed3d-3.0", "status": "queued"}
 ```
 
-运行中可每隔几秒查询一次。任务可能在两次查询间直接完成，客户端应以本次响应的 `status` 判断下一步。
+运行中可每隔几秒查询一次，批量任务请错开查询时间。任务可能在两次查询间直接完成，客户端应以本次响应的 `status` 判断下一步。
+
+创建和查询任务均不占用控制台的 IP 请求额度。查询没有单独的次数上限，也不消耗创建额度。创建时适用账号或分组已配置的模型请求限额。
 
 ```json
 {

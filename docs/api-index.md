@@ -15,6 +15,8 @@
 | HappyWan · 原生格式 | [HappyWan](happywan-model-parameters.md) | [alibaba](../plugins/tasks/alibaba/plugin.js) |
 | Google Gemini Omni · 原生格式 | [Gemini Omni](gemini-omni-model-parameters.md) | [astraflow](../plugins/tasks/astraflow/plugin.js) |
 
+Seedance 和 Seed3D 3.0 共用 `/api/v3/contents/generations/tasks` 原生任务接口。调整创建或查询规则时，同步核对两份指南中的批量轮询说明。
+
 ## 同步维护规范
 
 **新增或修改模型插件时，同步维护对应的客户 API 文档，并验证请求和响应示例。** 具体要求见 [AGENTS.md 第 3.4 条](../AGENTS.md#rule-34-maintain-omnirouters-customer-api-documentation-with-model-plugins)。
