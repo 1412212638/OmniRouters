@@ -30,6 +30,7 @@ import (
 	"github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
@@ -192,6 +193,11 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		}
 	}
 	if _, err := a.buildSubmit(c, info); err != nil {
+		if apiErr, ok := err.(*types.NewAPIError); ok {
+			taskErr := service.TaskErrorFromAPIError(apiErr)
+			taskErr.NoRetry = types.IsSkipRetryError(apiErr)
+			return taskErr
+		}
 		return service.TaskErrorWrapperLocal(err, "plugin_request_invalid", http.StatusBadRequest)
 	}
 	// The descriptor may rewrite the model. Validate profiled requests against
@@ -1478,6 +1484,14 @@ func (a *TaskAdaptor) buildSubmit(c *gin.Context, info *relaycommon.RelayInfo) (
 	}
 	if descriptor.RewriteModel != "" {
 		info.UpstreamModelName = descriptor.RewriteModel
+	}
+	// Apply the selected channel's rules once to the plugin's wire format,
+	// before reserving quota or creating a private callback URL.
+	if body, ok := descriptor.Body.(map[string]any); ok && descriptor.BodyType != "multipart" && info.ChannelMeta != nil && len(info.ParamOverride) > 0 {
+		descriptor.Body, err = a.overrideSubmitBody(body, info)
+		if err != nil {
+			return nil, relaycommon.NewAPIErrorFromParamOverride(err)
+		}
 	}
 	if a.plugin.Meta.Key == "doubao" && strings.HasSuffix(descriptor.URL, "/api/v3/contents/generations/tasks") {
 		if body, ok := descriptor.Body.(map[string]any); ok {

@@ -1,5 +1,11 @@
 # 维护决策与约束
 
+## 任务插件渠道参数覆盖
+
+2026-12-15 根据 Seedance 经 DoubaoVideo 渠道接入的需求，在[任务适配器](../../relay/channel/task/jsplugin/adaptor.go)按当前渠道对插件生成的 JSON 对象执行一次[参数覆盖](../../relay/channel/task/jsplugin/param_override.go)。使用[已有规则](../../relay/common/override.go)的普通键值或条件操作，条件中的 `model` 可匹配最终上游模型。规则在回调地址转换及预扣前运行。multipart、原始文本、查询及下载走各自的处理流程。模型、回调、文件占位符、规范数量与时长字段以及插件声明的用量字段受保护。新增影响计价的参数应在插件中同步维护用量提取与验证。
+
+[原生路由测试](../../router/doubao_native_test.go)通过本地 HTTP 模拟验证 `/ent/api/v3/contents/generations/tasks` 收到渠道设置的 `moderation`，包括客户省略或显式传不同值的情况。实际审核范围取决于服务商对账户和模型的支持，尚无线上验收结果。
+
 ## 原生任务批量轮询
 
 2026-12-15 验证[异步轮询](../../service/task_polling.go)和[任务队列](../../model/task.go)。后台每次默认最多选取 1,000 条未完成任务，按上次轮询批次结束时间（首次取创建时间）、本地 ID 升序。自动迁移增加可空的 `tasks.last_polled_at` 毫秒字段，由调度器独立批量更新，避免进度不变的任务反复占用前排。已取消的轮次不推进未完成平台的队列。实际间隔还包含[任务调度](../../service/system_task.go)和[每批结束后的 15 秒间隔](../../controller/system_task_handlers.go)。
