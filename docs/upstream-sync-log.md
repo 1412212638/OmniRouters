@@ -4,7 +4,7 @@
 
 - Local request for provider-specific creation parameters on the Seedance DoubaoVideo channel. Applied channel rules to the cached JSON submit descriptor in `relay/channel/task/jsplugin/adaptor.go` and `param_override.go`. Preserve model routing, callback rewriting, declared usage fields, canonical quantity limits and file references. Polling, downloads, multipart and raw bodies use their existing paths. Updated Seedance guidance, the API index and project memory.
 - Local router regression in `router/doubao_native_test.go` used SQLite and a mock HTTP server at the provider's `/ent` prefix. Checked absent and conflicting client fields, conditional rules, protected fields, native Seedance, Seed3D and Q4 routes, polling and refunds. Targeted tests, Go builds, gofmt, diff checks and `bun tests/api-docs.mjs` passed. No live generation, production settings change or provider moderation verification.
-- Broader runs reproduced seven existing failures against `83e62acbf` with a Go overlay. The task zero-duration and Alpha Search type assertions failed, along with three Seedream and two native Doubao video cases in `plugins/doubao_seedream_profiles_test.go`, including an int64/float64 assertion panic. Other JS task adaptor and relay common tests passed. Local commit and push pending.
+- Broader runs reproduced seven existing failures against `83e62acbf` with a Go overlay. The task zero-duration and Alpha Search type assertions failed, along with three Seedream and two native Doubao video cases in `plugins/doubao_seedream_profiles_test.go`, including an int64/float64 assertion panic. Other JS task adaptor and relay common tests passed. Committed as `0d8e95acf` and pushed to `origin/main`.
 
 ## 2026-12-15 - Fair polling and configurable channel concurrency
 
