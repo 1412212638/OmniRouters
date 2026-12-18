@@ -4745,6 +4745,8 @@
     "Site URL": "網站地址",
     "Size:": "大小：",
     "sk_xxx or rk_xxx": "sk_xxx 或 rk_xxx",
+    "Async task polling concurrency": "非同步任務輪詢並行數",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "此渠道同時查詢的個別任務數，範圍 1–32，預設 1。每個請求完成後等待 1 秒再查下一筆，可在下方略過等待。",
     "Skip async task polling delay": "跳過異步任務輪詢延遲",
     "Skip retry on failure": "失敗後不重試",
     "Skip SMTP TLS certificate verification": "跳過 SMTP TLS 證書驗證",

@@ -4755,6 +4755,8 @@
     "Site URL": "URL trang web",
     "Size:": "Kích thước:",
     "sk_xxx or rk_xxx": "sk_xxx hoặc rk_xxx",
+    "Async task polling concurrency": "Số tác vụ bất đồng bộ được thăm dò đồng thời",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "Số tác vụ được truy vấn trạng thái đồng thời trên kênh này (1–32, mặc định 1). Mỗi luồng chờ một giây giữa các truy vấn nếu chưa tắt độ trễ.",
     "Skip async task polling delay": "Bỏ qua độ trễ thăm dò tác vụ bất đồng bộ",
     "Skip retry on failure": "Không thử lại khi thất bại",
     "Skip SMTP TLS certificate verification": "Bỏ qua xác minh chứng chỉ TLS SMTP",

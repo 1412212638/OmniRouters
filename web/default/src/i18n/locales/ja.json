@@ -4755,6 +4755,8 @@
     "Site URL": "サイト URL",
     "Size:": "サイズ:",
     "sk_xxx or rk_xxx": "sk_xxx または rk_xxx",
+    "Async task polling concurrency": "非同期タスクの同時ポーリング数",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "このチャネルで同時に状態を照会するタスク数（1～32、既定値 1）。各ワーカーは次の照会まで 1 秒待機します。下の設定で待機を省略できます。",
     "Skip async task polling delay": "非同期タスクのポーリング遅延をスキップ",
     "Skip retry on failure": "失敗時にリトライしない",
     "Skip SMTP TLS certificate verification": "SMTP TLS証明書の検証をスキップ",

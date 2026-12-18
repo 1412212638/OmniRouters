@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Fair polling and configurable channel concurrency
+
+- Local request to improve refresh times under large Seedance queues. Added bounded per-channel workers for per-task providers, isolated adaptors and local primary keys in `service/task_polling.go`. The channel DTO, model validation and default channel drawer accept 1–32 workers, default 1. Each worker respects the existing delay switch. Retained batch providers, the scheduler interval, status CAS, settlement and refund handling. Updated translations, customer polling guidance, API index and project memory.
+- `model/task.go` adds a nullable scheduler-owned `last_polled_at` via existing auto-migration. Order by oldest poll time or creation time, then ID. Pending tasks rotate even without a change to progress. Tests cover queue rotation, cancellation, concurrency bounds, existing channels, form round-trips, 404 recovery, refunds and native routes. Targeted Go tests and builds, default frontend build, typecheck, form test, oxlint, oxfmt and `bun tests/api-docs.mjs` passed.
+- Used a temporary Go overlay with the Doubao plugin, SQLite and localhost HTTP responses delayed 200 ms. The first run lost the in-memory DB at connection expiry. Reran with the test connection kept alive. One channel, 32 workers, delay skipped, 12 batches of 1,000 per pass. Each of 12,000 running tasks was queried exactly twice across two passes (77.674 s and 77.341 s excluding scheduler waits). Live upstream, production load, MySQL and PostgreSQL unverified. Commit and push pending.
+
 ## 2026-12-15 - Exempt native Seedance and Seed3D tasks from the shared IP limit
 
 - Local report of `429 RATE_LIMITED` with scope `GA` during bulk video generation. Registered the native task POST and single-task GET in `router/api-router.go` before the global API limiter. Preserved token and ownership checks, system load checks, configured creation limits, audit and CORS. Console, audio and notification routes retain the shared IP budget. Updated the API index, both customer guides and project memory.

@@ -2,6 +2,10 @@
 
 ## 原生任务批量轮询
 
+2026-12-15 验证[异步轮询](../../service/task_polling.go)和[任务队列](../../model/task.go)。后台每次默认最多选取 1,000 条未完成任务，按上次轮询批次结束时间（首次取创建时间）、本地 ID 升序。自动迁移增加可空的 `tasks.last_polled_at` 毫秒字段，由调度器独立批量更新，避免进度不变的任务反复占用前排。已取消的轮次不推进未完成平台的队列。实际间隔还包含[任务调度](../../service/system_task.go)和[每批结束后的 15 秒间隔](../../controller/system_task_handlers.go)。
+
+[默认渠道编辑页](../../web/default/src/features/channels/components/drawers/channel-mutate-drawer.tsx)在高级设置的渠道额外设置中提供 `task_polling_concurrency`（1–32，默认 1），仅用于逐任务查询。每个工作协程默认在两次查询之间等待 1 秒，沿用渠道的跳过延迟设置。每个协程持有独立适配器，内部按本地任务主键查找任务。单渠道、32 并发、跳过延迟、本地 Doubao HTTP 模拟每次等待 200 毫秒，12,000 条持续运行的任务连续两次全覆盖各用约 77 秒（跳过批次调度等待）。实际部署的上游限额、延迟及数据库吞吐待核实。
+
 2026-12-15 根据批量生成反馈核实，[API 路由](../../router/api-router.go)在全局 IP 限流 `GA` 前注册 Seedance 和 Seed3D 共用的 `POST /api/v3/contents/generations/tasks` 和 `GET /api/v3/contents/generations/tasks/:task_id`。[任务处理链](../../router/task-plugin-protocol-router.go)对两者执行令牌鉴权和系统负载检查，创建时执行已启用的模型请求限额。[单任务查询](../../middleware/task_plugin.go)按用户、组织和插件读取本地记录，沿用独立的后台进度同步。管理 API、音频和通知回调继续使用原有限流。[路由测试](../../router/doubao_native_test.go)验证限流隔离。线上并发容量及上游限额待实测。
 
 ## Seed3D 3.0 原生任务与计费

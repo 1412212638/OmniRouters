@@ -63,6 +63,7 @@ type Task struct {
 	ID             int64                 `json:"id" gorm:"primary_key;AUTO_INCREMENT"`
 	CreatedAt      int64                 `json:"created_at" gorm:"index"`
 	UpdatedAt      int64                 `json:"updated_at"`
+	LastPolledAt   int64                 `json:"-" gorm:"->"`                            // Scheduler-owned milliseconds, independent of task status updates.
 	TaskID         string                `json:"task_id" gorm:"type:varchar(191);index"` // 第三方id，不一定有/ song id\ Task id
 	Platform       constant.TaskPlatform `json:"platform" gorm:"type:varchar(30);index"` // 平台
 	UserId         int                   `json:"user_id" gorm:"index"`
@@ -405,11 +406,29 @@ func GetAllUnFinishSyncTasks(limit int) []*Task {
 	var tasks []*Task
 	// Providers may report full progress before reporting the final task status.
 	err := DB.Where("status NOT IN ?", []string{TaskStatusFailure, TaskStatusSuccess}).
-		Limit(limit).Order("id").Find(&tasks).Error
+		Order("COALESCE(last_polled_at, created_at * 1000, 0), id").Limit(limit).Find(&tasks).Error
 	if err != nil {
 		return nil
 	}
 	return tasks
+}
+
+// RecordTaskPollPass moves pending tasks to the back of the queue even if
+// progress did not change. Keep this timestamp out of normal task saves and
+// avoid changing the customer-visible updated_at.
+func RecordTaskPollPass(ids []int64, at int64) error {
+	for len(ids) > 0 {
+		n := min(len(ids), 500)
+		err := DB.Table("tasks").Where("id IN ?", ids[:n]).
+			Where("status NOT IN ?", []TaskStatus{TaskStatusSuccess, TaskStatusFailure}).
+			Where("last_polled_at IS NULL OR last_polled_at < ?", at).
+			UpdateColumn("last_polled_at", at).Error
+		if err != nil {
+			return err
+		}
+		ids = ids[n:]
+	}
+	return nil
 }
 
 // HasUnfinishedSyncTasks reports whether at least one async (Suno/video) task is

@@ -4754,6 +4754,8 @@
     "Site URL": "URL du site",
     "Size:": "Taille :",
     "sk_xxx or rk_xxx": "sk_xxx ou rk_xxx",
+    "Async task polling concurrency": "Interrogations simultanées des tâches asynchrones",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "Nombre de tâches interrogées simultanément sur ce canal (1 à 32, par défaut 1). Chaque processus attend une seconde entre les requêtes, sauf si le délai est désactivé.",
     "Skip async task polling delay": "Ignorer le délai de polling des tâches asynchrones",
     "Skip retry on failure": "Ne pas réessayer en cas d'échec",
     "Skip SMTP TLS certificate verification": "Ignorer la vérification du certificat TLS SMTP",

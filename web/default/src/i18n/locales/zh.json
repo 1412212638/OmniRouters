@@ -4837,6 +4837,8 @@
     "Site URL": "网站地址",
     "Size:": "大小：",
     "sk_xxx or rk_xxx": "sk_xxx 或 rk_xxx",
+    "Async task polling concurrency": "异步任务轮询并发数",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "此渠道同时查询的单个任务数，范围 1–32，默认 1。每个并发请求完成后等待 1 秒再查下一条，可在下方跳过等待。",
     "Skip async task polling delay": "跳过异步任务轮询延迟",
     "Skip retry on failure": "失败后不重试",
     "Skip SMTP TLS certificate verification": "跳过 SMTP TLS 证书验证",

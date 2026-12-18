@@ -998,6 +998,17 @@ func SearchTags(keyword string, group string, model string, idSort bool) ([]*str
 }
 
 func (channel *Channel) ValidateSettings() error {
+	if channel.OtherSettings != "" {
+		var polling struct {
+			Concurrency *int `json:"task_polling_concurrency"`
+		}
+		if err := common.UnmarshalJsonStr(channel.OtherSettings, &polling); err != nil {
+			return err
+		}
+		if n := polling.Concurrency; n != nil && (*n < 1 || *n > dto.MaxTaskPollingConcurrency) {
+			return fmt.Errorf("task_polling_concurrency must be between 1 and %d", dto.MaxTaskPollingConcurrency)
+		}
+	}
 	channelParams := &dto.ChannelSettings{}
 	if channel.Setting != nil && *channel.Setting != "" {
 		err := common.Unmarshal([]byte(*channel.Setting), channelParams)

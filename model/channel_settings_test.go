@@ -8,6 +8,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestChannelTaskPollingConcurrency(t *testing.T) {
+	for _, settings := range []string{"", `{}`, `{"task_polling_concurrency":1}`, `{"task_polling_concurrency":32}`} {
+		require.NoError(t, (&Channel{OtherSettings: settings}).ValidateSettings())
+	}
+	for _, settings := range []string{`{"task_polling_concurrency":0}`, `{"task_polling_concurrency":33}`, `{"task_polling_concurrency":1.5}`} {
+		require.Error(t, (&Channel{OtherSettings: settings}).ValidateSettings())
+	}
+}
+
 func TestChannelValidateSettingsRejectsInvalidHTTPTransport(t *testing.T) {
 	tests := []struct {
 		name    string

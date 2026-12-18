@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/samber/lo"
@@ -167,6 +169,7 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 		summary.PlatformsScanned++
 		taskChannelM := make(map[int][]string)
 		taskM := make(map[string]*model.Task)
+		pollIDs := make([]int64, 0, len(tasks))
 		nullTaskIds := make([]int64, 0)
 		for _, task := range tasks {
 			upstreamID := task.GetUpstreamTaskID()
@@ -175,8 +178,12 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 				nullTaskIds = append(nullTaskIds, task.ID)
 				continue
 			}
-			taskM[upstreamID] = task
-			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], upstreamID)
+			// Upstream IDs can be reused across channels. Each worker must own
+			// a distinct local task, including its credentials and billing state.
+			key := strconv.FormatInt(task.ID, 10)
+			taskM[key] = task
+			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], key)
+			pollIDs = append(pollIDs, task.ID)
 		}
 		if len(nullTaskIds) > 0 {
 			summary.NullTasksFailed += len(nullTaskIds)
@@ -195,6 +202,12 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 		}
 
 		DispatchPlatformUpdate(ctx, platform, taskChannelM, taskM)
+		if ctx.Err() != nil {
+			break
+		}
+		if err := model.RecordTaskPollPass(pollIDs, time.Now().UnixMilli()); err != nil {
+			logger.LogError(ctx, fmt.Sprintf("Failed to record poll pass for %s: %v", platform, err))
+		}
 	}
 	if report != nil && ctx.Err() == nil {
 		report(totalPlatforms, totalPlatforms)
@@ -248,10 +261,9 @@ func updateBatchTasks(ctx context.Context, adaptor BatchTaskPollingAdaptor, chan
 	ch, err := model.CacheGetChannel(channelId)
 	if err != nil {
 		common.SysLog(fmt.Sprintf("CacheGetChannel: %v", err))
-		// Collect DB primary key IDs for bulk update (taskIds are upstream IDs, not task_id column values)
 		var failedIDs []int64
-		for _, upstreamID := range taskIds {
-			if t, ok := taskM[upstreamID]; ok {
+		for _, key := range taskIds {
+			if t, ok := taskM[key]; ok {
 				failedIDs = append(failedIDs, t.ID)
 			}
 		}
@@ -271,8 +283,8 @@ func updateBatchTasks(ctx context.Context, adaptor BatchTaskPollingAdaptor, chan
 		baseURL = constant.GetChannelBaseURL(ch.Type)
 	}
 	tasks := make([]*model.Task, 0, len(taskIds))
-	for _, upstreamID := range taskIds {
-		if task := taskM[upstreamID]; task != nil {
+	for _, key := range taskIds {
+		if task := taskM[key]; task != nil {
 			tasks = append(tasks, task)
 		}
 	}
@@ -433,10 +445,9 @@ func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, chann
 	}
 	cacheGetChannel, err := model.CacheGetChannel(channelId)
 	if err != nil {
-		// Collect DB primary key IDs for bulk update (taskIds are upstream IDs, not task_id column values)
 		var failedIDs []int64
-		for _, upstreamID := range taskIds {
-			if t, ok := taskM[upstreamID]; ok {
+		for _, key := range taskIds {
+			if t, ok := taskM[key]; ok {
 				failedIDs = append(failedIDs, t.ID)
 			}
 		}
@@ -450,38 +461,62 @@ func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, chann
 		}
 		return fmt.Errorf("CacheGetChannel failed: %w", err)
 	}
-	adaptor := GetTaskAdaptorFunc(platform)
-	if adaptor == nil {
-		return fmt.Errorf("video adaptor not found")
+	settings := cacheGetChannel.GetOtherSettings()
+	workers := min(max(settings.TaskPollingConcurrency, 1), dto.MaxTaskPollingConcurrency, len(taskIds))
+	jobs := make(chan string, len(taskIds))
+	for _, key := range taskIds {
+		jobs <- key
 	}
-	info := &relaycommon.RelayInfo{}
-	info.ChannelMeta = &relaycommon.ChannelMeta{
-		ChannelType:    cacheGetChannel.Type,
-		ChannelId:      cacheGetChannel.Id,
-		ChannelBaseUrl: cacheGetChannel.GetBaseURL(),
-	}
-	info.ApiKey = cacheGetChannel.Key
-	adaptor.Init(info)
-	disablePollingSleep := cacheGetChannel.GetOtherSettings().DisableTaskPollingSleep
-	for i, taskId := range taskIds {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err := updateVideoSingleTask(ctx, adaptor, cacheGetChannel, taskId, taskM); err != nil {
-			logger.LogError(ctx, fmt.Sprintf("Failed to update video task %s: %s", taskId, err.Error()))
-		}
-		if disablePollingSleep || i == len(taskIds)-1 {
-			continue
-		}
+	close(jobs)
 
-		// sleep 1 second between tasks for this channel only.
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(1 * time.Second):
+	// Adaptors retain their initialization and query state. Never share one
+	// between parallel workers, even when all jobs use the same channel.
+	adaptors := make([]TaskPollingAdaptor, workers)
+	for i := range adaptors {
+		adaptor := GetTaskAdaptorFunc(platform)
+		if adaptor == nil {
+			return fmt.Errorf("video adaptor not found")
 		}
+		info := &relaycommon.RelayInfo{}
+		info.ChannelMeta = &relaycommon.ChannelMeta{
+			ChannelType:    cacheGetChannel.Type,
+			ChannelId:      cacheGetChannel.Id,
+			ChannelBaseUrl: cacheGetChannel.GetBaseURL(),
+		}
+		info.ApiKey = cacheGetChannel.Key
+		adaptor.Init(info)
+		adaptors[i] = adaptor
 	}
-	return nil
+	var wg sync.WaitGroup
+	for _, adaptor := range adaptors {
+		wg.Add(1)
+		gopool.Go(func() {
+			defer wg.Done()
+			pollVideoQueue(ctx, adaptor, cacheGetChannel, jobs, taskM, settings.DisableTaskPollingSleep)
+		})
+	}
+	wg.Wait()
+	return ctx.Err()
+}
+
+func pollVideoQueue(ctx context.Context, adaptor TaskPollingAdaptor, ch *model.Channel, jobs <-chan string, tasks map[string]*model.Task, skipDelay bool) {
+	wait := false
+	for key := range jobs {
+		if ctx.Err() != nil {
+			return
+		}
+		if wait {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+		}
+		if err := updateVideoSingleTask(ctx, adaptor, ch, key, tasks); err != nil {
+			logger.LogError(ctx, fmt.Sprintf("Failed to update video task %s: %s", key, err.Error()))
+		}
+		wait = !skipDelay
+	}
 }
 
 func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *model.Channel, taskId string, taskM map[string]*model.Task) error {

@@ -15,7 +15,7 @@
 | HappyWan · 原生格式 | [HappyWan](happywan-model-parameters.md) | [alibaba](../plugins/tasks/alibaba/plugin.js) |
 | Google Gemini Omni · 原生格式 | [Gemini Omni](gemini-omni-model-parameters.md) | [astraflow](../plugins/tasks/astraflow/plugin.js) |
 
-Seedance 和 Seed3D 3.0 共用 `/api/v3/contents/generations/tasks` 原生任务接口。调整创建或查询规则时，同步核对两份指南中的批量轮询说明。
+Seedance 和 Seed3D 3.0 共用 `/api/v3/contents/generations/tasks` 原生任务接口。调整创建或查询规则时，同步核对两份指南中的批量轮询、状态刷新和请求限额说明。
 
 ## 同步维护规范
 

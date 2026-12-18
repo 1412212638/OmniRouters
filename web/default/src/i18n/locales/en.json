@@ -4837,6 +4837,8 @@
     "Site URL": "Site URL",
     "Size:": "Size:",
     "sk_xxx or rk_xxx": "sk_xxx or rk_xxx",
+    "Async task polling concurrency": "Async task polling concurrency",
+    "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.": "Concurrent status queries for individual tasks on this channel (1–32). The default is 1. Each worker waits one second between queries unless the delay is disabled.",
     "Skip async task polling delay": "Skip async task polling delay",
     "Skip retry on failure": "Skip retry on failure",
     "Skip SMTP TLS certificate verification": "Skip SMTP TLS certificate verification",
