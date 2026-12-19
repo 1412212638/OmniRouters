@@ -94,14 +94,14 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 | `doubao-seedance-2.0` | 480p、720p、1080p、4k | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5` | 480p、720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
 | `doubao-seedance-2.6` | 720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
-| `doubao-seedance-2.6-flash` | 720p、1080p | 4–30 秒 | 支持 | 支持 | 支持 |
+| `doubao-seedance-2.6-flash` | 720p、1080p | 4–30 秒 | 具体限制未公布 | 具体限制未公布 | 具体限制未公布 |
 | `doubao-seedance-2.0-mini` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.0-fast` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5-flash` | 480p、720p | 4–30 秒 | 10 张 | 5 段 | 5 段 |
 
 火山方舟的版本模型 ID 为 `doubao-seedance-2-6-261215`。网关同时接受上表中的 `doubao-seedance-2.6` 易用别名和该版本 ID，并会将请求转发到对应版本模型。
 
-Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。网关同时接受 `doubao-seedance-2.6-flash` 易用别名和该版本 ID。Flash 支持 720p、1080p，适合快速生成。参考图片、视频、音频和编辑、延长等输入方式沿用本接口的 `content` 结构。
+Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。网关同时接受 `doubao-seedance-2.6-flash` 易用别名和该版本 ID。当前可查的模型介绍确认了 720p、1080p 和 4–30 秒，并列出文本、图片、视频、音频输入及首尾帧、编辑、延长等能力。火山方舟尚未提供完整的 API 参数说明，因此参考素材数量与时长限制、各模式的字段组合、画幅规则及可选参数是否适用于 Flash，仍待正式接入文档确认。
 
 以下请求以 1080p、5 秒为例。需要参考素材时，将素材项加入 `content`，输入和轮询流程与其他 Seedance 模型一致。
 
@@ -126,7 +126,7 @@ Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。�
 - 需要 **1080p 或 4K** 时，选择 `doubao-seedance-2.0`、`doubao-seedance-2.5` 或 `doubao-seedance-2.6`。请求中的 4K 写作小写 `"4k"`。
 - `doubao-seedance-2.6` 默认使用 720p，支持 720p、1080p 和 4K，不支持 480p。
 - `doubao-seedance-2.6-flash` 支持 720p、1080p，不支持 480p 或 4K。
-- 需要 **超过 15 秒、仅凭音频生成视频或 MOV 输出** 时，选择 2.6、2.5 或 2.5 Flash。
+- 需要 **超过 15 秒** 时，可选择 2.6、2.6 Flash、2.5 或 2.5 Flash。需要仅凭音频生成视频或 MOV 输出时，选择已核实支持这些功能的 2.6、2.5 或 2.5 Flash。
 - 需要 **先生成样片、确认后再生成高清成片** 时，选择 `doubao-seedance-2.5`，见第 6 节。
 
 下文的「2.0 系列」包含 2.0、2.0 Mini 和 2.0 Fast。「2.5 系列」包含 2.5 和 2.5 Flash。
@@ -146,13 +146,13 @@ Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。�
 | `model` | string | 是 | 使用第 3 节的完整模型 ID |
 | `content` | array | 是 | 至少一项。输入内容的结构和组合见第 4.2 节 |
 | `resolution` | string | 否 | 默认 `720p`。可用档位见模型表，样片须填 `480p` |
-| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.6 和 2.5 系列部分模式仅允许 `adaptive` |
-| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.6 和 2.5 系列默认 `-1`，编辑视频时须使用 `-1` |
+| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.6 标准版和 2.5 系列部分模式仅允许 `adaptive` |
+| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.6 标准版和 2.5 系列默认 `-1`，编辑视频时须使用 `-1`。2.6 Flash 已确认范围为 4–30 秒，其 `-1` 用法待 API 参数说明确认 |
 | `generate_audio` | boolean | 否 | 默认 `true`，合成与画面同步的声音。传 `false` 输出静音视频 |
 | `watermark` | boolean | 否 | 默认 `false`。传 `true` 在右下角添加可见的 AI 生成水印 |
 | `return_last_frame` | boolean | 否 | 默认 `false`。传 `true` 后，可从 `content.last_frame_url` 获取成片最后一帧的 JPEG 图片 |
-| `omni_reference_task_type` | string | 否 | 2.6 和 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节 |
-| `output_format` | string | 否 | 2.6 和 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理 |
+| `omni_reference_task_type` | string | 否 | 2.6 标准版和 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节。2.6 Flash 是否支持该字段及其取值尚未确认 |
+| `output_format` | string | 否 | 2.6 标准版和 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理。2.6 Flash 是否支持该字段尚未确认 |
 | `draft` | boolean | 否 | 仅 `doubao-seedance-2.5` 支持。默认 `false`，传 `true` 创建 480p 样片 |
 | `callback_url` | string | 否 | 接收任务状态通知的公网 HTTP 或 HTTPS 地址，详见第 8 节 |
 | `execution_expires_after` | integer | 否 | 从任务创建起计算的超时阈值，单位秒。范围 3600–259200，默认 172800（48 小时），含排队时间 |
@@ -179,12 +179,12 @@ Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。�
 - 文生视频至少提交一项非空文本。有素材时提示词可以省略。建议用一段文字说明每份素材的作用，如“保持 @图像1 中的商品外观，参考 @视频1 的镜头运动”。同类素材按提交顺序从 1 开始编号。
 - 单张首帧图片可省略 `role`，建议显式填写。若希望图片只作为风格或外观参考，填写 `reference_image`。
 - 首尾帧模式需要一张首帧和一张尾帧，二者均需标明角色。首尾帧画幅不同时，尾帧可能被裁剪。使用首帧或首尾帧时，请将普通参考图、视频和音频从请求中移除。
-- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.6 和 2.5 系列允许仅上传音频。
+- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.6 标准版和 2.5 系列允许仅上传音频。2.6 Flash 的素材组合限制待 API 参数说明确认。
 - `last_frame` 用于**指定输入的结束画面**，`return_last_frame` 用于**获取输出的最后一帧**。制作连续片段时，可将上一段的 `content.last_frame_url` 作为下一段的 `first_frame`。
 
 ### 4.3 画幅与时长组合
 
-下表适用于 **2.6、2.6 Flash、2.5 和 2.5 Flash**。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
+下表适用于 **Seedance 2.6 标准版、2.5 和 2.5 Flash**。2.6 Flash 的详细 API 参数限制尚未公布，暂不将下表的模式组合视为 Flash 的已验证规格。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
 
 | 场景 | `omni_reference_task_type` | `ratio` | `duration` | 输入条件 |
 | --- | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。�
 | 视频 | MP4 或 MOV，每段最多 200 MB，24–60 FPS | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 | 每段 2–30 秒，合计最多 30 秒 |
 | 音频 | WAV 或 MP3，每段最多 15 MB | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 | 每段 2–30 秒，合计最多 30 秒 |
 
-图片和视频的宽、高各为 300–6000 像素，宽高比为 0.4–2.5。视频总像素数（宽 × 高）在 2.0 系列为 407,696–8,295,044，在 2.6 和 2.5 系列为 407,696–8,847,360。视频与音频的总时长分别计算。
+图片和视频的宽、高各为 300–6000 像素，宽高比为 0.4–2.5。视频总像素数（宽 × 高）在 2.0 系列为 407,696–8,295,044，在 2.6 标准版和 2.5 系列为 407,696–8,847,360。视频与音频的总时长分别计算。2.6 Flash 的素材尺寸及时长细则待 API 参数说明确认。
 
 图片和音频还可用 Base64 数据 URI，例如 `data:image/png;base64,<编码数据>` 或 `data:audio/wav;base64,<编码数据>`。媒体类型使用小写，编码内容应完整、连续。请将整个 JSON 请求体控制在 64 MB 以内，大文件优先用链接。视频使用公网 URL 或素材 ID。
 
@@ -578,7 +578,7 @@ HTTP 200 表示成功读取任务记录。请根据响应体的 `status` 判断�
 | 查询返回 HTTP 404 | 检查完整任务 ID、所属账户和工作区，确认使用创建响应里的 `id` |
 | HTTP 429 | 降低并发和请求频率，延长轮询间隔 |
 | 创建超时或返回 5xx | 先核对控制台任务记录，防止重复创建。若已获得任务 ID，继续查询原任务 |
-| `InvalidParameter.TaskTypeConstraint` | 按第 4.3 节核对实际任务类型，重点检查 2.6 和 2.5 系列的画幅和编辑时长 |
+| `InvalidParameter.TaskTypeConstraint` | 按第 4.3 节核对实际任务类型，重点检查 2.6 标准版和 2.5 系列的画幅和编辑时长。Flash 的对应约束待官方说明 |
 | `InvalidParameter.TaskTypeMismatch` | 让提示词意图与指定类型一致。例如，编辑原片用 `edit`，借鉴运镜生成新片用 `reference` |
 | `AuditSubmitIllegal` | 输入内容未通过审核。检查提示词和参考素材，调整后重新创建任务 |
 | `error.message` 提示输出视频可能涉及版权限制 | 检查生成要求和参考素材的使用授权，调整后重新创建任务。请保留任务 ID 和错误信息中的 Request ID 以便核查 |

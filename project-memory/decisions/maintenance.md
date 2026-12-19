@@ -54,7 +54,7 @@
 
 ## Seedance 原生视频客户文档
 
-2026-12-15 根据用户提供的火山方舟控制台截图，Doubao 任务插件加入 `doubao-seedance-2.6-flash` 与版本 ID `doubao-seedance-2-6-flash-261215`，支持 720p/1080p、4–30 秒，并复用 Seedance 原生任务和 Token 结算流程。截图确认每种分辨率均按是否包含参考视频分档：720p 含视频输入为 17、不含为 28，1080p 含视频输入为 15、不含为 25，单位均为元/百万 Token。客户指南同步列出 2.6 Flash。文档检查通过 12 个请求、7 个响应和 3 条命令示例；Bun fixture 验证版本 ID 重写、1080p 含视频倍率及拒绝 4K。Go 工具链不可用，Go 回归未运行；无真实生成。来源：[Doubao 插件](../../plugins/tasks/doubao/plugin.js)、[客户指南](../../docs/seedance-model-parameters.md)、用户提供的火山方舟模型详情和两档价格截图。
+2026-12-15 根据用户提供的火山方舟控制台截图，Doubao 任务插件加入 `doubao-seedance-2.6-flash` 与版本 ID `doubao-seedance-2-6-flash-261215`，支持 720p/1080p、4–30 秒，并复用 Seedance 原生任务和 Token 结算流程。截图确认每种分辨率均按是否包含参考视频分档：720p 含视频输入为 17、不含为 28，1080p 含视频输入为 15、不含为 25，单位均为元/百万 Token。用户指出详细 API 参数文档尚未开放，因此客户指南只把这些分辨率、时长、模型概览输入能力和价格写为已确认信息；素材限制、参数组合、画幅规则及可选参数明确标为待核实。文档检查通过 12 个请求、7 个响应和 3 条命令示例；Bun fixture 验证版本 ID 重写、1080p 含视频倍率及拒绝 4K。Go 工具链不可用，Go 回归未运行；无真实生成。来源：[Doubao 插件](../../plugins/tasks/doubao/plugin.js)、[客户指南](../../docs/seedance-model-parameters.md)、用户提供的火山方舟模型详情和两档价格截图。
 
 2026-12-15 按用户提供的 Ark 创建接口说明接入 Seedance 2.6。[Doubao 任务插件](../../plugins/tasks/doubao/plugin.js)接受 `doubao-seedance-2.6` 与版本 ID `doubao-seedance-2-6-261215`，使用现有原生创建、查询、回调和视频交付流程。支持 720p、1080p、4K，时长 4–30 秒或 `-1` 自动，沿用 2.5 的多模态输入数量限制。定价按官方价格分辨率及参考视频档位对 Token 价格应用倍率，成功后使用上游 `usage.completion_tokens`/`total_tokens` 结算。预扣对自动或省略时长按 30 秒估算，和同类插件一致，参考视频输入时长的预估仍省略，上游成功回报后按实际用量结算。客户指南同步更新并纳入 API 文档校验。Bun 插件调用与文档示例检查通过，Go 工具链在本地不可用，因此 Go 回归未运行；无真实生成和线上配置验收。来源：[Ark 创建接口](https://ark.volcengine.com/region:cn-beijing/docs/create-video-generation-task-api)、[Seedance 2.6 价格](https://www.volcengine.com/docs/82379/1880790)、[插件](../../plugins/tasks/doubao/plugin.js)、[客户指南](../../docs/seedance-model-parameters.md)。
 

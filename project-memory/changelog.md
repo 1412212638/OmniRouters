@@ -2,7 +2,7 @@
 
 ## 2026-12-15
 
-- 记录 [Seedance 2.6 Flash 接入](decisions/maintenance.md#seedance-原生视频客户文档)的模型 ID、分辨率、时长及两种分辨率下的参考视频计费档位。
+- 记录 [Seedance 2.6 Flash 接入](decisions/maintenance.md#seedance-原生视频客户文档)的模型 ID、分辨率、时长、参考视频计费档位，以及官方详细 API 参数未发布的限制。
 
 - 记录 [Seedance 2.6 接入](decisions/maintenance.md#seedance-原生视频客户文档)的别名、版本模型 ID、画幅和时长、Token 用量倍率、预扣估算、客户指南与本地验证限制。
 
