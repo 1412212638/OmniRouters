@@ -87,18 +87,24 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 
 ## 3. 选择模型
 
-五个模型均支持文生视频、指定首帧、指定首尾帧、多素材参考，以及有声或无声输出。表中的数量是每个任务可提交的普通参考素材上限，按图片、视频、音频分别计算。
+六个模型均支持文生视频、指定首帧、指定首尾帧、多素材参考，以及有声或无声输出。表中的数量是每个任务可提交的普通参考素材上限，按图片、视频、音频分别计算。
 
 | `model` | 输出分辨率 | 指定时长 | 参考图片 | 参考视频 | 参考音频 |
 | --- | --- | --- | ---: | ---: | ---: |
 | `doubao-seedance-2.0` | 480p、720p、1080p、4k | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5` | 480p、720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
+| `doubao-seedance-2.6` | 720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
 | `doubao-seedance-2.0-mini` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.0-fast` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5-flash` | 480p、720p | 4–30 秒 | 10 张 | 5 段 | 5 段 |
 
-- 需要 **1080p 或 4K** 时，选择 `doubao-seedance-2.0` 或 `doubao-seedance-2.5`。请求中的 4K 写作小写 `"4k"`。
-- 需要 **超过 15 秒、仅凭音频生成视频或 MOV 输出** 时，选择 2.5 或 2.5 Flash。
+火山方舟的版本模型 ID 为 `doubao-seedance-2-6-261215`。网关同时接受上表中的 `doubao-seedance-2.6` 易用别名和该版本 ID，并会将请求转发到对应版本模型。
+
+2.6 的 Token 单价按输出分辨率和是否输入参考视频区分。720p 为 70/42、1080p 为 77/46、4K 为 31/19 元/百万 Token，前者为不含输入视频，后者为含输入视频。其他参考素材不属于该价格区分。实际任务用量以成功查询响应中的 `usage.completion_tokens` 为准。
+
+- 需要 **1080p 或 4K** 时，选择 `doubao-seedance-2.0`、`doubao-seedance-2.5` 或 `doubao-seedance-2.6`。请求中的 4K 写作小写 `"4k"`。
+- `doubao-seedance-2.6` 默认使用 720p，支持 720p、1080p 和 4K，不支持 480p。
+- 需要 **超过 15 秒、仅凭音频生成视频或 MOV 输出** 时，选择 2.6、2.5 或 2.5 Flash。
 - 需要 **先生成样片、确认后再生成高清成片** 时，选择 `doubao-seedance-2.5`，见第 6 节。
 
 下文的「2.0 系列」包含 2.0、2.0 Mini 和 2.0 Fast。「2.5 系列」包含 2.5 和 2.5 Flash。
@@ -118,13 +124,13 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 | `model` | string | 是 | 使用第 3 节的完整模型 ID |
 | `content` | array | 是 | 至少一项。输入内容的结构和组合见第 4.2 节 |
 | `resolution` | string | 否 | 默认 `720p`。可用档位见模型表，样片须填 `480p` |
-| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.5 系列部分模式仅允许 `adaptive` |
-| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.5 系列默认 `-1`，编辑视频时须使用 `-1` |
+| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.6 和 2.5 系列部分模式仅允许 `adaptive` |
+| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.6 和 2.5 系列默认 `-1`，编辑视频时须使用 `-1` |
 | `generate_audio` | boolean | 否 | 默认 `true`，合成与画面同步的声音。传 `false` 输出静音视频 |
 | `watermark` | boolean | 否 | 默认 `false`。传 `true` 在右下角添加可见的 AI 生成水印 |
 | `return_last_frame` | boolean | 否 | 默认 `false`。传 `true` 后，可从 `content.last_frame_url` 获取成片最后一帧的 JPEG 图片 |
-| `omni_reference_task_type` | string | 否 | 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节 |
-| `output_format` | string | 否 | 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理 |
+| `omni_reference_task_type` | string | 否 | 2.6 和 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节 |
+| `output_format` | string | 否 | 2.6 和 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理 |
 | `draft` | boolean | 否 | 仅 `doubao-seedance-2.5` 支持。默认 `false`，传 `true` 创建 480p 样片 |
 | `callback_url` | string | 否 | 接收任务状态通知的公网 HTTP 或 HTTPS 地址，详见第 8 节 |
 | `execution_expires_after` | integer | 否 | 从任务创建起计算的超时阈值，单位秒。范围 3600–259200，默认 172800（48 小时），含排队时间 |
@@ -151,12 +157,12 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 - 文生视频至少提交一项非空文本。有素材时提示词可以省略。建议用一段文字说明每份素材的作用，如“保持 @图像1 中的商品外观，参考 @视频1 的镜头运动”。同类素材按提交顺序从 1 开始编号。
 - 单张首帧图片可省略 `role`，建议显式填写。若希望图片只作为风格或外观参考，填写 `reference_image`。
 - 首尾帧模式需要一张首帧和一张尾帧，二者均需标明角色。首尾帧画幅不同时，尾帧可能被裁剪。使用首帧或首尾帧时，请将普通参考图、视频和音频从请求中移除。
-- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.5 系列允许仅上传音频。
+- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.6 和 2.5 系列允许仅上传音频。
 - `last_frame` 用于**指定输入的结束画面**，`return_last_frame` 用于**获取输出的最后一帧**。制作连续片段时，可将上一段的 `content.last_frame_url` 作为下一段的 `first_frame`。
 
 ### 4.3 画幅与时长组合
 
-下表适用于 **2.5 和 2.5 Flash**。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
+下表适用于 **2.6、2.5 和 2.5 Flash**。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
 
 | 场景 | `omni_reference_task_type` | `ratio` | `duration` | 输入条件 |
 | --- | --- | --- | --- | --- |
@@ -172,13 +178,13 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 
 优先使用能直接读取的公网 HTTPS 地址。链接应在排队和处理期间保持有效，且无需 Cookie 或额外鉴权头。素材库已就绪的素材可将 `asset://<素材ID>` 填入对应的 `url`。涉及真人人脸时请使用支持的已授权素材或虚拟人像。
 
-| 素材 | 文件要求 | 2.0 系列时长 | 2.5 系列时长 |
-| --- | --- | --- | --- |
-| 图片 | JPEG、PNG、WebP、BMP、TIFF、GIF、HEIC、HEIF，单张小于 30 MB | — | — |
-| 视频 | MP4 或 MOV，每段最多 200 MB，24–60 FPS | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 |
-| 音频 | WAV 或 MP3，每段最多 15 MB | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 |
+| 素材 | 文件要求 | 2.0 系列时长 | 2.6、2.5 标准版时长 | 2.5 Flash 时长 |
+| --- | --- | --- | --- | --- |
+| 图片 | JPEG、PNG、WebP、BMP、TIFF、GIF、HEIC、HEIF，单张小于 30 MB | — | — | — |
+| 视频 | MP4 或 MOV，每段最多 200 MB，24–60 FPS | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 | 每段 2–30 秒，合计最多 30 秒 |
+| 音频 | WAV 或 MP3，每段最多 15 MB | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 | 每段 2–30 秒，合计最多 30 秒 |
 
-图片和视频的宽、高各为 300–6000 像素，宽高比为 0.4–2.5。视频总像素数（宽 × 高）在 2.0 系列为 407,696–8,295,044，在 2.5 系列为 407,696–8,847,360。视频与音频的总时长分别计算。
+图片和视频的宽、高各为 300–6000 像素，宽高比为 0.4–2.5。视频总像素数（宽 × 高）在 2.0 系列为 407,696–8,295,044，在 2.6 和 2.5 系列为 407,696–8,847,360。视频与音频的总时长分别计算。
 
 图片和音频还可用 Base64 数据 URI，例如 `data:image/png;base64,<编码数据>` 或 `data:audio/wav;base64,<编码数据>`。媒体类型使用小写，编码内容应完整、连续。请将整个 JSON 请求体控制在 64 MB 以内，大文件优先用链接。视频使用公网 URL 或素材 ID。
 
@@ -301,6 +307,52 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
   "duration": 8,
   "resolution": "720p",
   "generate_audio": true
+}
+```
+
+### 5.7 全模态参考生视频 · 2.6
+
+使用一段参考音频和一张商品图生成一条新的竖屏视频。2.6 支持仅传音频，也支持图片、视频和音频组合。编辑或延长已有视频时，请按第 4.3 节使用 `omni_reference_task_type` 和 `adaptive` 画幅。
+
+```json
+{
+  "model": "doubao-seedance-2.6",
+  "content": [
+    {"type": "text", "text": "根据 @音频1 的节奏生成一条新的产品展示视频，保持 @图像1 中的包装外观，镜头从特写逐步拉远。"},
+    {"type": "image_url", "role": "reference_image", "image_url": {"url": "https://media.example.com/product.png"}},
+    {"type": "audio_url", "role": "reference_audio", "audio_url": {"url": "https://media.example.com/beat.mp3"}}
+  ],
+  "omni_reference_task_type": "reference",
+  "resolution": "720p",
+  "ratio": "9:16",
+  "duration": 8,
+  "generate_audio": true,
+  "return_last_frame": true
+}
+```
+
+查询任务进入 `succeeded` 后，成片地址仍通过 `content.video_url` 返回。下面的 `usage` 数值仅为格式示例，真实用量以实际响应为准。
+
+```json
+{
+  "id": "task_0123456789abcdefghijklmnopqrstuv",
+  "model": "doubao-seedance-2.6",
+  "status": "succeeded",
+  "content": {
+    "video_url": "https://media.example.com/outputs/product.mp4?signature=EXAMPLE",
+    "last_frame_url": "https://media.example.com/outputs/product.jpg?signature=EXAMPLE"
+  },
+  "resolution": "720p",
+  "ratio": "9:16",
+  "duration": 8,
+  "framespersecond": 24,
+  "generate_audio": true,
+  "return_last_frame": true,
+  "usage": {
+    "completion_tokens": 123456,
+    "total_tokens": 123456
+  },
+  "error": null
 }
 ```
 
@@ -493,7 +545,7 @@ HTTP 200 表示成功读取任务记录。请根据响应体的 `status` 判断�
 
 ## 9. 用量与常见问题
 
-按 Token 计费时，提交阶段根据请求参数估算用量并预扣。自动或未指定时长时，2.0 系列按最长 15 秒、2.5 系列按最长 30 秒估算。成功后按实际输出档位和有效用量结算，优先读取 `usage.completion_tokens`，缺少有效值时读取 `usage.total_tokens`。任务生成失败时退回预扣。
+按 Token 计费时，提交阶段根据请求参数估算用量并预扣。自动或未指定时长时，2.0 系列按最长 15 秒、2.6 和 2.5 系列按最长 30 秒估算。成功后按实际输出档位和有效用量结算，优先读取 `usage.completion_tokens`，缺少有效值时读取 `usage.total_tokens`。任务生成失败时退回预扣。
 
 参考视频输入、分辨率及模型会影响计价。核对费用时请使用任务 ID 对照控制台账单。`usage` 中的数值以 Token 为单位。
 
@@ -504,7 +556,7 @@ HTTP 200 表示成功读取任务记录。请根据响应体的 `status` 判断�
 | 查询返回 HTTP 404 | 检查完整任务 ID、所属账户和工作区，确认使用创建响应里的 `id` |
 | HTTP 429 | 降低并发和请求频率，延长轮询间隔 |
 | 创建超时或返回 5xx | 先核对控制台任务记录，防止重复创建。若已获得任务 ID，继续查询原任务 |
-| `InvalidParameter.TaskTypeConstraint` | 按第 4.3 节核对实际任务类型，重点检查 2.5 系列的画幅和编辑时长 |
+| `InvalidParameter.TaskTypeConstraint` | 按第 4.3 节核对实际任务类型，重点检查 2.6 和 2.5 系列的画幅和编辑时长 |
 | `InvalidParameter.TaskTypeMismatch` | 让提示词意图与指定类型一致。例如，编辑原片用 `edit`，借鉴运镜生成新片用 `reference` |
 | `AuditSubmitIllegal` | 输入内容未通过审核。检查提示词和参考素材，调整后重新创建任务 |
 | `error.message` 提示输出视频可能涉及版权限制 | 检查生成要求和参考素材的使用授权，调整后重新创建任务。请保留任务 ID 和错误信息中的 Request ID 以便核查 |

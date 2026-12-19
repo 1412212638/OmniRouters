@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Add Seedance 2.6 to the Doubao task plugin
+
+- Local model-upgrade request based on the supplied Ark create-task specification and official Seedance 2.6 pricing. Added the `doubao-seedance-2.6` alias and `doubao-seedance-2-6-261215` model ID to the existing Doubao video task plugin. The model accepts 720p, 1080p and 4k, validates 4–30 second or automatic duration, uses the existing asynchronous create/query/artifact path, and settles from returned Token usage. Added its resolution and reference-video price ratios to the existing DoubaoVideo adaptor. Existing Seedance, Seedream, SeedAudio and Seed3D behavior is preserved.
+- Updated `docs/seedance-model-parameters.md` and `docs/seedance-billing-callbacks.md` with the model ID, input limits, request and response examples, duration, resolution and Token pricing. Added plugin profile, model mapping, resolution rejection, billing-ratio and 30-second reservation regressions.
+- Verified the public plugin request builder and usage extraction with Bun, including alias rewrite, API URL, 720p/1080p/4k ratios and 480p rejection. `bun tests/api-docs.mjs` passed with 11 Seedance requests, 7 responses and 3 shell commands. Go tests and formatting could not run because Go is unavailable in this workspace. No live task or production setting was used. Source link: [Ark create-task API](https://ark.volcengine.com/region:cn-beijing/docs/create-video-generation-task-api), [Seedance 2.6 pricing](https://www.volcengine.com/docs/82379/1880790). Local changes are uncommitted and have not been pushed.
+
 ## 2026-12-15 - Preserve upstream trace IDs in administrator diagnostics
 
 - Local follow-up to the upstream identity-header sanitization fix. Centralized extraction of provider request IDs from `X-Oneapi-Request-Id`, `X-Upstream-Request-Id`, ModelVerse trace headers and JSON `u_trace_id`/`trace_id` fields. These identifiers stay internal and are removed from customer response headers and known JSON payload fields. Existing gateway request IDs, model rewriting, billing and customer log redaction remain unchanged.

@@ -1,4 +1,4 @@
-# Seedance 2.5 billing and callbacks
+# Seedance 2.6 and 2.5 billing and callbacks
 
 The Doubao task plugin supports the native submit/query endpoints at
 `/api/v3/contents/generations/tasks` and the existing `/doubao/api/v3/...` aliases.
@@ -7,6 +7,12 @@ and `priority` remain passthrough fields. Web search does not introduce an
 additional charge.
 
 ## Pricing and Draft
+
+- `doubao-seedance-2.6` and `doubao-seedance-2-6-261215` expose 720p, 1080p
+  and 4k. Seedance 2.6 has no 480p tier and does not support Draft previews.
+- Seedance 2.6 uses the current Ark token price table for 720p, 1080p and 4k.
+  Configure the customer-facing token prices in the task pricing editor. The
+  gateway settles from the returned usage values.
 
 - Both `doubao-seedance-2.5` and `doubao-seedance-2-5-260628` expose 480p, 720p,
   1080p and 4k in their task usage schema. Flash retains 480p/720p.

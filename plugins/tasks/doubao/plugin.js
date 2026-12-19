@@ -16,6 +16,8 @@ const VIDEO_MODELS = {
   "doubao-seedance-2.0-mini": { resolutions: ["480p", "720p"], videoInput: true },
   "doubao-seedance-2-5-260628": { resolutions: ["480p", "720p", "1080p", "4k"], videoInput: true },
   "doubao-seedance-2.5": { resolutions: ["480p", "720p", "1080p", "4k"], videoInput: true },
+  "doubao-seedance-2-6-261215": { resolutions: ["720p", "1080p", "4k"], videoInput: true },
+  "doubao-seedance-2.6": { resolutions: ["720p", "1080p", "4k"], videoInput: true },
   "doubao-seedance-2-5-flash-261115": { resolutions: ["480p", "720p"], videoInput: true },
   "doubao-seedance-2.5-flash": { resolutions: ["480p", "720p"], videoInput: true },
 };
@@ -24,6 +26,7 @@ const VIDEO_MODEL_ALIASES = {
   "doubao-seedance-2.0-fast": "doubao-seedance-2-0-fast-260128",
   "doubao-seedance-2.0-mini": "doubao-seedance-2-0-mini-260615",
   "doubao-seedance-2.5": "doubao-seedance-2-5-260628",
+  "doubao-seedance-2.6": "doubao-seedance-2-6-261215",
   "doubao-seedance-2.5-flash": "doubao-seedance-2-5-flash-261115",
 };
 // Every Ark resolution tier; an endpoint ID reached through channel mapping
@@ -432,7 +435,7 @@ export const meta = {
     en: "Volcengine Doubao Seedance video, Seedream image, SeedAudio audio and Seed3D model generation",
     zh: "火山引擎豆包 Seedance 视频生成、Seedream 图片生成、SeedAudio 音频生成与 Seed3D 三维模型生成",
   },
-  version: "1.8.0",
+  version: "1.8.1",
   author: { name: "QuantumNous" },
   channelTypes: [54, 45], // VolcEngine-type channels serve Ark video models with the same wire format
   models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS), AUDIO_MODELS, SEED3D_MODELS),
@@ -472,6 +475,15 @@ function validateNativeDuration(value, field) {
   if (field === "duration" && seconds === -1) return;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 3600)
     throw new Error(field + " must be between 1 and 3600");
+}
+
+function validateSeedance26Duration(model, value) {
+  const canonical = canonicalVideoModel(model);
+  if (canonical !== "doubao-seedance-2-6-261215" || value === undefined || value === null) return;
+  const seconds = Number(value);
+  if (seconds === -1) return;
+  if (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)
+    throw new Error("Seedance 2.6 duration must be an integer from 4 to 30, or -1 for automatic duration");
 }
 
 function nativeVideoBody(ctx) {
@@ -624,6 +636,11 @@ function videoInputRatio(model, resolution, content) {
   const res = trimmed(resolution).toLowerCase();
   if (model === "doubao-seedance-2-5-260628") {
     if (res === "1080p") return video ? 7.0 / 10.7 : 11.7 / 10.7;
+    return video ? 42 / 70 : 1;
+  }
+  if (model === "doubao-seedance-2-6-261215") {
+    if (res === "1080p") return video ? 46 / 70 : 77 / 70;
+    if (res === "4k") return video ? 19 / 70 : 31 / 70;
     return video ? 42 / 70 : 1;
   }
   if (model === "doubao-seedance-2-0-260128") {
@@ -1071,6 +1088,7 @@ export const native = {
     if (body.content !== undefined && !Array.isArray(body.content)) throw new Error("content must be an array");
     validateNativeDuration(body.duration, "duration");
     validateNativeDuration(body.seconds, "seconds");
+    validateSeedance26Duration(model, body.duration === undefined ? body.seconds : body.duration);
     const content = Array.isArray(body.content) ? body.content : [];
     const texts = [];
     let hasReference = false;
@@ -1189,6 +1207,7 @@ export function buildSubmitRequest(ctx) {
   if (nativeBody) {
     validateNativeDuration(nativeBody.duration, "duration");
     validateNativeDuration(nativeBody.seconds, "seconds");
+    validateSeedance26Duration(ctx.upstreamModel || nativeBody.model, nativeBody.duration === undefined ? nativeBody.seconds : nativeBody.duration);
     videoResolution(ctx);
     const body = Object.assign({}, nativeBody);
     if (Array.isArray(body.content)) body.content = rewriteDraftTaskContent(body.content, ctx.originTasks);
@@ -1204,6 +1223,7 @@ export function buildSubmitRequest(ctx) {
     };
   }
   const metadata = req.metadata || {};
+  validateSeedance26Duration(ctx.upstreamModel || req.model, req.seconds === undefined ? (req.duration === undefined ? metadata.duration : req.duration) : req.seconds);
   // Reject output tiers the model does not offer before any quota is reserved.
   videoResolution(ctx);
   const body = Object.assign({ model: req.model || "", content: [] }, metadata);
@@ -1281,6 +1301,7 @@ export function extractUsage(ctx) {
   }
   const req = ctx.requestBody || {};
   const metadata = req.metadata || {};
+  validateSeedance26Duration(ctx.upstreamModel || ctx.model, req.seconds === undefined ? (req.duration === undefined ? metadata.duration : req.duration) : req.seconds);
   if (ctx.usagePurpose === "billing_ratios") {
     const input = videoBillingInput(ctx);
     const ratio = videoInputRatio(ctx.upstreamModel || ctx.model, metadata.resolution, input === "video" ? [{ type: "video_url" }] : []);
@@ -1289,8 +1310,8 @@ export function extractUsage(ctx) {
   let seconds = Number(req.seconds || req.duration || metadata.duration || 0);
   if (!Number.isFinite(seconds) || seconds <= 0) {
     const frames = Number(metadata.frames);
-    const model = canonicalVideoModel(ctx.model);
-    const maximum = model.startsWith("doubao-seedance-2-5-") ? 30 : 15;
+    const model = canonicalVideoModel(ctx.upstreamModel || ctx.model);
+    const maximum = model.startsWith("doubao-seedance-2-5-") || model === "doubao-seedance-2-6-261215" ? 30 : 15;
     seconds = Number.isFinite(frames) && frames > 0 ? Math.floor(frames / 24) : maximum;
   }
   if (seconds <= 0) seconds = 5;

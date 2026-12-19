@@ -103,3 +103,16 @@ func TestSeedanceBillingMissingDraftFactsFailsBeforeReservation(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "billing information is unavailable")
 }
+
+func TestSeedance26AutomaticDurationReservesThirtySeconds(t *testing.T) {
+	plugin := newDoubaoProfilePlugin(t)
+	value, err := plugin.Engine.Call(t.Context(), "extractUsage", map[string]any{
+		"model": "doubao-seedance-2.6", "upstreamModel": "doubao-seedance-2.6",
+		"requestBody": map[string]any{"model": "doubao-seedance-2.6", "metadata": map[string]any{"resolution": "720p"}},
+	})
+	require.NoError(t, err)
+	facts := seedanceObject(t, value)
+	require.Equal(t, float64(30*1280*720*24/1024), facts["tokens"])
+	require.Equal(t, "720p", facts["resolution"])
+	require.Equal(t, "none", facts["video_input"])
+}
