@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Reopen Seedance 2.6 Flash
+
+- Re-enabled `doubao-seedance-2.6-flash` and version ID `doubao-seedance-2-6-flash-261215` in the Doubao task plugin after the user confirmed launch. Reused the 2.5 Flash duration, ratio, task-type and reference-material rules per the user's Volcengine support information. Kept 2.6 Flash's 720p/1080p profile and its separate Token price ratios for resolution and reference-video input. Updated the customer guide, native request examples, plugin profile/billing regressions and provider adaptor price coverage. Existing standard Seedance 2.6 and other task models remain supported.
+- The currently published Volcengine Seedance tutorial still marks 2.6 Flash API access as forthcoming. The user authorized gateway exposure based on available technical guidance. No live upstream generation or production configuration was used.
+- Validation: `bun tests/api-docs.mjs` passed for eight customer guides, including 12 Seedance request examples, 7 responses and 3 commands. `node --check plugins/tasks/doubao/plugin.js`, a Bun fixture covering the alias, version-ID rewrite, 1080p reference-video billing ratio and rejection of 4K, and `git diff --check` passed. Go is unavailable in this workspace, so the Go regression tests could not run. No live upstream generation or production configuration was used. Commit and push status will be recorded after delivery.
+
 ## 2026-12-17 - Defer Seedance 2.6 Flash exposure
 
 - Follow-up to the local Flash addition after the user decided to launch standard Seedance 2.6 only. Removed Flash IDs and pricing from the active Doubao plugin and customer API guide. The user reports Volcengine technical support said Flash reuses 2.5 parameters and infers from the currently listed limits that the remaining difference is 2.6 Flash's 720p/1080p range versus 2.5 Flash's 480p/720p range. This parameter comparison remains unverified by an official Flash API document and is recorded internally only. Standard Seedance 2.6 behavior is retained.

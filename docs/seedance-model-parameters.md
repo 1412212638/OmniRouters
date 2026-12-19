@@ -87,24 +87,46 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 
 ## 3. 选择模型
 
-下列模型支持文生视频、指定首帧、指定首尾帧、多素材参考，以及有声或无声输出。表中的数量是已核对模型的普通参考素材上限，按图片、视频、音频分别计算。
+下列模型支持文生视频、指定首帧、指定首尾帧、多素材参考，以及有声或无声输出。表中的数量是普通参考素材上限，按图片、视频、音频分别计算。Seedance 2.6 Flash 的其余请求参数和素材限制沿用 2.5 Flash，分辨率范围单独列出。
 
 | `model` | 输出分辨率 | 指定时长 | 参考图片 | 参考视频 | 参考音频 |
 | --- | --- | --- | ---: | ---: | ---: |
 | `doubao-seedance-2.0` | 480p、720p、1080p、4k | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5` | 480p、720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
 | `doubao-seedance-2.6` | 720p、1080p、4k | 4–30 秒 | 30 张 | 10 段 | 10 段 |
+| `doubao-seedance-2.6-flash` | 720p、1080p | 4–30 秒 | 10 张 | 5 段 | 5 段 |
 | `doubao-seedance-2.0-mini` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.0-fast` | 480p、720p | 4–15 秒 | 9 张 | 3 段 | 3 段 |
 | `doubao-seedance-2.5-flash` | 480p、720p | 4–30 秒 | 10 张 | 5 段 | 5 段 |
 
 火山方舟的版本模型 ID 为 `doubao-seedance-2-6-261215`。网关同时接受上表中的 `doubao-seedance-2.6` 易用别名和该版本 ID，并会将请求转发到对应版本模型。
 
+Seedance 2.6 Flash 的版本模型 ID 为 `doubao-seedance-2-6-flash-261215`。网关同时接受 `doubao-seedance-2.6-flash` 易用别名和该版本 ID。除分辨率限制为 720p、1080p 外，其余参数按 2.5 Flash 的规则处理。Flash 不支持 480p 或 4K。
+
+以下请求以 1080p、5 秒为例。需要参考素材时，将素材项加入 `content`，输入和轮询流程与其他 Seedance 模型一致。
+
+```json
+{
+  "model": "doubao-seedance-2.6-flash",
+  "content": [
+    {"type": "text", "text": "固定镜头，清晨的海面泛起微光，一艘白色帆船缓慢驶过。"}
+  ],
+  "resolution": "1080p",
+  "ratio": "16:9",
+  "duration": 5,
+  "generate_audio": true,
+  "watermark": false
+}
+```
+
 2.6 的 Token 单价按输出分辨率和是否输入参考视频区分。720p 为 70/42、1080p 为 77/46、4K 为 31/19 元/百万 Token，前者为不含输入视频，后者为含输入视频。其他参考素材不属于该价格区分。实际任务用量以成功查询响应中的 `usage.completion_tokens` 为准。
 
-- 需要 **1080p 或 4K** 时，选择 `doubao-seedance-2.0`、`doubao-seedance-2.5` 或 `doubao-seedance-2.6`。请求中的 4K 写作小写 `"4k"`。
+2.6 Flash 的 Token 单价按输出分辨率和是否输入参考视频区分。720p 为 28/17、1080p 为 25/15 元/百万 Token，前者为不含输入视频，后者为含输入视频。实际用量以成功查询响应中的 `usage.completion_tokens` 为准。
+
+- 需要 **1080p** 时，可选择 `doubao-seedance-2.0`、`doubao-seedance-2.5`、`doubao-seedance-2.6` 或 `doubao-seedance-2.6-flash`。需要 **4K** 时，选择 `doubao-seedance-2.0`、`doubao-seedance-2.5` 或 `doubao-seedance-2.6`。请求中的 4K 写作小写 `"4k"`。
 - `doubao-seedance-2.6` 默认使用 720p，支持 720p、1080p 和 4K，不支持 480p。
-- 需要 **超过 15 秒、仅凭音频生成视频或 MOV 输出** 时，选择 2.6、2.5 或 2.5 Flash。
+- `doubao-seedance-2.6-flash` 默认使用 720p，支持 720p、1080p，不支持 480p 或 4K。
+- 需要 **超过 15 秒、仅凭音频生成视频或 MOV 输出** 时，选择 2.6、2.6 Flash、2.5 或 2.5 Flash。
 - 需要 **先生成样片、确认后再生成高清成片** 时，选择 `doubao-seedance-2.5`，见第 6 节。
 
 下文的「2.0 系列」包含 2.0、2.0 Mini 和 2.0 Fast。「2.5 系列」包含 2.5 和 2.5 Flash。
@@ -124,13 +146,13 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 | `model` | string | 是 | 使用第 3 节的完整模型 ID |
 | `content` | array | 是 | 至少一项。输入内容的结构和组合见第 4.2 节 |
 | `resolution` | string | 否 | 默认 `720p`。可用档位见模型表，样片须填 `480p` |
-| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.6 和 2.5 系列部分模式仅允许 `adaptive` |
-| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.6 和 2.5 系列默认 `-1`，编辑视频时须使用 `-1` |
+| `ratio` | string | 否 | 默认 `adaptive`。可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`。2.6、2.6 Flash 和 2.5 系列部分模式仅允许 `adaptive` |
+| `duration` | integer | 否 | 整数秒，范围见模型表。传数字 `-1` 由模型决定时长。2.6、2.6 Flash 和 2.5 系列默认 `-1`，编辑视频时须使用 `-1` |
 | `generate_audio` | boolean | 否 | 默认 `true`，合成与画面同步的声音。传 `false` 输出静音视频 |
 | `watermark` | boolean | 否 | 默认 `false`。传 `true` 在右下角添加可见的 AI 生成水印 |
 | `return_last_frame` | boolean | 否 | 默认 `false`。传 `true` 后，可从 `content.last_frame_url` 获取成片最后一帧的 JPEG 图片 |
-| `omni_reference_task_type` | string | 否 | 2.6 和 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节 |
-| `output_format` | string | 否 | 2.6 和 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理 |
+| `omni_reference_task_type` | string | 否 | 2.6、2.6 Flash 和 2.5 系列的多素材任务类型。默认 `auto`，可选 `reference`、`edit`、`extend`，具体组合见第 4.3 节 |
+| `output_format` | string | 否 | 2.6、2.6 Flash 和 2.5 系列可指定 `mp4` 或 `mov`，默认 `mp4`。MOV 适合后期处理 |
 | `draft` | boolean | 否 | 仅 `doubao-seedance-2.5` 支持。默认 `false`，传 `true` 创建 480p 样片 |
 | `callback_url` | string | 否 | 接收任务状态通知的公网 HTTP 或 HTTPS 地址，详见第 8 节 |
 | `execution_expires_after` | integer | 否 | 从任务创建起计算的超时阈值，单位秒。范围 3600–259200，默认 172800（48 小时），含排队时间 |
@@ -157,12 +179,12 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 - 文生视频至少提交一项非空文本。有素材时提示词可以省略。建议用一段文字说明每份素材的作用，如“保持 @图像1 中的商品外观，参考 @视频1 的镜头运动”。同类素材按提交顺序从 1 开始编号。
 - 单张首帧图片可省略 `role`，建议显式填写。若希望图片只作为风格或外观参考，填写 `reference_image`。
 - 首尾帧模式需要一张首帧和一张尾帧，二者均需标明角色。首尾帧画幅不同时，尾帧可能被裁剪。使用首帧或首尾帧时，请将普通参考图、视频和音频从请求中移除。
-- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.6 和 2.5 系列允许仅上传音频。
+- 2.0 系列使用参考音频时，须同时提供参考图片或参考视频。2.6、2.6 Flash 和 2.5 系列允许仅上传音频。
 - `last_frame` 用于**指定输入的结束画面**，`return_last_frame` 用于**获取输出的最后一帧**。制作连续片段时，可将上一段的 `content.last_frame_url` 作为下一段的 `first_frame`。
 
 ### 4.3 画幅与时长组合
 
-下表适用于 **2.6、2.5 和 2.5 Flash**。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
+下表适用于 **2.6、2.6 Flash、2.5 和 2.5 Flash**。使用 `auto` 时，模型根据输入素材及提示词判定任务类型。明确指定类型可以提前检查部分参数，提示词也应与该类型一致。
 
 | 场景 | `omni_reference_task_type` | `ratio` | `duration` | 输入条件 |
 | --- | --- | --- | --- | --- |
@@ -178,7 +200,7 @@ curl -fLsS "$VIDEO_URL" -o rain.mp4
 
 优先使用能直接读取的公网 HTTPS 地址。链接应在排队和处理期间保持有效，且无需 Cookie 或额外鉴权头。素材库已就绪的素材可将 `asset://<素材ID>` 填入对应的 `url`。涉及真人人脸时请使用支持的已授权素材或虚拟人像。
 
-| 素材 | 文件要求 | 2.0 系列时长 | 2.6、2.5 标准版时长 | 2.5 Flash 时长 |
+| 素材 | 文件要求 | 2.0 系列时长 | 2.6、2.5 标准版时长 | 2.5 Flash、2.6 Flash 时长 |
 | --- | --- | --- | --- | --- |
 | 图片 | JPEG、PNG、WebP、BMP、TIFF、GIF、HEIC、HEIF，单张小于 30 MB | — | — | — |
 | 视频 | MP4 或 MOV，每段最多 200 MB，24–60 FPS | 每段 2–15 秒，合计最多 15 秒 | 每段 2–30 秒，合计最多 30 秒 | 每段 2–30 秒，合计最多 30 秒 |
@@ -545,7 +567,7 @@ HTTP 200 表示成功读取任务记录。请根据响应体的 `status` 判断�
 
 ## 9. 用量与常见问题
 
-按 Token 计费时，提交阶段根据请求参数估算用量并预扣。自动或未指定时长时，2.0 系列按最长 15 秒、2.6 和 2.5 系列按最长 30 秒估算。成功后按实际输出档位和有效用量结算，优先读取 `usage.completion_tokens`，缺少有效值时读取 `usage.total_tokens`。任务生成失败时退回预扣。
+按 Token 计费时，提交阶段根据请求参数估算用量并预扣。自动或未指定时长时，2.0 系列按最长 15 秒、2.6、2.6 Flash 和 2.5 系列按最长 30 秒估算。成功后按实际输出档位和有效用量结算，优先读取 `usage.completion_tokens`，缺少有效值时读取 `usage.total_tokens`。任务生成失败时退回预扣。
 
 参考视频输入、分辨率及模型会影响计价。核对费用时请使用任务 ID 对照控制台账单。`usage` 中的数值以 Token 为单位。
 
