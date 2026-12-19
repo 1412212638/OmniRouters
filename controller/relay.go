@@ -757,6 +757,7 @@ func RelayTask(c *gin.Context) {
 			common.SysError("settle task billing error: " + settleErr.Error())
 		}
 		task := model.InitTask(result.Platform, relayInfo)
+		task.PrivateData.Execution = service.TaskExecutionSnapshotFromContext(c)
 		task.PrivateData.UpstreamTaskID = result.UpstreamTaskID
 		task.PrivateData.PluginState = result.PluginState
 		task.PrivateData.BillingSource = relayInfo.BillingSource

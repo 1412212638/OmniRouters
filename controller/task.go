@@ -87,6 +87,9 @@ func tasksToDto(tasks []*model.Task, isAdmin bool) []*dto.TaskDto {
 		}
 		result[i] = relay.TaskModel2Dto(task)
 		if isAdmin {
+			if task.PrivateData.Execution != nil {
+				result[i].UpstreamRequestID = task.PrivateData.Execution.UpstreamRequestID
+			}
 			result[i].Poll404 = task.PrivateData.Poll404
 			if task.Platform == "doubao" && len(task.PrivateData.PluginState) > 0 {
 				var state struct {
@@ -111,12 +114,52 @@ func tasksToDto(tasks []*model.Task, isAdmin bool) []*dto.TaskDto {
 				result[i].Data = sanitizeUserTaskData(task.Data, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
 				result[i].FailReason = strings.ReplaceAll(task.FailReason, task.Properties.UpstreamModelName, task.Properties.OriginModelName)
 			}
+			result[i].Data = sanitizeUserTaskProviderFields(result[i].Data)
 		}
 		if string(task.Platform) == "astraflow" && task.Action == "omni_video" {
 			result[i].Data = omitOmniTaskMedia(result[i].Data)
 		}
 	}
 	return result
+}
+
+func sanitizeUserTaskProviderFields(data json.RawMessage) json.RawMessage {
+	if len(data) == 0 || !common.IsValidJSON(data) {
+		return data
+	}
+	var value any
+	if err := common.Unmarshal(data, &value); err != nil {
+		return data
+	}
+	changed := false
+	var visit func(any)
+	visit = func(item any) {
+		switch typed := item.(type) {
+		case map[string]any:
+			for key, child := range typed {
+				switch strings.ToLower(strings.TrimSpace(key)) {
+				case "u_trace_id", "trace_id", "x_trace_id", "x_oneapi_request_id", "upstream_request_id":
+					delete(typed, key)
+					changed = true
+				default:
+					visit(child)
+				}
+			}
+		case []any:
+			for _, child := range typed {
+				visit(child)
+			}
+		}
+	}
+	visit(value)
+	if !changed {
+		return data
+	}
+	encoded, err := common.Marshal(value)
+	if err != nil {
+		return data
+	}
+	return encoded
 }
 
 // Native retrieval keeps the full interaction. Dashboard lists must not carry

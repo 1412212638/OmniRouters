@@ -55,6 +55,14 @@ export function TaskDetailsDialog({
               <Label>{t('Task ID')}</Label>
               <p className='font-mono text-xs break-all'>{log.task_id}</p>
             </div>
+            {isAdmin && log.upstream_request_id && (
+              <div>
+                <Label>{t('Upstream Request ID')}</Label>
+                <p className='font-mono text-xs break-all'>
+                  {log.upstream_request_id}
+                </p>
+              </div>
+            )}
             <div>
               <Label>{t('Status')}</Label>
               <p className='text-sm'>{t(log.status)}</p>

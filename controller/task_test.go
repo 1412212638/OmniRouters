@@ -36,6 +36,20 @@ func TestPoll404DiagnosticOnlyInAdminTaskLogs(t *testing.T) {
 	}
 }
 
+func TestTasksToDtoKeepsUpstreamRequestIDForAdminOnly(t *testing.T) {
+	task := &model.Task{TaskID: "task_public", PrivateData: model.TaskPrivateData{
+		Execution: &model.TaskExecutionSnapshot{
+			RequestID:         "gateway-request",
+			UpstreamRequestID: "provider-request",
+		},
+	}}
+
+	adminDTO := tasksToDto([]*model.Task{task}, true)[0]
+	require.Equal(t, "provider-request", adminDTO.UpstreamRequestID)
+	userDTO := tasksToDto([]*model.Task{task}, false)[0]
+	require.Empty(t, userDTO.UpstreamRequestID)
+}
+
 func TestTasksToDtoHidesMappedUpstreamModelFromUser(t *testing.T) {
 	const raw = `{"id":"task_upstream","model":"Bloom-minimax-h3-pro","usage":{"completion_tokens":42624},"error":{"message":"Bloom-minimax-h3-pro request failed"},"result":{"model_name":"Bloom-minimax-h3-pro","upstream_model_name":"Bloom-minimax-h3-pro","label":"Bloom-minimax-h3-pro"}}`
 	task := &model.Task{
@@ -93,4 +107,9 @@ func TestSanitizeUserTaskDataPreservesLargeNumbers(t *testing.T) {
 	if !strings.Contains(string(got), `"usage_id":18446744073709551615`) {
 		t.Fatalf("large JSON integer changed during projection: %s", got)
 	}
+}
+
+func TestSanitizeUserTaskProviderFields(t *testing.T) {
+	got := sanitizeUserTaskProviderFields(json.RawMessage(`{"id":"task_public","u_trace_id":"private","nested":{"trace_id":"nested-private"}}`))
+	require.JSONEq(t, `{"id":"task_public","nested":{}}`, string(got))
 }

@@ -566,6 +566,7 @@ interface LogDetailsSheetControls {
 function LogDetailsSheetFrame(
   props: LogDetailsSheetControls & {
     requestId: string
+    upstreamRequestId?: string
     children: React.ReactNode
   }
 ) {
@@ -605,6 +606,35 @@ function LogDetailsSheetFrame(
                   aria-label={t('Copy to clipboard')}
                 >
                   {copiedText === props.requestId ? <Check /> : <Copy />}
+                </Button>
+              </div>
+            )}
+            {props.upstreamRequestId && (
+              <div className='text-muted-foreground flex min-w-0 items-center gap-1.5'>
+                <span className='shrink-0 text-xs'>
+                  {t('Upstream Request ID')}
+                </span>
+                <span
+                  className='min-w-0 truncate font-mono text-xs'
+                  title={props.upstreamRequestId}
+                >
+                  {props.upstreamRequestId}
+                </span>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  onClick={() =>
+                    copyToClipboard(props.upstreamRequestId ?? '')
+                  }
+                  title={t('Copy to clipboard')}
+                  aria-label={t('Copy to clipboard')}
+                >
+                  {copiedText === props.upstreamRequestId ? (
+                    <Check />
+                  ) : (
+                    <Copy />
+                  )}
                 </Button>
               </div>
             )}
@@ -906,6 +936,7 @@ export function UsageLogDetailsSheet(props: UsageLogDetailsSheetProps) {
       onNext={props.onNext}
       finalFocus={props.finalFocus}
       requestId={props.log.request_id}
+      upstreamRequestId={props.isAdmin ? props.log.upstream_request_id : undefined}
     >
       <Tabs
         key={props.log.id}

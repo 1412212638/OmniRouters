@@ -58,6 +58,8 @@ type TaskDto struct {
 	Progress   string          `json:"progress"`
 	Properties any             `json:"properties"`
 	Username   string          `json:"username,omitempty"`
+	// UpstreamRequestID is populated only in administrator task-log views.
+	UpstreamRequestID string `json:"upstream_request_id,omitempty"`
 	Poll404    *TaskPoll404    `json:"poll_404,omitempty"`
 	Data       json.RawMessage `json:"data"`
 

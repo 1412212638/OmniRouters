@@ -1,5 +1,9 @@
 # 维护决策与约束
 
+## 上游请求 ID 的管理员追踪与客户脱敏
+
+2026-12-15 根据 ModelVerse 与 Liangrekui 的响应核对，供应商可能把请求追踪标识放在 `X-Oneapi-Request-Id`、`X-Modelverse-Request-Id`、`X-Trace-Id`、`X-Request-Id` 或 JSON 的 `u_trace_id`/`trace_id` 中。[共享 HTTP 处理](../../service/http.go)按固定优先级捕获其中一个上游 ID，异步任务提交时写入[任务执行快照](../../model/task.go)，管理员普通使用日志和视频任务详情显示该值，客户响应、客户日志和客户任务 DTO 继续隐藏供应商身份信息。上游请求 ID 与网关 `X-Oneapi-Request-Id` 分开保存，供应商私有构建号和私有追踪头不透传。此次只做本地源代码和前端类型检查，Go 工具链不可用，线上节点和真实供应商响应仍需部署后核验。
+
 ## 客户响应头与日志中的上游身份信息
 
 2026-12-15 根据客户反馈核对 GPT 成功响应。上游可能返回服务商构建号和 `X-Oneapi-Request-Id`，共享响应复制逻辑、上传代理和视频内容代理均不得把这些身份信息转发给客户。网关保留自己的 `X-Oneapi-Request-Id`，并在内部消费日志保留上游请求 ID 供管理员核账。客户日志、账单明细和默认前端详情仅显示网关请求 ID，管理员继续可查询和查看上游请求 ID。回归覆盖原生 Responses、普通与流式 OpenAI 响应、上传代理、视频代理过滤和重试日志脱敏。来源：[响应头过滤](../../service/http.go)、[日志格式化](../../model/log.go)、[客户日志控制器](../../controller/log.go)、[回归测试](../../router/native_responses_test.go)。

@@ -146,9 +146,10 @@ type TaskPrivateData struct {
 
 // TaskBillingContext 记录任务提交时的计费参数，以便轮询阶段可以重新计算额度。
 type TaskExecutionSnapshot struct {
-	RequestID   string              `json:"request_id,omitempty"`
-	RequestPath string              `json:"request_path,omitempty"`
-	TaskPlugin  *TaskPluginSnapshot `json:"task_plugin,omitempty"`
+	RequestID         string              `json:"request_id,omitempty"`
+	UpstreamRequestID string              `json:"upstream_request_id,omitempty"`
+	RequestPath       string              `json:"request_path,omitempty"`
+	TaskPlugin        *TaskPluginSnapshot `json:"task_plugin,omitempty"`
 }
 
 type TaskPluginSnapshot struct {

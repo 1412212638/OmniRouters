@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Preserve upstream trace IDs in administrator diagnostics
+
+- Local follow-up to the upstream identity-header sanitization fix. Centralized extraction of provider request IDs from `X-Oneapi-Request-Id`, `X-Upstream-Request-Id`, ModelVerse trace headers and JSON `u_trace_id`/`trace_id` fields. These identifiers stay internal and are removed from customer response headers and known JSON payload fields. Existing gateway request IDs, model rewriting, billing and customer log redaction remain unchanged.
+- Async task submissions now persist the upstream request ID in the private execution snapshot. Administrator task-log DTOs and the default frontend task details show it, while user task DTOs omit it. The common usage-log details header now shows a copyable upstream request ID beside the gateway request ID for administrators.
+- Added service and controller regressions for provider-header priority, private trace-field removal and admin-only video task projection. Default frontend typecheck passed. Go toolchain was unavailable in this workspace, so Go tests, formatting and compilation remain pending. No live provider request, database migration or Docker build was performed. Resulting commit and push status will be recorded after validation.
+
 ## 2026-12-15 - Hide upstream identity headers from customer responses
 
 - Local security fix after a customer GPT response exposed an upstream build number such as `rc.47-liangrekui.1` and an upstream request ID. The shared response-header filter now reserves the gateway version, gateway request ID and diagnostic upstream request ID headers. Upload and video artifact proxy paths use the same filter while preserving content length handling. The gateway still captures the upstream request ID internally for administrator troubleshooting.
