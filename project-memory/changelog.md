@@ -1,5 +1,9 @@
 # 记忆变更记录
 
+## 2026-12-17
+
+- 按用户决定将 Seedance 2.6 Flash 延后上线，在官方技术文档发布前从活动插件和客户指南撤下；记录火山技术支持转述及用户对照现有参数表得出的限制推测为待核实信息，见[维护决策](decisions/maintenance.md#seedance-原生视频客户文档)。
+
 ## 2026-12-15
 
 - 记录 [Seedance 2.6 Flash 接入](decisions/maintenance.md#seedance-原生视频客户文档)的模型 ID、分辨率、时长、参考视频计费档位，以及官方详细 API 参数未发布的限制。

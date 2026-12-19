@@ -11,8 +11,6 @@ var ModelList = []string{
 	"doubao-seedance-2-0-fast-260128",
 	"doubao-seedance-2-6-261215",
 	"doubao-seedance-2.6",
-	"doubao-seedance-2-6-flash-261215",
-	"doubao-seedance-2.6-flash",
 }
 
 var ChannelName = "doubao-video"
@@ -55,18 +53,6 @@ var videoPriceTable = map[string]map[videoPriceKey]float64{
 		{is1080p: true, hasVideo: true}:  46.0,
 		{is4k: true, hasVideo: false}:    31.0,
 		{is4k: true, hasVideo: true}:     19.0,
-	},
-	"doubao-seedance-2-6-flash-261215": {
-		{hasVideo: false}:                28.0,
-		{hasVideo: true}:                 17.0,
-		{is1080p: true, hasVideo: false}: 25.0,
-		{is1080p: true, hasVideo: true}:  15.0,
-	},
-	"doubao-seedance-2.6-flash": {
-		{hasVideo: false}:                28.0,
-		{hasVideo: true}:                 17.0,
-		{is1080p: true, hasVideo: false}: 25.0,
-		{is1080p: true, hasVideo: true}:  15.0,
 	},
 }
 

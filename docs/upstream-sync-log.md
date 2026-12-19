@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-17 - Defer Seedance 2.6 Flash exposure
+
+- Follow-up to the local Flash addition after the user decided to launch standard Seedance 2.6 only. Removed Flash IDs and pricing from the active Doubao plugin and customer API guide. The user reports Volcengine technical support said Flash reuses 2.5 parameters and infers from the currently listed limits that the remaining difference is 2.6 Flash's 720p/1080p range versus 2.5 Flash's 480p/720p range. This parameter comparison remains unverified by an official Flash API document and is recorded internally only. Standard Seedance 2.6 behavior is retained.
+- Validation: `bun tests/api-docs.mjs` passed for eight customer guides, including 11 Seedance request examples, 7 responses and 3 commands. `node --check plugins/tasks/doubao/plugin.js` and `git diff --check` passed. A repository search found Flash IDs only in a regression assertion that confirms they are absent from the active plugin. Go is unavailable in this workspace, so the Go regression tests could not run. No live generation or production configuration was used. Resulting commit and push status will be recorded after checks.
+
 ## 2026-12-15 - Add Seedance 2.6 Flash
 
 - Local model addition based on the user-provided Volcano Ark model-console screenshots. Added `doubao-seedance-2.6-flash` and `doubao-seedance-2-6-flash-261215` to the Doubao task plugin, restricted output to 720p/1080p, and applied the 4–30 second duration bound. Updated the Token price multipliers, customer guide, and request/profile/billing regression coverage. Existing Seedance models and the standard 2.6 model remain supported.
