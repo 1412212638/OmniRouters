@@ -174,7 +174,7 @@ func RelayUpload(c *gin.Context) {
 		recordUploadFailure(c, relayInfo, resp.StatusCode)
 	}
 
-	copyUploadResponseHeaders(c, resp.Header)
+	copyProxyResponseHeaders(c, resp.Header)
 	c.Status(resp.StatusCode)
 	if _, err = io.Copy(c.Writer, resp.Body); err != nil {
 		logger.LogError(c, fmt.Sprintf("upload proxy response copy failed: %s", err.Error()))
@@ -259,9 +259,9 @@ func recordUploadFailure(c *gin.Context, info *relaycommon.RelayInfo, status int
 		uploadUseTimeSeconds(info), false, info.UsingGroup, other)
 }
 
-func copyUploadResponseHeaders(c *gin.Context, headers http.Header) {
+func copyProxyResponseHeaders(c *gin.Context, headers http.Header) {
 	for key, values := range headers {
-		if strings.EqualFold(key, "Content-Length") || strings.EqualFold(key, "Connection") || strings.EqualFold(key, "Transfer-Encoding") {
+		if !service.ShouldCopyUpstreamHeader(c, key, values) || strings.EqualFold(key, "Connection") || strings.EqualFold(key, "Transfer-Encoding") {
 			continue
 		}
 		for _, value := range values {

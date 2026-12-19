@@ -36,6 +36,8 @@ func TestRetryLogVisibility(t *testing.T) {
 			wantType, wantAttempts := LogTypeError, tc.failures
 			if tc.success {
 				pending.BeginAttempt(ctx)
+				require.Empty(t, ctx.GetString(common.UpstreamRequestIdKey))
+				ctx.Set(common.UpstreamRequestIdKey, "success-id")
 				RecordConsumeLog(ctx, 1, RecordConsumeLogParams{TokenId: 11, ModelName: "example", Quota: 20})
 				wantType = LogTypeConsume
 				wantAttempts++
@@ -47,14 +49,17 @@ func TestRetryLogVisibility(t *testing.T) {
 			require.EqualValues(t, 1, total)
 			require.Len(t, user, 1)
 			require.Equal(t, wantType, user[0].Type)
+			require.Equal(t, "one-request", user[0].RequestId)
+			require.Empty(t, user[0].UpstreamRequestId)
 			if !tc.success {
 				require.Equal(t, tc.failures, user[0].ChannelId)
-				require.Equal(t, strconv.Itoa(tc.failures), user[0].UpstreamRequestId)
 			}
 			key, err := GetLogByTokenId(11)
 			require.NoError(t, err)
 			require.Len(t, key, 1)
 			require.Equal(t, wantType, key[0].Type)
+			require.Equal(t, "one-request", key[0].RequestId)
+			require.Empty(t, key[0].UpstreamRequestId)
 			stat, err := SumUsedQuota(LogTypeUnknown, 0, 0, "", "buyer", "", 0, "", 0)
 			require.NoError(t, err)
 			require.Equal(t, 1, stat.Rpm)
@@ -74,6 +79,9 @@ func TestRetryLogVisibility(t *testing.T) {
 			require.NoError(t, err)
 			require.EqualValues(t, wantAttempts, total)
 			require.Len(t, admin, wantAttempts)
+			if tc.success {
+				require.Equal(t, "success-id", admin[0].UpstreamRequestId)
+			}
 			errors, total, err := GetAllLogs(LogTypeError, 0, 0, "", "", "", 0, 10, 0, "", "one-request", "")
 			require.NoError(t, err)
 			require.EqualValues(t, tc.failures, total)

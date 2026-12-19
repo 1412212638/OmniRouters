@@ -1,5 +1,9 @@
 # 维护决策与约束
 
+## 客户响应头与日志中的上游身份信息
+
+2026-12-15 根据客户反馈核对 GPT 成功响应。上游可能返回服务商构建号和 `X-Oneapi-Request-Id`，共享响应复制逻辑、上传代理和视频内容代理均不得把这些身份信息转发给客户。网关保留自己的 `X-Oneapi-Request-Id`，并在内部消费日志保留上游请求 ID 供管理员核账。客户日志、账单明细和默认前端详情仅显示网关请求 ID，管理员继续可查询和查看上游请求 ID。回归覆盖原生 Responses、普通与流式 OpenAI 响应、上传代理、视频代理过滤和重试日志脱敏。来源：[响应头过滤](../../service/http.go)、[日志格式化](../../model/log.go)、[客户日志控制器](../../controller/log.go)、[回归测试](../../router/native_responses_test.go)。
+
 ## 任务插件渠道参数覆盖
 
 2026-12-15 根据 Seedance 经 DoubaoVideo 渠道接入的需求，在[任务适配器](../../relay/channel/task/jsplugin/adaptor.go)按当前渠道对插件生成的 JSON 对象执行一次[参数覆盖](../../relay/channel/task/jsplugin/param_override.go)。使用[已有规则](../../relay/common/override.go)的普通键值或条件操作，条件中的 `model` 可匹配最终上游模型。规则在回调地址转换及预扣前运行。multipart、原始文本、查询及下载走各自的处理流程。模型、回调、文件占位符、规范数量与时长字段以及插件声明的用量字段受保护。新增影响计价的参数应在插件中同步维护用量提取与验证。

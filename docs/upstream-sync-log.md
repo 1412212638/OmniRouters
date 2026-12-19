@@ -1,5 +1,11 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Hide upstream identity headers from customer responses
+
+- Local security fix after a customer GPT response exposed an upstream build number such as `rc.47-liangrekui.1` and an upstream request ID. The shared response-header filter now reserves the gateway version, gateway request ID and diagnostic upstream request ID headers. Upload and video artifact proxy paths use the same filter while preserving content length handling. The gateway still captures the upstream request ID internally for administrator troubleshooting.
+- Customer log formatting removes the upstream request ID, and customer log and billing views no longer accept or render the upstream-only filter. Administrator log queries and details retain it. The gateway request ID remains available to customers.
+- Added regressions for native Responses, OpenAI chat responses, upload proxy headers, retry log visibility and the default usage-log UI. Targeted router, OpenAI, model and stream-helper tests passed. The controller package-wide test command remains blocked by unrelated pre-existing missing symbols in `channel_test_internal_test.go`, `model_list_test.go`, `model_pricing_conversion_endpoints_test.go` and `relay_stream_test.go`. Frontend typecheck and lint were started, with results recorded at commit time. No live upstream request was made.
+
 ## 2026-12-15 - Channel parameter overrides for JSON task submissions
 
 - Local request for provider-specific creation parameters on the Seedance DoubaoVideo channel. Applied channel rules to the cached JSON submit descriptor in `relay/channel/task/jsplugin/adaptor.go` and `param_override.go`. Preserve model routing, callback rewriting, declared usage fields, canonical quantity limits and file references. Polling, downloads, multipart and raw bodies use their existing paths. Updated Seedance guidance, the API index and project memory.

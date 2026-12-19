@@ -141,6 +141,7 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		logs[i].UpstreamRequestId = ""
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
 	}
 	assignDisplayLogIds(logs, startIdx)
@@ -342,6 +343,8 @@ func (p *PendingErrorLog) BeginAttempt(c *gin.Context) {
 		p.log.Type = logTypeRetryError
 		p.Finish(c)
 	}
+	// The next channel may return no request ID at all.
+	c.Set(common.UpstreamRequestIdKey, "")
 }
 
 func (p *PendingErrorLog) Finish(c *gin.Context) {

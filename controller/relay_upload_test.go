@@ -59,6 +59,9 @@ func TestRelayUploadForwardsMultipartAndReturnsUpstreamResponse(t *testing.T) {
 		upstreamResult <- nil
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Upstream-Upload", "accepted")
+		w.Header().Set("X-New-Api-Version", "private-build")
+		w.Header().Set(common.RequestIdKey, "private-id")
+		w.Header().Set(common.UpstreamRequestIdKey, "nested-id")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, `{"id":"asset_123","url":"https://upstream.example/asset_123"}`)
 	}))
@@ -76,6 +79,7 @@ func TestRelayUploadForwardsMultipartAndReturnsUpstreamResponse(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/v1/upload", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
 	recorder := httptest.NewRecorder()
+	recorder.Header().Set(common.RequestIdKey, "local-id")
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = request
 	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
@@ -87,6 +91,9 @@ func TestRelayUploadForwardsMultipartAndReturnsUpstreamResponse(t *testing.T) {
 	require.NoError(t, <-upstreamResult)
 	require.Equal(t, http.StatusCreated, recorder.Code)
 	require.Equal(t, "accepted", recorder.Header().Get("X-Upstream-Upload"))
+	require.Equal(t, []string{"local-id"}, recorder.Result().Header.Values(common.RequestIdKey))
+	require.Empty(t, recorder.Result().Header.Values("X-New-Api-Version"))
+	require.Empty(t, recorder.Result().Header.Values(common.UpstreamRequestIdKey))
 	require.JSONEq(t, `{"id":"asset_123","url":"https://upstream.example/asset_123"}`, recorder.Body.String())
 }
 

@@ -201,10 +201,9 @@ func proxyVideoTaskContent(c *gin.Context, task *model.Task) {
 		return
 	}
 
-	for key, values := range resp.Header {
-		for _, value := range values {
-			c.Writer.Header().Add(key, value)
-		}
+	copyProxyResponseHeaders(c, resp.Header)
+	if length := resp.Header.Get("Content-Length"); length != "" {
+		c.Header("Content-Length", length)
 	}
 
 	c.Writer.Header().Set("Cache-Control", "public, max-age=86400")

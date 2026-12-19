@@ -1019,7 +1019,7 @@ export function UsageLogDetailsSheet(props: UsageLogDetailsSheetProps) {
               {props.isAdmin && other?.billing_source && (
                 <DetailRow label={t('Billing source')} value={t(({organization: 'Organization wallet', wallet: 'Personal wallet', subscription: 'Subscription'} as Record<string,string>)[other.billing_source] ?? other.billing_source)} />
               )}
-              {props.log.upstream_request_id && (
+              {props.isAdmin && props.log.upstream_request_id && (
                 <DetailRow
                   label={t('Upstream Request ID')}
                   value={props.log.upstream_request_id}

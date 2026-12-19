@@ -75,7 +75,7 @@ func GetBillingExportUsageLogs(c *gin.Context) {
 		Start: start, End: last + 1, Type: logType,
 		Model: c.Query("model_name"), EmptyModel: c.Query("empty_model") == "true",
 		Token: c.Query("token_name"), Group: c.Query("group"),
-		RequestID: c.Query("request_id"), UpstreamRequestID: c.Query("upstream_request_id"),
+		RequestID: c.Query("request_id"),
 	}
 	logs, total, err := model.ListBillingUsageLogs(c.Request.Context(), scope, filter, page.GetStartIdx(), page.PageSize)
 	if err != nil {

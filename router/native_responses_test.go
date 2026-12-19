@@ -11,6 +11,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -35,6 +36,9 @@ func TestNativeResponsesLifecycle(t *testing.T) {
 		require.Equal(t, "Bearer private-upstream", r.Header.Get("Authorization"))
 		require.Empty(t, r.URL.Query().Get("private_parameter"))
 		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-New-Api-Version", "rc.47-private.1")
+		w.Header().Set(common.RequestIdKey, "provider-id")
+		w.Header().Set(common.UpstreamRequestIdKey, "nested-provider-id")
 		switch r.URL.Path {
 		case "/v1/responses":
 			body, _ := io.ReadAll(r.Body)
@@ -77,6 +81,12 @@ func TestNativeResponsesLifecycle(t *testing.T) {
 	require.NoError(t, model.DB.Create(&ordinary).Error)
 	require.NoError(t, ordinary.AddAbilities(nil))
 	engine := gin.New()
+	var localID, upstreamID string
+	engine.Use(middleware.RequestId(), middleware.Version(), func(c *gin.Context) {
+		localID = c.GetString(common.RequestIdKey)
+		c.Next()
+		upstreamID = c.GetString(common.UpstreamRequestIdKey)
+	})
 	SetRelayRouter(engine)
 	SetTaskPluginProtocolRouter(engine)
 	call := func(method, path, body, key string, status int, part string) {
@@ -88,8 +98,14 @@ func TestNativeResponsesLifecycle(t *testing.T) {
 		engine.ServeHTTP(w, r)
 		require.Equal(t, status, w.Code, w.Body.String())
 		require.Contains(t, w.Body.String(), part)
+		headers := w.Result().Header
+		require.NotEmpty(t, localID)
+		require.Equal(t, []string{localID}, headers.Values(common.RequestIdKey))
+		require.Equal(t, []string{common.Version}, headers.Values("X-New-Api-Version"))
+		require.Empty(t, headers.Values(common.UpstreamRequestIdKey))
 	}
 	call("POST", "/v1/responses", `{"model":"gpt-4o","input":"hello","store":true}`, token.Key, 200, "resp_demo")
+	require.Equal(t, "provider-id", upstreamID)
 	origin, err := model.FindResponseOrigin("resp_demo", user.Id, 0, token.Id)
 	require.NoError(t, err)
 	require.Equal(t, channel.Id, origin.ChannelID)

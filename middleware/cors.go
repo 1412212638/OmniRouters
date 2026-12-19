@@ -179,7 +179,7 @@ func isPublicAPIPath(path string) bool {
 
 func Version() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Header("X-New-Api-Version", common.Version)
+		c.Header(common.VersionHeaderKey, common.Version)
 		c.Next()
 	}
 }

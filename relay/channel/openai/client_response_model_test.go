@@ -118,6 +118,12 @@ func TestClientModelNativeChatAndDiagnostic(t *testing.T) {
 				raw = "data: " + `{"model":"` + privateModel + `","choices":[{"index":0,"delta":{"content":"` + privateModel + `"}}]}` + "\n\ndata: " + `{"model":"` + privateModel + `","choices":[],` + usageJSON + `}` + "\n\ndata: [DONE]\n\n"
 			}
 			c, w, resp, info := newResponsesChatTestContext(t, raw, stream)
+			c.Header(common.RequestIdKey, c.GetString(common.RequestIdKey))
+			c.Header("X-New-Api-Version", common.Version)
+			resp.Header["x-oneapi-request-id"] = []string{"private-id", "second-id"}
+			resp.Header["x-new-api-version"] = []string{"private-build"}
+			resp.Header["x-upstream-request-id"] = []string{"nested-id"}
+			resp.Header.Set("X-Codex-Turn-State", "turn-state")
 			info.RelayMode = relayconstant.RelayModeChatCompletions
 			configureAlias(c, info, true)
 			handler := OpenaiHandler
@@ -128,6 +134,11 @@ func TestClientModelNativeChatAndDiagnostic(t *testing.T) {
 			require.Nil(t, e)
 			require.Equal(t, 10, usage.TotalTokens)
 			require.Equal(t, 2, usage.PromptTokensDetails.CachedTokens)
+			headers := w.Result().Header
+			require.Equal(t, []string{"responses-test"}, headers.Values(common.RequestIdKey))
+			require.Equal(t, []string{common.Version}, headers.Values("X-New-Api-Version"))
+			require.Empty(t, headers.Values(common.UpstreamRequestIdKey))
+			require.Equal(t, "turn-state", headers.Get("X-Codex-Turn-State"))
 			require.Contains(t, w.Body.String(), `"content":"`+privateModel+`"`)
 			require.Contains(t, w.Body.String(), `"model":"`+publicModel+`"`)
 			require.NotContains(t, w.Body.String(), `"model":"`+privateModel+`"`)
