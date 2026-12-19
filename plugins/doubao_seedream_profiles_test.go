@@ -195,6 +195,8 @@ func TestDoubaoSeedanceAliasesExposeProfilesAndBillingRatios(t *testing.T) {
 		"doubao-seedance-2.5":              {"480p", "720p", "1080p", "4k"},
 		"doubao-seedance-2.6":              {"720p", "1080p", "4k"},
 		"doubao-seedance-2-6-261215":       {"720p", "1080p", "4k"},
+		"doubao-seedance-2.6-flash":        {"720p", "1080p"},
+		"doubao-seedance-2-6-flash-261215": {"720p", "1080p"},
 		"doubao-seedance-2-5-flash-261115": {"480p", "720p"},
 		"doubao-seedance-2.5-flash":        {"480p", "720p"},
 	}
@@ -217,6 +219,8 @@ func TestDoubaoSeedanceAliasesExposeProfilesAndBillingRatios(t *testing.T) {
 		{model: "doubao-seedance-2.0-mini", resolution: "720p", wantRatio: 14.0 / 23.0},
 		{model: "doubao-seedance-2.5", resolution: "1080p", wantRatio: 7.0 / 10.7},
 		{model: "doubao-seedance-2.6", resolution: "1080p", wantRatio: 46.0 / 70.0},
+		{model: "doubao-seedance-2.6-flash", resolution: "720p", wantRatio: 17.0 / 28.0},
+		{model: "doubao-seedance-2-6-flash-261215", resolution: "1080p", wantRatio: 15.0 / 28.0},
 	}
 	for _, alias := range aliases {
 		t.Run(alias.model, func(t *testing.T) {
@@ -283,6 +287,38 @@ func TestDoubaoSeedanceAliasesExposeProfilesAndBillingRatios(t *testing.T) {
 		},
 	})
 	assert.ErrorContains(t, err, "resolution must be one of 720p, 1080p, 4k")
+
+	_, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{
+		"model": "doubao-seedance-2.6-flash", "upstreamModel": "doubao-seedance-2.6-flash",
+		"requestBody": map[string]any{"model": "doubao-seedance-2.6-flash", "prompt": "a short video",
+			"metadata": map[string]any{"resolution": "4k"}},
+	})
+	assert.ErrorContains(t, err, "resolution must be one of 720p, 1080p")
+}
+
+func TestDoubaoSeedance26FlashAliasBuildsDatedArkRequest(t *testing.T) {
+	plugin := newDoubaoProfilePlugin(t)
+	value, err := plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{
+		"model": "doubao-seedance-2.6-flash", "upstreamModel": "doubao-seedance-2.6-flash",
+		"baseUrl": "https://ark.example", "apiKey": "fixture-key",
+		"requestBody": map[string]any{"model": "doubao-seedance-2.6-flash", "prompt": "a short video",
+			"metadata": map[string]any{"resolution": "720p", "duration": 5, "content": []any{}}},
+	})
+	require.NoError(t, err)
+	descriptor := value.(map[string]any)
+	body := descriptor["body"].(map[string]any)
+	assert.Equal(t, "doubao-seedance-2-6-flash-261215", body["model"])
+	assert.Equal(t, "doubao-seedance-2-6-flash-261215", descriptor["rewriteModel"])
+	assert.Equal(t, "https://ark.example/api/v3/contents/generations/tasks", descriptor["url"])
+
+	for _, duration := range []int{3, 31} {
+		_, err = plugin.Engine.Call(t.Context(), "buildSubmitRequest", map[string]any{
+			"model": "doubao-seedance-2.6-flash", "upstreamModel": "doubao-seedance-2.6-flash",
+			"requestBody": map[string]any{"model": "doubao-seedance-2.6-flash", "seconds": duration,
+				"metadata": map[string]any{"resolution": "720p", "content": []any{}}},
+		})
+		require.ErrorContains(t, err, "duration must be an integer from 4 to 30")
+	}
 }
 
 func TestDoubaoSeedance26AliasBuildsDatedArkRequest(t *testing.T) {

@@ -1,5 +1,10 @@
 # Upstream Sync Log
 
+## 2026-12-15 - Add Seedance 2.6 Flash
+
+- Local model addition based on the user-provided Volcano Ark model-console screenshots. Added `doubao-seedance-2.6-flash` and `doubao-seedance-2-6-flash-261215` to the Doubao task plugin, restricted output to 720p/1080p, and applied the 4–30 second duration bound. Updated the Token price multipliers, customer guide, and request/profile/billing regression coverage. Existing Seedance models and the standard 2.6 model remain supported.
+- The user-provided console screenshots confirm the two reference-video pricing tiers at both resolutions: 720p is 17/28 and 1080p is 15/25 yuan per million tokens, with-video first. `bun tests/api-docs.mjs` passed with 12 Seedance request examples, 7 response examples and 3 shell commands. A focused Bun fixture confirmed model-ID rewriting, 1080p with-video billing ratio and rejection of 4K. `git diff --check` passed. Go tests could not run because Go is unavailable in this workspace. No live task was submitted. The standard 2.6 commit is already on `origin/main`; Flash changes are local and uncommitted.
+
 ## 2026-12-15 - Add Seedance 2.6 to the Doubao task plugin
 
 - Local model-upgrade request based on the supplied Ark create-task specification and official Seedance 2.6 pricing. Added the `doubao-seedance-2.6` alias and `doubao-seedance-2-6-261215` model ID to the existing Doubao video task plugin. The model accepts 720p, 1080p and 4k, validates 4–30 second or automatic duration, uses the existing asynchronous create/query/artifact path, and settles from returned Token usage. Added its resolution and reference-video price ratios to the existing DoubaoVideo adaptor. Existing Seedance, Seedream, SeedAudio and Seed3D behavior is preserved.

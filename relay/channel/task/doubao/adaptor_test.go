@@ -97,6 +97,21 @@ func TestGetVideoInputRatio(t *testing.T) {
 			wantOK:     true,
 		},
 		{
+			name:       "seedance 2.6 flash 720p with video",
+			model:      "doubao-seedance-2-6-flash-261215",
+			resolution: "720p",
+			hasVideo:   true,
+			want:       17.0 / 28.0,
+			wantOK:     true,
+		},
+		{
+			name:       "seedance 2.6 flash 1080p without video",
+			model:      "doubao-seedance-2.6-flash",
+			resolution: "1080p",
+			want:       25.0 / 28.0,
+			wantOK:     true,
+		},
+		{
 			name:       "fast baseline",
 			model:      "doubao-seedance-2-0-fast-260128",
 			resolution: "720p",
